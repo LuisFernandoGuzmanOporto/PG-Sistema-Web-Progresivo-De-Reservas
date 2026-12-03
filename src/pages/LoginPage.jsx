@@ -8,10 +8,6 @@ import { propsCampo, MensajeCampo, irAlPrimerError } from '../components/Validac
 import AvisoFaltantes from '../components/AvisoFaltantes'
 import CasillaTerminos, { ERROR_TERMINOS } from '../components/CasillaTerminos'
 
-// Google no deja mandar datos extra al crear la cuenta: la aceptación se anota
-// aquí antes de salir y se guarda en la cuenta cuando vuelve con sesión.
-const ACEPTO_CON_GOOGLE = 'sportika_acepto_terminos'
-
 export default function LoginPage() {
   const navigate = useNavigate()
   const lugar    = useLocation()
@@ -22,16 +18,6 @@ export default function LoginPage() {
   // ya estuviera dentro.
   useEffect(() => {
     if (!cargando && autenticado && perfil) {
-      let fecha = null
-      try { fecha = sessionStorage.getItem(ACEPTO_CON_GOOGLE) } catch { /* sin almacenamiento */ }
-      if (fecha) {
-        try { sessionStorage.removeItem(ACEPTO_CON_GOOGLE) } catch { /* sin almacenamiento */ }
-        supabase.auth.getUser().then(({ data }) => {
-          if (data?.user && !data.user.user_metadata?.acepto_terminos_en) {
-            supabase.auth.updateUser({ data: { acepto_terminos_en: fecha } })
-          }
-        })
-      }
       navigate(INICIO_POR_ROL[perfil.rol] || '/app/dashboard', { replace: true })
     }
   }, [cargando, autenticado, perfil])
@@ -140,16 +126,9 @@ export default function LoginPage() {
    * un ingreso que nunca ocurria y dejaba al usuario dando vueltas.
    */
   const handleGoogleLogin = async () => {
-    // Crear la cuenta con Google también pide aceptar los términos.
-    // Para entrar a una cuenta que ya existe no: eso se aceptó al crearla.
-    if (tab === 'register') {
-      if (!acepta) {
-        setError(er => ({ ...er, terminos: ERROR_TERMINOS }))
-        irAlPrimerError({ terminos: true }, ['terminos'])
-        return
-      }
-      try { sessionStorage.setItem(ACEPTO_CON_GOOGLE, new Date().toISOString()) } catch { /* sin almacenamiento */ }
-    }
+    // Con Google se entra directo, desde cualquiera de las dos pestañas. Los
+    // términos se aceptan después, la primera vez que entra (ver
+    // AceptarTerminos, en RutaProtegida).
     setLoading(true)
     setErrorServidor(null)
     const { error } = await supabase.auth.signInWithOAuth({

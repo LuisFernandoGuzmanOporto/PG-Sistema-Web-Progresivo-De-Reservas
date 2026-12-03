@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabase'
 import { SESION, USUARIO_ACTUAL, EMPLEADO_ACTUAL, correoDeAcceso } from './datos'
 import { cargarDatos } from './carga'
+import AceptarTerminos, { faltaAceptarTerminos } from '../components/AceptarTerminos'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SESION DEL USUARIO
@@ -558,7 +559,7 @@ const CuentaSuspendida = () => {
  * en vez de dejarlo en una pagina vacia sin entender por que.
  */
 export function RutaProtegida({ roles, children }) {
-  const { autenticado, cargando, primeraCarga, perfil, sesion, sinConexion } = useAuth()
+  const { autenticado, cargando, primeraCarga, perfil, sesion, sinConexion, salir } = useAuth()
   const lugar = useLocation()
 
   // «Cargando…» solo hasta que termina la primera carga (o mientras no hay
@@ -581,6 +582,11 @@ export function RutaProtegida({ roles, children }) {
 
   if (perfil && perfil.activo === false) {
     return <CuentaSuspendida />
+  }
+
+  // Entró con Google y todavía no aceptó los términos: primero eso
+  if (faltaAceptarTerminos(sesion?.user)) {
+    return <AceptarTerminos nombre={perfil?.nombre} salir={salir} />
   }
 
   if (roles && !roles.includes(perfil.rol)) {
