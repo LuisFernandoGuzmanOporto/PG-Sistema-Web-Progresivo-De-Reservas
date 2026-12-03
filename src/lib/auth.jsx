@@ -3,7 +3,7 @@ import { traducirError } from './errores'
 import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabase'
 import { SESION, USUARIO_ACTUAL, EMPLEADO_ACTUAL, correoDeAcceso } from './datos'
-import { cargarDatos } from './carga'
+import { cargarDatos, olvidarDatos } from './carga'
 import AceptarTerminos, { faltaAceptarTerminos } from '../components/AceptarTerminos'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,6 +32,9 @@ export function AuthProvider({ children }) {
   const [perfil, setPerfil]   = useState(null)
   const [cargando, setCargar] = useState(true)
   const [errorDatos, setErrorDatos] = useState(null)
+  // Sin internet se muestra la última copia guardada en el teléfono: esta es
+  // la fecha de esa información, para que el aviso diga desde cuándo es.
+  const [copiaDel, setCopiaDel] = useState(null)
 
   // Sin internet no se puede traer el perfil, pero la sesion sigue siendo
   // valida. Antes eso dejaba el perfil vacio y la ruta protegida mandaba al
@@ -102,6 +105,7 @@ export function AuthProvider({ children }) {
       if (negado) {
         setAccesoNegado(negado)
         olvidarPerfil()
+        olvidarDatos()
         await supabase.auth.signOut()
         setPerfil(null)
         setSesion(null)
@@ -187,7 +191,10 @@ export function AuthProvider({ children }) {
     ;(async () => {
       if (!sesionLeida) return          // todavia no se sabe si hay sesion
       if (!usuarioId) {
+        // Sin sesión no queda nada de la cuenta anterior en el teléfono
+        olvidarDatos()
         setPerfil(null)
+        setCopiaDel(null)
         setCargar(false)
         return
       }
@@ -200,10 +207,11 @@ export function AuthProvider({ children }) {
       // Encadenarlas sumaba el tiempo de las dos sin ningun motivo.
       const [, r] = await Promise.all([
         cargarPerfil(usuarioId),
-        cargarDatos({ forzar: true }),
+        cargarDatos({ forzar: true, usuarioId }),
       ])
       if (!cancelado) {
         setErrorDatos(r.error || null)
+        setCopiaDel(r.error ? r.copia || null : null)
         setCargadoPara(usuarioId)
         setCargar(false)
       }
@@ -358,6 +366,7 @@ export function AuthProvider({ children }) {
 
   const salir = async () => {
     olvidarPerfil()
+    await olvidarDatos()
     recordarComplejo(null)
     await supabase.auth.signOut()
     setPerfil(null)
@@ -365,7 +374,7 @@ export function AuthProvider({ children }) {
   }
 
   const valor = {
-    sesion, perfil, errorDatos, sinConexion,
+    sesion, perfil, errorDatos, sinConexion, copiaDel,
     reintentar: () => setReintento(n => n + 1),
     cargando: cargando || !sesionLeida,
     primeraCarga: !sesionLeida || (Boolean(usuarioId) && cargadoPara !== usuarioId),

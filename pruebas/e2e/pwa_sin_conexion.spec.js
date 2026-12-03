@@ -9,12 +9,14 @@ import { hayBase, ventanaDe } from './sesion.js'
 // llamadas a la base, aquí se corta la red COMPLETA del navegador (como poner
 // el teléfono en modo avión) y se cierra y se vuelve a abrir la aplicación.
 // Lo único que puede mostrarla entonces es el Service Worker, con la interfaz
-// que guardó en la caché.
+// que guardó en la caché, y los datos con la copia que la aplicación dejó en
+// el navegador (IndexedDB) la última vez que los trajo de la base.
 //
 //   1. Abrir la aplicación con internet.
 //   2. Desconectar la red.
 //   3. Cerrar y volver a abrir la aplicación.
-//   4. Comprobar que se carga la interfaz almacenada en caché.
+//   4. Comprobar que se carga la interfaz almacenada en caché y que se ve la
+//      información cargada antes (complejos y canchas), con la fecha arriba.
 //   5. Comprobar que las operaciones que requieren conexión muestran el
 //      mensaje correspondiente.
 //   6. Restablecer la conexión.
@@ -27,9 +29,28 @@ const SIN_RED = 'No hay conexión a internet. Revisa tu conexión e inténtalo d
 test.skip(!hayBase, 'Falta .env.pruebas.local con la clave de las cuentas de prueba')
 test.setTimeout(150_000)
 
-test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché, avisa en lo que necesita internet y se recupera sola', async ({ browser }) => {
+/** Si la aplicación ya dejó en el navegador la copia de los datos de la base. */
+const hayCopia = () => new Promise((resolver) => {
+  const pedido = indexedDB.open('sportika', 1)
+  pedido.onupgradeneeded = () => pedido.result.createObjectStore('copia')
+  pedido.onerror = () => resolver(false)
+  pedido.onsuccess = () => {
+    const db = pedido.result
+    const get = db.transaction('copia').objectStore('copia').get('datos')
+    get.onsuccess = () => { db.close(); resolver(Boolean(get.result?.datos?.EMPRESAS?.length)) }
+    get.onerror = () => { db.close(); resolver(false) }
+  }
+})
+
+test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché con lo último que cargó, avisa en lo que necesita internet y se recupera sola', async ({ browser }) => {
   // ── 1. Abrir la aplicación con internet ──────────────────────────────────
-  const { page, context } = await ventanaDe(browser, 'juan')
+  const { page, context, sb } = await ventanaDe(browser, 'juan')
+  // Un complejo de verdad con una de sus canchas, para buscarlos después sin red
+  const { data: canchas } = await sb.from('canchas').select('nombre, empresa_id, empresas!inner(nombre, estado)')
+    .eq('activa', true).eq('empresas.estado', 'activo').limit(1)
+  const cancha = canchas[0]
+  const { data: torneos } = await sb.from('torneos').select('nombre')
+  const reales = new Set((torneos || []).map(t => t.nombre))
   await page.goto('/app/dashboard')
   await expect(page.getByText('Juan García').first()).toBeVisible()
   await expect(page.getByText(AVISO)).toHaveCount(0)
@@ -41,6 +62,8 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché, avisa 
     return total
   })
   expect(enCache).toBeGreaterThan(0)
+  // Y la aplicación dejó en el navegador la copia de los datos que trajo
+  await expect.poll(() => page.evaluate(hayCopia), { timeout: 15_000 }).toBe(true)
   await foto(page, 'PE-22_1_con_internet')
 
   // ── 2. Desconectar la red ────────────────────────────────────────────────
@@ -63,14 +86,23 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché, avisa 
   expect(Date.now() - inicio).toBeLessThan(4_000)
   await expect(app).not.toHaveURL(/\/login/)
   // Y no muestra los datos de ejemplo del código como si fueran reales
-  for (const ejemplo of ['Liga de Baloncesto Sportika', 'Championship Wally Cup', 'Fútbol 5']) {
+  for (const ejemplo of ['Liga de Baloncesto Sportika', 'Championship Wally Cup'].filter(n => !reales.has(n))) {
     await expect(app.getByText(ejemplo)).toHaveCount(0)
   }
+  // El aviso dice que no hay internet y desde cuándo es lo que se ve
+  await expect(app.getByText(AVISO)).toBeVisible()
+  await expect(app.getByText(/Estás viendo la información guardada hoy a las \d{2}:\d{2}/)).toBeVisible()
+  await expect(app.getByText('Tu sesión sigue abierta', { exact: false })).toBeVisible()
+  await foto(app, 'PE-22_2_abierta_desde_la_cache')
+  // Lo que se cargó antes se puede mirar: los complejos y las canchas de cada uno
+  await app.goto('/app/inicio')
+  await expect(app.getByText(cancha.empresas.nombre).first()).toBeVisible({ timeout: 30_000 })
+  await app.goto('/app/empresa/' + cancha.empresa_id)
+  await expect(app.getByText(cancha.nombre).first()).toBeVisible({ timeout: 30_000 })
+  await expect(app.getByText(AVISO)).toBeVisible()
+  await foto(app, 'PE-22_3_canchas_sin_conexion')
 
   // ── 5. Lo que necesita internet avisa que no hay conexión ────────────────
-  await expect(app.getByText(AVISO)).toBeVisible()
-  await expect(app.getByText('Tu sesión sigue abierta')).toBeVisible()
-  await foto(app, 'PE-22_2_abierta_desde_la_cache')
   // Reintentar sin red no puede traer los datos: el aviso sigue
   await app.getByRole('button', { name: 'Reintentar', exact: true }).click()
   await expect(app.getByText(AVISO)).toBeVisible()
@@ -82,7 +114,7 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché, avisa 
   await telefono.fill('70099999')
   await app.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(app.getByText(SIN_RED)).toBeVisible()
-  await foto(app, 'PE-22_3_guardar_sin_conexion')
+  await foto(app, 'PE-22_4_guardar_sin_conexion')
 
   // ── 6. Restablecer la conexión ───────────────────────────────────────────
   // No hace falta tocar nada: al volver la red, la página se actualiza sola
@@ -92,11 +124,16 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché, avisa 
   await expect(app).toHaveURL(/\/app\/perfil$/)
   await expect(app.getByRole('heading', { name: 'Editar perfil' })).toBeVisible()
   await expect(telefono).toHaveValue('70099999')
-  await foto(app, 'PE-22_4_conexion_restablecida')
+  await foto(app, 'PE-22_5_conexion_restablecida')
   // Con conexión, guardar ya funciona (se deja el teléfono que tenía la cuenta)
   await telefono.fill(original)
   await app.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(app.getByRole('heading', { name: 'Editar perfil' })).toHaveCount(0)
   await expect(app.getByText(SIN_RED)).toHaveCount(0)
+  // Al cerrar sesión, la copia de los datos de la cuenta se borra del navegador
+  expect(await app.evaluate(hayCopia)).toBe(true)
+  await app.getByText('Cerrar Sesión', { exact: true }).click()
+  await expect(app).toHaveURL(/\/login/)
+  expect(await app.evaluate(hayCopia)).toBe(false)
   await context.close()
 })

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { identidadDeRol, pts, EMPRESAS, empresaPorId, EMPLEADO_ACTUAL } from '../../lib/datos'
 import { seccionesDelEmpleado } from '../../lib/seccionesEmpleado'
@@ -65,6 +65,18 @@ const SUPERADMIN_CUENTA = [
 // Detecta si es móvil al montar
 const isMobile = () => window.innerWidth < 768
 
+// Desde cuándo es la información guardada en el teléfono, en hora de Bolivia:
+// «hoy a las 15:40» o «el 03/12 a las 15:40»
+const cuando = (iso) => {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const zona = { timeZone: 'America/La_Paz' }
+  const dia = d.toLocaleDateString('es-BO', { ...zona, day: '2-digit', month: '2-digit' })
+  const hoy = new Date().toLocaleDateString('es-BO', { ...zona, day: '2-digit', month: '2-digit' })
+  const hora = d.toLocaleTimeString('es-BO', { ...zona, hour: '2-digit', minute: '2-digit', hour12: false })
+  return (dia === hoy ? 'hoy' : 'el ' + dia) + ' a las ' + hora
+}
+
 // `avisos` (opcional): cuántas cosas esperan en cada opción del menú, por
 // dirección, p. ej. { '/empleado/reservas': 3 }. Se dibuja como una burbuja.
 export default function Layout({ children, role = 'user', avisos = {} }) {
@@ -76,7 +88,22 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
   // Sidebar colapsado a solo íconos (solo desktop)
   const [collapsed, setCollapsed] = useState(false)
 
-  const { perfil, salir, errorDatos, sinConexion, reintentar, complejoVisto, verComplejo } = useAuth()
+  const { perfil, salir, errorDatos, sinConexion, copiaDel, reintentar, complejoVisto, verComplejo } = useAuth()
+
+  // Lo que mide el aviso de «Sin conexión». El menú y el contenido bajan esa
+  // altura: antes el aviso tapaba el comienzo de la pantalla, y ahora que sin
+  // internet se ve la información guardada, eso que tapaba sí importa.
+  const aviso = useRef(null)
+  const [altoAviso, setAltoAviso] = useState(0)
+  const hayAviso = Boolean(errorDatos || sinConexion)
+  useEffect(() => {
+    if (!hayAviso || !aviso.current) { setAltoAviso(0); return }
+    const medir = () => setAltoAviso(aviso.current?.offsetHeight || 0)
+    medir()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null
+    ro?.observe(aviso.current)
+    return () => ro?.disconnect()
+  }, [hayAviso])
 
   // El super administrador también abre pantallas del complejo y de torneos
   // (que se dibujan con role="admin" o "user"). Su menú y su etiqueta son
@@ -222,8 +249,8 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
           Sin esto la aplicación mostraba listas vacías: el complejo veía
           «no hay reservas» cuando en realidad no había podido conectarse,
           y creía que se le habían borrado. */}
-      {(errorDatos || sinConexion) && (
-        <div style={{
+      {hayAviso && (
+        <div ref={aviso} role="status" style={{
           position: 'fixed', top: 64, left: 0, right: 0, zIndex: 60,
           background: 'rgba(139,0,0,0.95)', borderBottom: '1px solid rgba(255,255,255,0.15)',
           padding: '10px 16px', display: 'flex', gap: 12,
@@ -233,9 +260,14 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
             {sinConexion ? '📡 Sin conexión a internet' : '⚠️ No se pudo actualizar la información'}
           </span>
           <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.78rem' }}>
-            {sinConexion
-              ? 'Tu sesión sigue abierta. Algunos datos pueden no estar disponibles; se actualizarán solos al volver la conexión.'
-              : errorDatos + ' Es posible que algunos datos no estén al día.'}
+            {copiaDel
+              ? `Estás viendo la información guardada ${cuando(copiaDel)}. ` +
+                (sinConexion
+                  ? 'Tu sesión sigue abierta: para reservar, pagar o guardar cambios necesitas internet, y todo se actualizará solo al volver la conexión.'
+                  : errorDatos)
+              : sinConexion
+                ? 'Tu sesión sigue abierta. Algunos datos pueden no estar disponibles; se actualizarán solos al volver la conexión.'
+                : errorDatos + ' Es posible que algunos datos no estén al día.'}
           </span>
           <button onClick={reintentar}
             style={{ padding: '5px 14px', borderRadius: 8, cursor: 'pointer',
@@ -255,7 +287,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
             position: 'fixed', inset: 0, zIndex: 49,
             background: 'rgba(0,0,0,0.55)',
             backdropFilter: 'blur(2px)',
-            top: 64,
+            top: 64 + altoAviso,
           }}
         />
       )}
@@ -265,7 +297,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
         style={{
           position: 'fixed',
           left: 0,
-          top: 64,
+          top: 64 + altoAviso,
           bottom: 0,
           width: sidebarWidth,
           background: '#1a1a1a',
@@ -386,7 +418,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
       <main
         style={{
           marginLeft: open && !isMobile() ? sidebarWidth : 0,
-          paddingTop: 64,
+          paddingTop: 64 + altoAviso,
           minHeight: '100vh',
           transition: 'margin-left 0.25s ease',
         }}

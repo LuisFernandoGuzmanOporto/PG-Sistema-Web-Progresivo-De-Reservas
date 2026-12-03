@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import * as D from './datos'
 import { traducirError } from './errores'
 import { hoyBolivia, fechaDeBolivia, horaDeBolivia, fechaCorta } from './fecha'
+import { guardarCopia, leerCopia, borrarCopia } from './copiaLocal'
 
 // Las columnas del plantel que usa la aplicación
 const COLUMNAS_JUGADOR = 'id, equipo_id, jugador_id, nombre, dorsal, posicion, habilitado'
@@ -49,6 +50,54 @@ const fechaReserva = (iso) => {
 }
 
 let yaCargado = false
+
+// ── Copia para ver los datos sin internet (src/lib/copiaLocal.js) ───────────
+// Las listas de datos.js que llena esta carga. Son las que se guardan en el
+// teléfono y las que se vacían si no hay ni base ni copia.
+const LISTAS = ['EMPRESAS', 'TORNEOS', 'PARTIDOS_ESPONTANEOS', 'EMPLEADOS', 'BITACORA',
+                'RESERVAS_EMPRESA', 'USUARIOS', 'ENTRENADORES', 'PUNTOS_HISTORIAL', 'CANJES']
+const POR_EMPRESA = ['CANCHAS_POR_EMPRESA', 'ENTRENAMIENTOS_POR_EMPRESA', 'RECOMPENSAS_POR_EMPRESA',
+                     'CALIFICACIONES_POR_EMPRESA', 'COMENTARIOS_POR_EMPRESA']
+
+// De quién son los datos en memoria, desde cuándo, y si están al día (la
+// última carga salió bien). Solo una copia al día se guarda en el teléfono.
+let duenoDeLosDatos = null
+let datosDel = null
+let alDia = false
+
+const fotoDeLosDatos = () => {
+  const f = {}
+  for (const n of LISTAS) f[n] = D[n]
+  for (const n of POR_EMPRESA) f[n] = D[n]
+  return f
+}
+
+const ponerDatos = (f) => {
+  for (const n of LISTAS) reemplazar(D[n], f[n] || [])
+  for (const n of POR_EMPRESA) { vaciarObjeto(D[n]); Object.assign(D[n], f[n] || {}) }
+  calcularEstadisticas()
+}
+
+// Lo que se cambia después de cargar (una reserva nueva, un canje) queda en
+// memoria. Para que la copia lo tenga, se vuelve a guardar cuando la persona
+// sale de la aplicación o la pasa a segundo plano, si sigue con internet.
+const guardarAlSalir = () => {
+  if (document.visibilityState !== 'hidden') return
+  if (!alDia || !duenoDeLosDatos || navigator.onLine === false) return
+  datosDel = new Date().toISOString()
+  guardarCopia(duenoDeLosDatos, fotoDeLosDatos())
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', guardarAlSalir)
+}
+
+/** Al cerrar sesión: nada de esta cuenta queda en el teléfono. */
+export async function olvidarDatos() {
+  duenoDeLosDatos = null
+  datosDel = null
+  alDia = false
+  await borrarCopia()
+}
 
 // Las tablas que se cargan al abrir la aplicacion, en el orden en que las
 // devuelve traerTodo(). Es el mismo orden de la funcion datos_iniciales().
@@ -110,11 +159,40 @@ async function traerTodo() {
 
 /**
  * Trae todo de Supabase y llena las listas de datos.js.
- * Devuelve { ok } o { error } con un mensaje entendible.
+ *
+ * Devuelve { ok } o { error } con un mensaje entendible. Si no se pudo traer
+ * nada, se muestra la última copia guardada de esta cuenta y se devuelve
+ * también `copia`: la fecha de esa información, para el aviso de arriba.
  */
-export async function cargarDatos({ forzar = false } = {}) {
+export async function cargarDatos({ forzar = false, usuarioId = null } = {}) {
   if (yaCargado && !forzar) return { ok: true }
 
+  const r = await traerYLlenar()
+  if (r.ok) {
+    duenoDeLosDatos = usuarioId
+    datosDel = new Date().toISOString()
+    alDia = true
+    if (usuarioId) guardarCopia(usuarioId, fotoDeLosDatos())
+    return r
+  }
+
+  alDia = false
+  // Ya había datos de esta misma cuenta en memoria: se quedan, aunque no
+  // estén al día. Se dice desde cuándo son.
+  if (yaCargado && duenoDeLosDatos === usuarioId && datosDel) return { ...r, copia: datosDel }
+
+  const c = await leerCopia(usuarioId)
+  if (c) {
+    ponerDatos(c.datos)
+    duenoDeLosDatos = usuarioId
+    datosDel = c.guardadoEl
+    return { ...r, copia: c.guardadoEl }
+  }
+  if (!yaCargado || duenoDeLosDatos !== usuarioId) vaciarDatosDeEjemplo()
+  return r
+}
+
+async function traerYLlenar() {
   try {
     // El teléfono del capitán no viaja con el equipo: lo ven solo el capitán y
     // quien organiza el torneo (migraciones/046). La consulta devuelve solo esos.
@@ -129,10 +207,7 @@ export async function cargarDatos({ forzar = false } = {}) {
     ])
 
     const fallo = [empresas, canchas, torneos].find(r => r.error)
-    if (fallo) {
-      if (!yaCargado) vaciarDatosDeEjemplo()
-      return { error: traducirError(fallo.error, 'No se pudieron traer los datos') }
-    }
+    if (fallo) return { error: traducirError(fallo.error, 'No se pudieron traer los datos') }
 
     // Diccionarios para resolver nombres e ids sin recorrer todo cada vez
     const nombrePorPerfil = new Map((perfiles.data || []).map(p => [p.id, p.nombre]))
@@ -554,7 +629,6 @@ export async function cargarDatos({ forzar = false } = {}) {
     yaCargado = true
     return { ok: true }
   } catch (e) {
-    if (!yaCargado) vaciarDatosDeEjemplo()
     return { error: traducirError(e, 'No se pudo conectar con la base de datos') }
   }
 }
@@ -564,19 +638,14 @@ export async function cargarDatos({ forzar = false } = {}) {
  * aplicación no tenía base. Si la PRIMERA carga fallaba (por ejemplo, al abrir
  * la aplicación sin internet), esos ejemplos quedaban a la vista como si fueran
  * reales: el inicio mostraba partidos y torneos que no existen (lo encontró la
- * prueba PE-22). Ahora se vacían, la pantalla dice que no hay datos y el aviso
- * de «Sin conexión» explica por qué. Si ya se había cargado algo de la base,
- * no se toca: es información real, aunque no esté al día.
+ * prueba PE-22). Ahora, si tampoco hay una copia guardada en el teléfono, se
+ * vacían, la pantalla dice que no hay datos y el aviso de «Sin conexión»
+ * explica por qué. Si ya se había cargado algo de la base, no se toca: es
+ * información real, aunque no esté al día.
  */
 function vaciarDatosDeEjemplo() {
-  for (const lista of [D.EMPRESAS, D.TORNEOS, D.PARTIDOS_ESPONTANEOS, D.EMPLEADOS, D.BITACORA,
-                       D.RESERVAS_EMPRESA, D.USUARIOS, D.ENTRENADORES, D.PUNTOS_HISTORIAL, D.CANJES]) {
-    reemplazar(lista, [])
-  }
-  for (const porEmpresa of [D.CANCHAS_POR_EMPRESA, D.ENTRENAMIENTOS_POR_EMPRESA, D.RECOMPENSAS_POR_EMPRESA,
-                            D.CALIFICACIONES_POR_EMPRESA, D.COMENTARIOS_POR_EMPRESA]) {
-    vaciarObjeto(porEmpresa)
-  }
+  for (const n of LISTAS) reemplazar(D[n], [])
+  for (const n of POR_EMPRESA) vaciarObjeto(D[n])
   calcularEstadisticas()
 }
 

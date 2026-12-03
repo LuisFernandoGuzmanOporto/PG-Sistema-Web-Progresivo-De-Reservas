@@ -86,6 +86,19 @@ export default defineConfig({
             expiration: { maxEntries: 600, maxAgeSeconds: 7 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [0, 200] },
           },
+        }, {
+          // Logos, fotos de complejos, escudos, QR de pago y fotos de perfil
+          // (el depósito «publico» de Supabase). Se guardan para que, sin
+          // internet, la copia de los datos no se vea con las imágenes en
+          // blanco. Los comprobantes NO: están en el depósito cerrado, cada
+          // enlace caduca a los cinco minutos y son datos de pago de la persona.
+          urlPattern: /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//,
+          handler: 'StaleWhileRevalidate',
+          options: {
+            cacheName: 'fotos-v1',
+            expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
         }],
       }
     })
