@@ -7,6 +7,7 @@ import AcomodarFoto from '../components/AcomodarFoto'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../lib/archivos'
 import AvisoFaltantes from '../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../components/Validacion'
+import CasillaTerminos, { ERROR_TERMINOS } from '../components/CasillaTerminos'
 import SelectorUbicacion from '../components/SelectorUbicacion'
 // Deportes y zonas viven en datos.js: son los mismos que despues ve el
 // administrador en "Mi cuenta" y el cliente al filtrar los complejos.
@@ -50,6 +51,7 @@ export default function RegistroEmpresa() {
   const [adminPassword, setAdminPassword]   = useState('')
   const [adminPassword2, setAdminPassword2] = useState('')
   const [verPass, setVerPass]               = useState(false)
+  const [acepta, setAcepta]                 = useState(false)
 
   const [enviando, setEnviando]   = useState(false)
   const [errorAlta, setErrorAlta] = useState(null)
@@ -159,6 +161,7 @@ export default function RegistroEmpresa() {
   else if (errorEnClave(adminPassword, 8)) errores2.adminPassword = errorEnClave(adminPassword, 8)
   if (!adminPassword2) errores2.adminPassword2 = 'Repite la contraseña para confirmarla.'
   else if (adminPassword !== adminPassword2) errores2.adminPassword2 = 'Las contraseñas no coinciden. Escríbelas de nuevo.'
+  if (!acepta) errores2.terminos = ERROR_TERMINOS
 
   const paso1Valido = Object.keys(errores1).length === 0
   const paso2Valido = Object.keys(errores2).length === 0
@@ -166,7 +169,7 @@ export default function RegistroEmpresa() {
   const [intento, setIntento] = useState(false)
   // Lo que falta de este paso, junto y abajo del boton
   const ORDEN1 = ['nombre', 'zona', 'telefono', 'direccion', 'horario', 'ubicacion', 'descripcion', 'deportes']
-  const ORDEN2 = ['adminNombre', 'adminCorreo', 'adminPassword', 'adminPassword2']
+  const ORDEN2 = ['adminNombre', 'adminCorreo', 'adminPassword', 'adminPassword2', 'terminos']
   const faltaEnEstePaso = () => {
     if (!intento) return []
     const [err, orden] = paso === 1 ? [errores1, ORDEN1] : [errores2, ORDEN2]
@@ -486,6 +489,9 @@ export default function RegistroEmpresa() {
                   Al enviar tu solicitud, el equipo de Sportika revisará los datos de tu empresa. Te notificaremos por correo cuando sea aprobada.
                 </p>
               </div>
+
+              <CasillaTerminos marcada={acepta} onCambiar={setAcepta}
+                error={intento ? errores2.terminos : null} />
 
               <AvisoFaltantes faltantes={faltaEnEstePaso()} error={errorAlta || errorImagen} />
 

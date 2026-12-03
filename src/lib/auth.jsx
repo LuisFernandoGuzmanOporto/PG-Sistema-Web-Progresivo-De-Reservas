@@ -246,7 +246,9 @@ export function AuthProvider({ children }) {
   const registrarse = async (correo, password, nombre) => {
     const { data, error } = await supabase.auth.signUp({
       email: correo.trim(), password,
-      options: { data: { nombre, rol: 'cliente' } },   // lo lee el trigger de la base
+      // nombre y rol los lee el trigger de la base. La fecha deja constancia de
+      // que aceptó los términos y la privacidad (la casilla del registro).
+      options: { data: { nombre, rol: 'cliente', acepto_terminos_en: new Date().toISOString() } },
     })
     if (error) return { error: mensajeDeError(error) }
 

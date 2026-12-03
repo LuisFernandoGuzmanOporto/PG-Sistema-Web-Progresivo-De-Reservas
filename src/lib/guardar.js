@@ -999,7 +999,8 @@ export async function registrarSolicitudEmpresa({ nombreEmpresa, zona, direccion
                                                   adminNombre, adminCorreo, adminPassword }) {
   const { data, error } = await supabase.auth.signUp({
     email: adminCorreo.trim(), password: adminPassword,
-    options: { data: { nombre: adminNombre, rol: 'admin_empresa' } },
+    // La fecha deja constancia de que el dueño aceptó los términos y la privacidad
+    options: { data: { nombre: adminNombre, rol: 'admin_empresa', acepto_terminos_en: new Date().toISOString() } },
   })
   if (error) {
     const m = (error.message || '').toLowerCase()

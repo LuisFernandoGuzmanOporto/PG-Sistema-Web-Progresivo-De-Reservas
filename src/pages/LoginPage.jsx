@@ -6,6 +6,11 @@ import { rutaInterna } from '../lib/rutas'
 import { supabase } from '../lib/supabase'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../components/Validacion'
 import AvisoFaltantes from '../components/AvisoFaltantes'
+import CasillaTerminos, { ERROR_TERMINOS } from '../components/CasillaTerminos'
+
+// Google no deja mandar datos extra al crear la cuenta: la aceptación se anota
+// aquí antes de salir y se guarda en la cuenta cuando vuelve con sesión.
+const ACEPTO_CON_GOOGLE = 'sportika_acepto_terminos'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -17,6 +22,16 @@ export default function LoginPage() {
   // ya estuviera dentro.
   useEffect(() => {
     if (!cargando && autenticado && perfil) {
+      let fecha = null
+      try { fecha = sessionStorage.getItem(ACEPTO_CON_GOOGLE) } catch { /* sin almacenamiento */ }
+      if (fecha) {
+        try { sessionStorage.removeItem(ACEPTO_CON_GOOGLE) } catch { /* sin almacenamiento */ }
+        supabase.auth.getUser().then(({ data }) => {
+          if (data?.user && !data.user.user_metadata?.acepto_terminos_en) {
+            supabase.auth.updateUser({ data: { acepto_terminos_en: fecha } })
+          }
+        })
+      }
       navigate(INICIO_POR_ROL[perfil.rol] || '/app/dashboard', { replace: true })
     }
   }, [cargando, autenticado, perfil])
@@ -32,6 +47,7 @@ export default function LoginPage() {
   const [form, setForm]     = useState({ nombre: '', email: '', password: '', password2: '' })
   const [errores, setError] = useState({})
   const [enviado, setEnv]   = useState(false)
+  const [acepta, setAcepta] = useState(false)
 
   const set = (campo) => (e) => {
     setForm(f => ({ ...f, [campo]: e.target.value }))
@@ -43,6 +59,12 @@ export default function LoginPage() {
     setForm({ nombre: '', email: '', password: '', password2: '' })
     setError({})
     setEnv(false)
+    setAcepta(false)
+  }
+
+  const cambiarAcepta = (v) => {
+    setAcepta(v)
+    setError(er => ({ ...er, terminos: null }))
   }
 
   /** Valida el formulario y devuelve los errores encontrados. */
@@ -71,6 +93,7 @@ export default function LoginPage() {
       else if (errorEnNombre(form.nombre)) e.nombre = errorEnNombre(form.nombre)
       if (!form.password2) e.password2 = 'Repite la contraseña para confirmarla.'
       else if (form.password !== form.password2) e.password2 = 'Las contraseñas no coinciden. Escríbelas de nuevo.'
+      if (!acepta) e.terminos = ERROR_TERMINOS
     }
     return e
   }
@@ -82,7 +105,7 @@ export default function LoginPage() {
     setAvisoAcceso(null)
     const e = validar()
     setError(e)
-    if (Object.keys(e).length > 0) { irAlPrimerError(e, ['nombre', 'email', 'password', 'password2']); return }
+    if (Object.keys(e).length > 0) { irAlPrimerError(e, ['nombre', 'email', 'password', 'password2', 'terminos']); return }
 
     setLoading(true)
     const r = tab === 'login'
@@ -117,6 +140,16 @@ export default function LoginPage() {
    * un ingreso que nunca ocurria y dejaba al usuario dando vueltas.
    */
   const handleGoogleLogin = async () => {
+    // Crear la cuenta con Google también pide aceptar los términos.
+    // Para entrar a una cuenta que ya existe no: eso se aceptó al crearla.
+    if (tab === 'register') {
+      if (!acepta) {
+        setError(er => ({ ...er, terminos: ERROR_TERMINOS }))
+        irAlPrimerError({ terminos: true }, ['terminos'])
+        return
+      }
+      try { sessionStorage.setItem(ACEPTO_CON_GOOGLE, new Date().toISOString()) } catch { /* sin almacenamiento */ }
+    }
     setLoading(true)
     setErrorServidor(null)
     const { error } = await supabase.auth.signInWithOAuth({
@@ -272,6 +305,7 @@ export default function LoginPage() {
                     onKeyDown={e => e.key === 'Enter' && enviar()} {...propsCampo('password2', errores.password2)} />
                   <MensajeCampo nombre="password2" error={errores.password2} />
                 </div>
+                <CasillaTerminos marcada={acepta} onCambiar={cambiarAcepta} error={errores.terminos} />
               </>
             )}
 
@@ -318,12 +352,15 @@ export default function LoginPage() {
 
         </div>
 
-        <p style={{ textAlign: 'center', color: '#444', fontSize: '0.8rem', marginTop: 20 }}>
-          Al continuar aceptas los{' '}
-          <Link to="/terminos" style={{ color: '#00BCD4', textDecoration: 'none' }}>Términos de Servicio</Link>
-          {' '}y la{' '}
-          <Link to="/privacidad" style={{ color: '#00BCD4', textDecoration: 'none' }}>Política de Privacidad</Link>
-        </p>
+        {/* Al crear cuenta se aceptan con la casilla; al entrar solo se recuerdan */}
+        {tab === 'login' && (
+          <p style={{ textAlign: 'center', color: '#444', fontSize: '0.8rem', marginTop: 20 }}>
+            Al continuar aceptas los{' '}
+            <Link to="/terminos" style={{ color: '#00BCD4', textDecoration: 'none' }}>Términos de Servicio</Link>
+            {' '}y la{' '}
+            <Link to="/privacidad" style={{ color: '#00BCD4', textDecoration: 'none' }}>Política de Privacidad</Link>
+          </p>
+        )}
       </div>
     </div>
   )
