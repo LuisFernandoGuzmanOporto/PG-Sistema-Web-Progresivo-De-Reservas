@@ -55,17 +55,19 @@ const SECCIONES = [
   ]],
   ['Lo que se guarda en tu dispositivo', [
     'La aplicación guarda tu sesión y algunas preferencias en el navegador, para que no tengas que iniciar sesión '
-    + 'cada vez, y guarda sus propios archivos para abrir más rápido. No usamos cookies de publicidad ni de '
-    + 'seguimiento.',
+    + 'cada vez, y guarda sus propios archivos para abrir más rápido. También guarda una copia de lo último que '
+    + 'viste, para mostrártelo si te quedas sin internet; esa copia es solo de tu cuenta y se borra al cerrar '
+    + 'sesión. No usamos cookies de publicidad ni de seguimiento.',
   ]],
   ['Cuánto tiempo los guardamos', [
-    'Mientras tu cuenta esté activa. Si pides eliminar tu cuenta, borramos tus datos personales. Los registros '
-    + 'que el complejo necesita para su historial, como una reserva ya pagada, se conservan sin tus datos '
-    + 'personales.',
+    'Mientras la plataforma esté en funcionamiento. Las reservas, pagos, partidos y torneos forman parte del '
+    + 'historial de cada complejo, por eso se conservan aunque dejes de usar tu cuenta.',
   ]],
   ['Tus derechos', [
-    'Puedes ver y corregir tus datos en cualquier momento desde tu perfil. También puedes pedir que eliminemos tu '
-    + 'cuenta y tus datos.',
+    'Puedes ver y corregir tus datos en cualquier momento desde tu perfil, y cambiar o quitar tu foto.',
+    'Si ya no quieres usar SPORTIKA, puedes pedir que demos de baja tu cuenta: la suspendemos y nadie puede '
+    + 'volver a entrar con ella. La aplicación no borra cuentas, porque tus reservas, pagos y resultados forman '
+    + 'parte del historial de los complejos y de los torneos en los que participaste.',
     <>Para pedirlo, escribe a <Correo />. Te responderemos lo antes posible.</>,
     'Esto se basa en el derecho a la privacidad que reconoce la Constitución Política del Estado Plurinacional de '
     + 'Bolivia.',
@@ -86,7 +88,7 @@ export default function Privacidad() {
   return (
     <PaginaLegal
       titulo="Política de Privacidad"
-      intro="En SPORTIKA cuidamos los datos que nos confías. Aquí te explicamos qué información guardamos, para qué la usamos, quién puede verla y cómo puedes pedir que la corrijamos o la eliminemos."
+      intro="En SPORTIKA cuidamos los datos que nos confías. Aquí te explicamos qué información guardamos, para qué la usamos, quién puede verla y cómo puedes corregirla o pedir que demos de baja tu cuenta."
       secciones={SECCIONES}
     />
   )

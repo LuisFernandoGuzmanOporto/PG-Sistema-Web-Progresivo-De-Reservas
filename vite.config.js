@@ -54,7 +54,7 @@ export default defineConfig({
         name: 'Sportika',
         short_name: 'Sportika',
         description: 'Gestión de canchas deportivas, partidos y torneos en Cochabamba',
-        theme_color: '#8B0000',
+        theme_color: '#0f0f0f',   // el mismo de index.html: la barra del teléfono
         background_color: '#0a0a0a',
         display: 'standalone',
         lang: 'es',
@@ -97,6 +97,25 @@ export default defineConfig({
           options: {
             cacheName: 'fotos-v1',
             expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }, {
+          // Las tipografías (Bebas Neue y Outfit) vienen de Google Fonts. Sin
+          // guardarlas, al abrir sin internet los títulos salían con otra
+          // letra. La hoja de estilos se revisa por detrás; los archivos de
+          // las letras no cambian nunca, así que se usan directo del teléfono.
+          urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
+          handler: 'StaleWhileRevalidate',
+          options: {
+            cacheName: 'fuentes-css-v1',
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        }, {
+          urlPattern: /^https:\/\/fonts\.gstatic\.com\//,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'fuentes-v1',
+            expiration: { maxEntries: 30, maxAgeSeconds: 365 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [0, 200] },
           },
         }],

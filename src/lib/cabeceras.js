@@ -46,8 +46,10 @@ const CSP = [
   // A donde puede hablar: Supabase ('wss' es la conexion viva que usa para
   // avisar de cambios) y el servidor del mapa. El mapa va aqui tambien porque
   // el service worker guarda sus imagenes en el telefono, y para eso las pide
-  // con fetch(): sin esto el sitio publicado mostraba el mapa gris.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://tile.openstreetmap.org",
+  // con fetch(): sin esto el sitio publicado mostraba el mapa gris. Por lo
+  // mismo van las dos direcciones de Google Fonts: el service worker guarda
+  // las tipografias para que sin internet los titulos no cambien de letra.
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://tile.openstreetmap.org https://fonts.googleapis.com https://fonts.gstatic.com",
 
   // El service worker de la PWA y el archivo de instalacion, del propio sitio
   "worker-src 'self'",
