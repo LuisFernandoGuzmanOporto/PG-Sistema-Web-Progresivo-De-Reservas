@@ -68,6 +68,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // Los avisos al teléfono (public/push-sw.js): reciben el aviso aunque
+        // la aplicación esté cerrada y abren la pantalla al tocarlo
+        importScripts: ['/push-sw.js'],
         // Las imágenes del mapa se guardan en el teléfono: la segunda vez que
         // se abre un mapa de la misma zona sale al instante, y por detrás se
         // pide la versión nueva (así lo pide la política de OpenStreetMap).

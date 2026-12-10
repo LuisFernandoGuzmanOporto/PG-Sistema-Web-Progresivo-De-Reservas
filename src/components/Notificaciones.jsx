@@ -3,6 +3,7 @@ import { rutaInterna } from '../lib/rutas'
 import { useNavigate } from 'react-router-dom'
 import { traerNotificaciones, marcarLeida, marcarTodasLeidas,
          ICONO_NOTIFICACION } from '../lib/notificaciones'
+import AvisosTelefono from './AvisosTelefono'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA CAMPANA
@@ -113,6 +114,8 @@ export default function Notificaciones() {
               </button>
             )}
           </div>
+
+          <AvisosTelefono />
 
           {lista.length === 0 ? (
             <div style={{ padding: '28px 18px', textAlign: 'center' }}>
