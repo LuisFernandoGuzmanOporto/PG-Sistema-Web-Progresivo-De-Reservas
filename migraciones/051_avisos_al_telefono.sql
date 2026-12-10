@@ -24,7 +24,7 @@
 -- ── 1. Llamadas a internet desde la base ─────────────────────────────────────
 -- pg_net deja que un disparador haga un pedido HTTP sin esperar la respuesta:
 -- la reserva se aprueba igual de rápido aunque el aviso tarde.
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 
 
 -- ── 2. Dónde recibe avisos cada persona ──────────────────────────────────────
@@ -116,3 +116,6 @@ drop trigger if exists trg_mandar_push on notificaciones;
 create trigger trg_mandar_push
   after insert on notificaciones
   for each row execute function mandar_push();
+
+-- Solo la usa el disparador: nadie la llama por la API
+revoke execute on function mandar_push() from public, anon, authenticated;
