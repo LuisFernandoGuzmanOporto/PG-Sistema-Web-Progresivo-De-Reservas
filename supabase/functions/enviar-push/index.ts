@@ -25,7 +25,13 @@ const SERVICIO =
 // todos tendrán que volver a activar los avisos.
 const VAPID_PUBLICA =
   'BIDJJUczNbKIFZHed_m9yEXtxWBgC7O2wTstIDxt_lW6bmI7jQRsM9zOnWKIvUff_IqITP699pxJmg2zA-B-9og'
-const VAPID_PRIVADA = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
+// Se limpia por si al pegarla en Supabase se coló un espacio, un salto de
+// línea, comillas o el nombre «VAPID_PRIVATE_KEY=» delante (pasó el 09/12/2026:
+// web-push la rechazaba con «must be a URL safe Base 64»).
+const VAPID_PRIVADA = (Deno.env.get('VAPID_PRIVATE_KEY') ?? '')
+  .replace(/^\s*VAPID_PRIVATE_KEY\s*=\s*/, '')
+  .replace(/[\s"']/g, '')
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 // A quién puede escribir el servicio de avisos si algo anda mal: la dirección
 // del sistema publicado.
 const VAPID_CONTACTO = Deno.env.get('VAPID_SUBJECT') ?? 'https://sportika-iota.vercel.app'
@@ -39,6 +45,19 @@ const json = (cuerpo: unknown, estado = 200) =>
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Solo POST' }, 405)
   if (!VAPID_PRIVADA) return json({ error: 'Falta el secreto VAPID_PRIVATE_KEY' }, 500)
+
+  // La clave se revisa ANTES de marcar la notificación como enviada: si está
+  // mal, el aviso no se pierde y el error dice qué tiene de raro (nunca la
+  // clave misma). La correcta tiene 43 caracteres.
+  try {
+    webpush.setVapidDetails(VAPID_CONTACTO, VAPID_PUBLICA, VAPID_PRIVADA)
+  } catch (e) {
+    return json({
+      error: 'La clave VAPID_PRIVATE_KEY no es válida: ' + (e as Error).message,
+      largo: VAPID_PRIVADA.length,
+      esperado: 43,
+    }, 500)
+  }
 
   let id = ''
   try { id = (await req.json()).id } catch { /* cuerpo vacío o roto */ }
@@ -61,8 +80,6 @@ Deno.serve(async (req: Request) => {
   const { data: subs } = await db.from('suscripciones_push')
     .select('id, endpoint, p256dh, auth')
     .eq('usuario_id', n.usuario_id)
-
-  webpush.setVapidDetails(VAPID_CONTACTO, VAPID_PUBLICA, VAPID_PRIVADA)
 
   const aviso = JSON.stringify({
     titulo: n.titulo,
@@ -91,6 +108,12 @@ Deno.serve(async (req: Request) => {
     }
   }
   if (vencidas.length) await db.from('suscripciones_push').delete().in('id', vencidas)
+
+  // Si no salió a ningún dispositivo por un error del servicio, se desmarca
+  // para que un nuevo intento pueda mandarla.
+  if (!enviados && (subs ?? []).length > vencidas.length) {
+    await db.from('notificaciones').update({ push_enviada: false }).eq('id', id)
+  }
 
   return json({ ok: true, enviados, borradas: vencidas.length })
 })

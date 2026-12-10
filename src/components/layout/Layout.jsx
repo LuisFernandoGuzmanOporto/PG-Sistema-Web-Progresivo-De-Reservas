@@ -95,6 +95,11 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
   // internet se ve la información guardada, eso que tapaba sí importa.
   const aviso = useRef(null)
   const [altoAviso, setAltoAviso] = useState(0)
+  // Dónde empieza todo lo que va debajo de la barra de arriba. En el iPhone con
+  // la app instalada la barra crece con la zona de la hora y la batería
+  // (safe-area-inset-top, ver .navbar en globals.css); si aquí solo se
+  // contaban 64 px, el comienzo de cada pantalla quedaba tapado.
+  const bajoLaBarra = (extra) => `calc(${64 + extra}px + env(safe-area-inset-top))`
   const hayAviso = Boolean(errorDatos || sinConexion)
   useEffect(() => {
     if (!hayAviso || !aviso.current) { setAltoAviso(0); return }
@@ -251,7 +256,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
           y creía que se le habían borrado. */}
       {hayAviso && (
         <div ref={aviso} role="status" style={{
-          position: 'fixed', top: 64, left: 0, right: 0, zIndex: 60,
+          position: 'fixed', top: bajoLaBarra(0), left: 0, right: 0, zIndex: 60,
           background: 'rgba(139,0,0,0.95)', borderBottom: '1px solid rgba(255,255,255,0.15)',
           padding: '10px 16px', display: 'flex', gap: 12,
           alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
@@ -287,7 +292,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
             position: 'fixed', inset: 0, zIndex: 49,
             background: 'rgba(0,0,0,0.55)',
             backdropFilter: 'blur(2px)',
-            top: 64 + altoAviso,
+            top: bajoLaBarra(altoAviso),
           }}
         />
       )}
@@ -297,7 +302,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
         style={{
           position: 'fixed',
           left: 0,
-          top: 64 + altoAviso,
+          top: bajoLaBarra(altoAviso),
           bottom: 0,
           width: sidebarWidth,
           background: '#1a1a1a',
@@ -418,7 +423,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
       <main
         style={{
           marginLeft: open && !isMobile() ? sidebarWidth : 0,
-          paddingTop: 64 + altoAviso,
+          paddingTop: bajoLaBarra(altoAviso),
           minHeight: '100vh',
           transition: 'margin-left 0.25s ease',
         }}
