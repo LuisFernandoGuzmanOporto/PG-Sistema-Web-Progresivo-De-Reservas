@@ -91,6 +91,20 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', guardarAlSalir)
 }
 
+/**
+ * Vuelve a traer todo de la base sin cerrar la pantalla, para las que el
+ * complejo deja abiertas mientras trabaja (Reservas del administrador, el
+ * mostrador del empleado). Antes una reserva que un cliente pedía desde su
+ * teléfono no aparecía hasta apretar F5.
+ *
+ * No hace nada sin internet, sin sesión o antes de la primera carga: ahí se
+ * sigue mostrando lo guardado, con su aviso arriba.
+ */
+export async function actualizarDatos() {
+  if (!yaCargado || !duenoDeLosDatos || navigator.onLine === false) return { ok: false }
+  return cargarDatos({ forzar: true, usuarioId: duenoDeLosDatos })
+}
+
 /** Al cerrar sesión: nada de esta cuenta queda en el teléfono. */
 export async function olvidarDatos() {
   duenoDeLosDatos = null

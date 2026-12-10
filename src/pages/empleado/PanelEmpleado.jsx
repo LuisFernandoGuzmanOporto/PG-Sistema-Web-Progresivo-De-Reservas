@@ -20,6 +20,7 @@ import {
 } from '../../lib/guardar'
 import { subirComprobante, urlPublica } from '../../lib/archivos'
 import { recargarHorarios } from '../../lib/carga'
+import { useActualizarSolo } from '../../lib/useActualizarSolo'
 import { montoBs } from '../../lib/dinero'
 import { fechaCorta, hoyBolivia, diasLegibles } from '../../lib/fecha'
 
@@ -57,6 +58,12 @@ export default function PanelEmpleado() {
   const [registro, setRegistro]   = useState([])   // lo que este empleado hizo en el turno
   const [aviso, setAviso]         = useState(null)
   const [comprobante, setComprob] = useState(null)
+
+  // Lo que los clientes piden o canjean desde su teléfono aparece solo
+  useActualizarSolo(() => {
+    setReservas(reservasDeEmpresa(empleado.empresa_id).filter(r => r.origen !== 'torneo' && r.estado !== 'apartada'))
+    setCanjes(canjesDeEmpresa(empleado.empresa_id))
+  })
 
   // Formulario de reserva presencial
   const [form, setForm] = useState({ cliente: '', telefono: '', cancha: '' })

@@ -8,6 +8,7 @@ import {
 import { resolverReserva, registrarEnBitacora } from '../../lib/guardar'
 import { hoyBolivia, ahoraEnBolivia } from '../../lib/fecha'
 import { montoBs } from '../../lib/dinero'
+import { useActualizarSolo } from '../../lib/useActualizarSolo'
 
 
 const ESTADO = {
@@ -28,6 +29,9 @@ export function GestionReservas() {
   const [filtro, setFiltro]       = useState('todas')
   const [comprobante, setComprob] = useState(null)
   const [aviso, setAviso]         = useState(null)
+
+  // Lo que los clientes piden desde su teléfono aparece solo, sin apretar F5
+  useActualizarSolo(() => setReservas(reservasDeEmpresa(SESION.empresaId)))
 
   const empresa = EMPRESAS.find(e => e.id === SESION.empresaId)
   const canchas = canchasDeEmpresa(SESION.empresaId)
