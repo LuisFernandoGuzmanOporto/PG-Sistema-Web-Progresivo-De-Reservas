@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { errorEnTelefono, errorEnNombre, errorEnClave } from '../../lib/validaciones'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
@@ -109,7 +109,14 @@ export default function MiPerfil() {
       : 'Contraseña creada. Ahora también puedes iniciar sesión con tu correo y esta contraseña.')
   }
 
-  const [tab, setTab] = useState('perfil')
+  // La pestaña puede venir en la dirección: los avisos de una reserva llevan a
+  // /app/perfil?tab=reservas, así al tocarlos se ve la reserva y no el perfil
+  const PESTANAS = ['perfil', 'reservas', 'torneos', 'puntos']
+  const [params] = useSearchParams()
+  const pedida = PESTANAS.includes(params.get('tab')) ? params.get('tab') : null
+  const [tab, setTab] = useState(pedida || 'perfil')
+  // También si ya estaba en el perfil y toca otro aviso desde la campana
+  useEffect(() => { if (pedida) setTab(pedida) }, [pedida])
 
   // Se calcula DENTRO del componente, no al cargar el archivo: los datos
   // llegan de Supabase despues de iniciar sesion, y una constante de modulo
