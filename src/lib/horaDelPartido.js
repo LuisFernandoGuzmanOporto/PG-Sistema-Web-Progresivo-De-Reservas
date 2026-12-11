@@ -9,6 +9,9 @@
 // aparecer en las listas.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fechaDeBolivia, horaDeBolivia } from './fecha.js'
+import { horarioDeJuego, DIA_INDICE } from './jornadas.js'
+
 const MINUTO = 60 * 1000
 const UNA_HORA = 60 * MINUTO
 
@@ -61,4 +64,47 @@ export function fechaHoraElegida(opcion, { fecha, hora } = {}, ahora = new Date(
   const [h, min] = String(hora || '00:00').split(':').map(Number)
   dia.setHours(h || 0, min || 0, 0, 0)
   return dia.toISOString()
+}
+
+/**
+ * Qué impide armar un partido en esa cancha a esa hora, o null si se puede.
+ *
+ * Antes no se revisaba nada: se podía publicar un partido a las 3 de la
+ * mañana con el complejo cerrado, o a una hora que otra persona ya tenía
+ * reservada. Si la reserva es de quien arma el partido, vale: lo normal es
+ * reservar la cancha y después buscar jugadores.
+ *
+ * reservas: las que ocupan la cancha (ya filtradas con ocupaLaCancha).
+ */
+export function problemaConLaHora({ fechaHora, empresa, cancha, reservas = [], entrenamientos = [], yo = null, ahora = new Date() }) {
+  if (!cancha) return null
+  const instante = fechaHora ? new Date(fechaHora) : ahora
+  const fecha = fechaDeBolivia(instante)
+  const hora = horaDeBolivia(instante)
+
+  const horario = horarioDeJuego(empresa, cancha)
+  if (horario) {
+    const hasta = horario.hasta === '00:00' ? '24:00' : horario.hasta
+    if (hora < horario.desde || hora >= hasta) {
+      return `${horario.texto} Elige una hora dentro de ese horario.`
+    }
+  }
+
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(a, m - 1, d).getDay()
+  const ent = entrenamientos.find(e =>
+    String(e.cancha_id) === String(cancha.id) &&
+    (e.dias || []).some(x => DIA_INDICE[x] === dia) &&
+    e.horaInicio <= hora && hora < e.horaFin)
+  if (ent) return `A esa hora la cancha tiene el entrenamiento «${ent.nombre}». Elige otra hora u otra cancha.`
+
+  const r = reservas.find(x =>
+    x.cancha === cancha.nombre && x.fechaISO === fecha &&
+    x.horaInicio <= hora && hora < (x.horaFin || x.horaInicio))
+  if (r && !(yo && String(r.cliente_id) === String(yo))) {
+    return r.torneo_id
+      ? `A esa hora la cancha está tomada por el torneo «${r.torneo || 'Torneo'}». Elige otra hora u otra cancha.`
+      : 'A esa hora la cancha ya está reservada por otra persona. Elige otra hora u otra cancha.'
+  }
+  return null
 }

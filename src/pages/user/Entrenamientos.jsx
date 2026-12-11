@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
-import { empresasActivas, entrenamientosDeEmpresa } from '../../lib/datos'
+import { empresasConCanchas, entrenamientosDeEmpresa } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import { nombreDia } from '../../lib/fecha'
 
@@ -19,8 +19,11 @@ const NIVEL_COLORES = {
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom']
 const DIA_LARGO = { Lun: 'Lunes', Mar: 'Martes', Mie: 'Miércoles', Jue: 'Jueves', Vie: 'Viernes', Sab: 'Sábado', Dom: 'Domingo' }
 
-// Todos los entrenamientos publicados por los complejos activos, con su sede
-const listaEntrenamientos = () => empresasActivas().flatMap(e =>
+// Todos los entrenamientos publicados por los complejos que el cliente ve en
+// la lista (activos y con alguna cancha habilitada), con su sede. Antes salía
+// el de un complejo cuya única cancha estaba cerrada y que no figuraba en
+// ninguna otra parte.
+const listaEntrenamientos = () => empresasConCanchas().flatMap(e =>
   entrenamientosDeEmpresa(e.id).map(ent => ({ ...ent, empresa: e.nombre, empresa_id: e.id, emoji: e.emoji })))
 
 export default function Entrenamientos() {

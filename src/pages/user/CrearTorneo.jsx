@@ -12,7 +12,7 @@ import { DEPORTE_CONFIG } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { DIAS_SEMANA, jornadasDelTorneo, costoDelTorneo, diasEnElRango, horarioDeJuego } from '../../lib/jornadas'
 import { hoyBolivia, nombreDia } from '../../lib/fecha'
-import { choquesEnFranja } from '../../lib/datos'
+import { choquesEnFranja, deportesConCancha } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import PagoCancha, { subirPagoDeCancha } from '../../components/PagoCancha'
 
@@ -477,7 +477,7 @@ export default function CrearTorneo() {
               <label className="form-label">Deporte *</label>
               {mc('deporte')}
               <div id="campo-deporte" tabIndex={-1} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
-                {empresa?.deportes.map(dep => {
+                {deportesConCancha(id).map(dep => {
                   const c = DEPORTE_CONFIG[dep]
                   return (
                     <button

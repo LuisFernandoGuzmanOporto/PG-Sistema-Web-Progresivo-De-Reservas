@@ -27,6 +27,8 @@ const conDeporte = (r) => {
 
 const RESERVA_ESTADO = {
   confirmada: { label: 'Confirmada', color: '#22c55e', bg: 'rgba(34,197,94,0.12)' },
+  // Confirmada y su hora ya terminó
+  jugada:     { label: 'Jugada',     color: '#00BCD4', bg: 'rgba(0,188,212,0.12)' },
   pendiente:  { label: 'Pendiente',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
   rechazada:  { label: 'Rechazada',  color: '#ef4444', bg: 'rgba(239,68,68,0.12)'  },
   // Pagó cuando ya se le había pasado el tiempo y otra persona tomó la hora

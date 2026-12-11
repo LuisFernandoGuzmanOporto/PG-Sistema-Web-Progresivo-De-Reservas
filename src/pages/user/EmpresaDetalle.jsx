@@ -9,14 +9,14 @@ import { empresasActivas, USUARIO_ACTUAL, torneosDeEmpresa, partidosDeEmpresa,
          CALIFICACIONES_POR_EMPRESA, promedioEstrellas,
          aceptaInscripciones, reservasDeEmpresa, reservaEnFranja, mismo,
          registrarReserva, registrarCanje, PARTIDOS_ESPONTANEOS, RESERVAS_EMPRESA,
-         hiloDeComentarios, SESION, ocupaLaCancha, pts } from '../../lib/datos'
+         hiloDeComentarios, SESION, ocupaLaCancha, pts, deportesConCancha } from '../../lib/datos'
 import { apartarHora, enviarComprobanteReserva, soltarApartado,
          revisarCodigoCanje, descuentoDeCanje, guardarCanje, guardarCalificacion,
          guardarPartidoEspontaneo, unirseAPartido, salirDePartido } from '../../lib/guardar'
 import { subirComprobante, urlPublica } from '../../lib/archivos'
 import { recargarComentarios, recargarHorarios } from '../../lib/carga'
 import { useAuth } from '../../lib/auth'
-import { horaDelPartido, fechaHoraElegida, yaSeJugo } from '../../lib/horaDelPartido'
+import { horaDelPartido, fechaHoraElegida, yaSeJugo, problemaConLaHora } from '../../lib/horaDelPartido'
 import TabTorneos from './empresa/TabTorneos'
 import TabRecompensas from './empresa/TabRecompensas'
 import TabCalificaciones from './empresa/TabCalificaciones'
@@ -1337,16 +1337,20 @@ export default function EmpresaDetalle() {
             <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
               <div className="form-group">
                 <label className="form-label">Deporte</label>
-                <select className="input" value={formDeporte} onChange={e => setFormDeporte(e.target.value)}>
+                {/* Solo los deportes con una cancha habilitada, y la cancha
+                    del deporte elegido: antes se podía armar un partido de
+                    pádel en una cancha de wally */}
+                <select className="input" value={formDeporte} onChange={e => { setFormDeporte(e.target.value); setFormCancha(''); setErrorPartido(null) }}>
                   <option value="">Selecciona deporte</option>
-                  {empresa.deportes.map(d => <option key={d} value={d}>{d}</option>)}
+                  {deportesConCancha(id).map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label className="form-label">Cancha</label>
-                <select className="input" value={formCancha} onChange={e => setFormCancha(e.target.value)}>
-                  <option value="">Selecciona cancha</option>
-                  {canchasBase.map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}
+                <select className="input" value={formCancha} disabled={!formDeporte} onChange={e => { setFormCancha(e.target.value); setErrorPartido(null) }}>
+                  <option value="">{formDeporte ? 'Selecciona cancha' : 'Primero elige el deporte'}</option>
+                  {canchasBase.filter(c => c.disponible && c.deporte === formDeporte)
+                    .map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}
                 </select>
               </div>
               <div className="form-group">
@@ -1399,6 +1403,12 @@ export default function EmpresaDetalle() {
                       setErrorPartido('Esa hora ya pasó. Elige una hora que todavía no llegó.'); return
                     }
                     const cancha = canchasBase.find(c => c.nombre === formCancha)
+                    const problema = problemaConLaHora({
+                      fechaHora, empresa, cancha,
+                      reservas: reservasComplejo.filter(ocupaLaCancha),
+                      entrenamientos: entrenamientosBase, yo: USUARIO_ACTUAL.id,
+                    })
+                    if (problema) { setErrorPartido(problema); return }
                     const g = await guardarPartidoEspontaneo({
                       empresaId: id, canchaId: cancha?.id, deporte: formDeporte,
                       fechaHora, maxJugadores: formMax, apuesta: formApuesta || null,

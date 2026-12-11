@@ -96,7 +96,23 @@ export const empresasActivas = () => EMPRESAS.filter(e => e.estado === 'activo')
  * tenía nada que reservar.
  */
 export const empresasConCanchas = () =>
-  empresasActivas().filter(e => (CANCHAS_POR_EMPRESA[e.id] || []).some(c => c.disponible))
+  empresasActivas()
+    .filter(e => (CANCHAS_POR_EMPRESA[e.id] || []).some(c => c.disponible))
+    .map(e => ({ ...e, deportes: deportesConCancha(e.id) }))
+
+/**
+ * Los deportes que de verdad se pueden jugar en el complejo: los de sus
+ * canchas habilitadas. El complejo marca sus deportes al registrarse, y
+ * algunos marcaban deportes sin tener cancha para ellos: el cliente filtraba
+ * «Pádel», entraba y no había dónde reservar. Va primero el orden que eligió
+ * el complejo.
+ */
+export const deportesConCancha = (empresaId) => {
+  const conCancha = new Set((CANCHAS_POR_EMPRESA[empresaId] || [])
+    .filter(c => c.disponible).map(c => c.deporte))
+  const marcados = EMPRESAS.find(e => mismo(e.id, empresaId))?.deportes || []
+  return [...marcados.filter(d => conCancha.has(d)), ...[...conCancha].filter(d => !marcados.includes(d))]
+}
 
 export const empresaPorId = (id) => EMPRESAS.find(e => mismo(e.id, id)) || null
 
@@ -860,8 +876,14 @@ export const reservaTerminada = (r) => {
  * El estado que ve el cliente: una pendiente cuya hora ya pasó no dice
  * «Pendiente» como si todavía la fueran a revisar.
  */
-export const estadoDeMiReserva = (r) =>
-  r.estado === 'pendiente' && reservaTerminada(r) ? 'pasada' : r.estado
+export const estadoDeMiReserva = (r) => {
+  if (!reservaTerminada(r)) return r.estado
+  if (r.estado === 'pendiente') return 'pasada'
+  // Una confirmada cuya hora ya terminó seguía diciendo «Confirmada», igual
+  // que una que todavía se va a jugar.
+  if (r.estado === 'confirmada') return 'jugada'
+  return r.estado
+}
 
 /** Primero lo que viene, de lo más cercano a lo más lejano; después lo pasado, lo último primero. */
 export const ordenarReservas = (lista) => [...lista].sort((a, b) => {
@@ -1034,8 +1056,10 @@ export const comoUsarCanje = (tipo, empresa = 'el complejo') =>
 export const recompensasVisibles = (empresaId) =>
   recompensasDeEmpresa(empresaId).filter(r => r.activa)
 
+// Solo de los complejos que el cliente ve en la lista: uno sin canchas
+// habilitadas no aparece ahí y su premio quedaba sin dónde cobrarse.
 export const catalogoRecompensas = () =>
-  empresasActivas().flatMap(e => recompensasDeEmpresa(e.id)
+  empresasConCanchas().flatMap(e => recompensasDeEmpresa(e.id)
     .filter(r => r.activa)
     .map(r => ({ ...r, empresa: e.nombre })))
 

@@ -9,6 +9,7 @@ import {
   torneosDelComplejo, solicitudesDeCancha, conteoEquipos, solicitudesPendientes,
   ESTADO_TORNEO, estadoDeTorneo, ESTADO_SOLICITUD, equiposAprobados, canchasDeEmpresa, torneoPorId,
   TORNEOS, EMPRESAS, SESION, USUARIO_ACTUAL, yaTermino, seJuegaAhora,
+  deportesConCancha,
 } from '../../lib/datos'
 import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
          guardarQRTorneo } from '../../lib/guardar'
@@ -36,7 +37,9 @@ export default function GestionTorneos() {
   // fijos, asi que un complejo de wally podia crear un torneo de basquet sin
   // tener donde jugarlo.
   const empresa  = EMPRESAS.find(e => e.id === SESION.empresaId)
-  const deportes = (empresa?.deportes?.length ? empresa.deportes : ['Fútbol'])
+  // Y de esos, los que tienen una cancha habilitada donde jugarse.
+  const conCancha = empresa ? deportesConCancha(empresa.id) : []
+  const deportes = (conCancha.length ? conCancha : empresa?.deportes?.length ? empresa.deportes : ['Fútbol'])
     .filter(d => DEPORTE_CONFIG[d])
 
   const avisar = (txt) => { setAviso(txt); setTimeout(() => setAviso(null), 3500) }
