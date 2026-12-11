@@ -22,7 +22,7 @@ export default function TabTorneos({ torneos, empresaId, navigate, handleAccion 
       </div>
 
       {torneos.length === 0 ? (
-        <div className="empty-state"><div className="empty-state-icon">T</div><h3>Sin torneos activos</h3></div>
+        <div className="empty-state"><div className="empty-state-icon">🏆</div><h3>Sin torneos activos</h3></div>
       ) : (
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))', gap:16 }}>
           {torneos.map(t => (

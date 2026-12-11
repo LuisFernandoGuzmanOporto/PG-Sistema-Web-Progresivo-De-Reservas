@@ -12,18 +12,30 @@ import { presentacionDeporte } from '../../../lib/torneo'
 
 export default function TabEnVivo({ torneoData, navigate }) {
   const pres = presentacionDeporte(torneoData.deporte)
+  // En un torneo que ya terminó la pestaña se llama «Resumen» y seguía
+  // diciendo «Partidos en Vivo · Sin partidos en vivo ahora».
+  const terminado = torneoData.estado === 'finalizado'
+  const jugados = torneoData.partidos.filter(p => p.estado === 'finalizado').length
   return (
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5' }}>🔴 Partidos en Vivo</h3>
-          <button className="btn btn-primary" onClick={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)}>Ver pantalla completa →</button>
+          <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5' }}>{terminado ? '🏆 Resumen del torneo' : '🔴 Partidos en Vivo'}</h3>
+          <button className="btn btn-primary" onClick={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)}>{terminado ? 'Ver resultados →' : 'Ver pantalla completa →'}</button>
         </div>
         {torneoData.partidos.filter(p => p.estado === 'en_vivo').length === 0 ? (
+          terminado ? (
+            <div className="empty-state" style={{ minHeight: 200 }}>
+              <div className="empty-state-icon">🏆</div>
+              <h3>El torneo terminó · {jugados} partido{jugados === 1 ? '' : 's'} jugado{jugados === 1 ? '' : 's'}</h3>
+              <p>En «Ver resultados» están el campeón, el cuadro, la tabla y los {pres.ranking.toLowerCase()}.</p>
+            </div>
+          ) : (
           <div className="empty-state" style={{ minHeight: 200 }}>
             <div className="empty-state-icon">⏰</div>
             <h3>Sin partidos en vivo ahora</h3>
             <p>Los partidos aparecerán aquí cuando comiencen</p>
           </div>
+          )
         ) : (
           torneoData.partidos.filter(p => p.estado === 'en_vivo').map(p => (
             <div key={p.id} className="card" style={{ padding: 20, marginBottom: 12, background: 'linear-gradient(135deg,rgba(139,0,0,0.18) 0%,#1a1a1a 60%)', border: '1px solid rgba(239,68,68,0.3)' }}>

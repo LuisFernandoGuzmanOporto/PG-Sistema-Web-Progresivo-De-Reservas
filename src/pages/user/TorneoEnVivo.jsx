@@ -85,7 +85,11 @@ export default function TorneoEnVivo() {
   const [segundosRestantes, setSegundosRestantes] = useState(15)
   const [pulsando, setPulsando] = useState(false)
   const [errorCarga, setErrorCarga] = useState(null)
-  const [tabVista, setTabVista] = useState('en_vivo')
+  // Un torneo que ya terminó no tiene nada en vivo: se abre en su cuadro o
+  // en la tabla, y no se vuelve a pedir a la base cada 15 segundos.
+  const terminado = TORNEO?.estado === 'finalizado'
+  const [tabVista, setTabVista] = useState(() => !terminado ? 'en_vivo'
+    : TORNEO?.formato === FORMATOS.LIGA ? 'posiciones' : 'llaves')
 
   // Se lee con ?. porque los hooks de abajo corren igual aunque el torneo
   // no exista: React exige que se llamen siempre, en el mismo orden. El
@@ -180,14 +184,16 @@ export default function TorneoEnVivo() {
   }, [TORNEO?.id])
 
   useEffect(() => {
+    if (terminado) return
     const intervalo = setInterval(actualizar, 15000)
     return () => clearInterval(intervalo)
-  }, [actualizar])
+  }, [actualizar, terminado])
 
   useEffect(() => {
+    if (terminado) return
     const tick = setInterval(() => setSegundosRestantes(s => s > 0 ? s - 1 : 15), 1000)
     return () => clearInterval(tick)
-  }, [])
+  }, [terminado])
 
   // Aca y no antes: React exige que TODOS los hooks se llamen siempre y en el
   // mismo orden, asi que el aviso tiene que ir despues del ultimo. Por eso los
@@ -218,18 +224,20 @@ export default function TorneoEnVivo() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigate(-1)} style={{ padding: '4px 0', color: '#00BCD4', fontSize: '0.82rem', marginBottom: 6 }}>
-            ← Volver al torneo
+          <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + TORNEO.id)} style={{ padding: '4px 0', color: '#00BCD4', fontSize: '0.82rem', marginBottom: 6 }}>
+            {/* Va a la ficha del torneo, como dice: con «atrás» volvía a la
+                lista de torneos si se había entrado por «Resultados» */}
+            ← Ver la ficha del torneo
           </button>
           <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5' }}>
-            🔴 EN VIVO — {TORNEO.nombre}
+            {terminado ? '🏆 RESULTADOS' : '🔴 EN VIVO'} — {TORNEO.nombre}
           </h1>
           <p style={{ color: '#666', fontSize: '0.8rem' }}>
             {TORNEO.empresa} • Formato: {TORNEO.formato}
           </p>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
+        {!terminado && <div style={{ textAlign: 'right' }}>
           <div style={{
             display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px',
             background: pulsando ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.04)',
@@ -244,7 +252,7 @@ export default function TorneoEnVivo() {
           <p style={{ fontSize: '0.68rem', color: '#444', marginTop: 4 }}>
             Última: {ultimaActualizacion.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </p>
-        </div>
+        </div>}
       </div>
 
       {/* ── CAMPEÓN: el torneo ya terminó ── */}

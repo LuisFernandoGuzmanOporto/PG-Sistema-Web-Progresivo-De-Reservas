@@ -9,7 +9,7 @@ import { USUARIO_ACTUAL, torneosCreadosPor, torneosDondeParticipa,
          miEquipoEn, equiposAprobados, solicitudesPendientes,
          equiposPorGrupo, misReservas, canjesDeCliente, PARTIDOS_ESPONTANEOS,
          FORMAS_DE_GANAR_PUNTOS, canchasDeEmpresa, DEPORTES, pts,
-         estadoDeTorneo, estadoDeMiReserva, ordenarReservas } from '../../lib/datos'
+         estadoDeTorneo, estadoDeMiReserva, ordenarReservas, comoGaneMisPuntos } from '../../lib/datos'
 import { guardarPerfil as guardarPerfilEnBase } from '../../lib/guardar'
 import FotoDePerfil from '../../components/FotoDePerfil'
 import { EMOJI_DEPORTE } from '../../lib/preferencias'
@@ -666,12 +666,13 @@ export default function MiPerfil() {
           <div className="card" style={{ padding: 20 }}>
             <h3 style={{ color: '#f5f5f5', fontWeight: 700, marginBottom: 16 }}>Cómo gané mis puntos</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {[
-                { icono: '📅', categoria: 'Reservas completadas', pts: 5 * 6, cantidad: 6, color: '#00BCD4' },
-                { icono: '⚽', categoria: 'Partidos jugados',      pts: 10 * 2, cantidad: 2, color: '#22c55e' },
-                { icono: '🏆', categoria: 'Torneos',               pts: 15 * 1, cantidad: 1, color: '#f59e0b' },
-              ].map((c, i) => {
-                const total = 5 * 6 + 10 * 2 + 15
+              {comoGaneMisPuntos().length === 0 && (
+                <p style={{ fontSize: '0.83rem', color: '#666' }}>
+                  Todavía no ganaste puntos. Reserva una cancha, súmate a un partido o inscribe un equipo.
+                </p>
+              )}
+              {comoGaneMisPuntos().map((c, i, lista) => {
+                const total = lista.reduce((s, x) => s + x.pts, 0) || 1
                 const pct = Math.round((c.pts / total) * 100)
                 return (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

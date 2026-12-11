@@ -30,6 +30,10 @@ import { DIAS_SEMANA, DIA_INDICE, MESES, formatFecha,
 // Las imágenes del marcador del mapa (ver lib/iconoMapa.js)
 import { CAPA_MAPA } from '../../lib/iconoMapa'
 import { montoBs } from '../../lib/dinero'
+// Cuántos juegan: al elegir el deporte se sugieren los dos equipos completos
+// (en fútbol, de a 5, que es lo que más se juega) y, si la cancha dice su
+// capacidad, esa. Antes eran 10 para todo, también para pádel.
+import { DEPORTE_CONFIG } from '../../lib/deportes'
 import { diaDeReserva, nombreDia } from '../../lib/fecha'
 
 const DEPORTE_COLORES = {
@@ -968,7 +972,7 @@ export default function EmpresaDetalle() {
             </div>
           )}
           {partidosState.length===0 ? (
-            <div className="empty-state"><div className="empty-state-icon">P</div><h3>No hay partidos activos</h3><p>Sé el primero en crear un partido espontáneo aquí</p></div>
+            <div className="empty-state"><div className="empty-state-icon">⚽</div><h3>No hay partidos activos</h3><p>Sé el primero en crear un partido espontáneo aquí</p></div>
           ) : (
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))', gap:16 }}>
               {partidosState.map(p => {
@@ -1367,14 +1371,14 @@ export default function EmpresaDetalle() {
                 {/* Solo los deportes con una cancha habilitada, y la cancha
                     del deporte elegido: antes se podía armar un partido de
                     pádel en una cancha de wally */}
-                <select className="input" value={formDeporte} onChange={e => { setFormDeporte(e.target.value); setFormCancha(''); setErrorPartido(null) }}>
+                <select className="input" value={formDeporte} onChange={e => { setFormDeporte(e.target.value); setFormCancha(''); setErrorPartido(null); setFormMax(e.target.value === 'Fútbol' ? 10 : (DEPORTE_CONFIG[e.target.value]?.jugadoresTitulares || 5) * 2) }}>
                   <option value="">Selecciona deporte</option>
                   {deportesConCancha(id).map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
               <div className="form-group">
                 <label className="form-label">Cancha</label>
-                <select className="input" value={formCancha} disabled={!formDeporte} onChange={e => { setFormCancha(e.target.value); setErrorPartido(null) }}>
+                <select className="input" value={formCancha} disabled={!formDeporte} onChange={e => { setFormCancha(e.target.value); setErrorPartido(null); const cap = canchasBase.find(c => c.nombre === e.target.value)?.capacidad; if (cap) setFormMax(Math.min(22, cap)) }}>
                   <option value="">{formDeporte ? 'Selecciona cancha' : 'Primero elige el deporte'}</option>
                   {canchasBase.filter(c => c.disponible && c.deporte === formDeporte)
                     .map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}

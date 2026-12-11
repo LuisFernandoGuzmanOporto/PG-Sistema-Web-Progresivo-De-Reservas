@@ -52,7 +52,7 @@ export default function TabRecompensas({ recompensas, puntosUsuario, empresa,
       )}
 
       {recompensas.length === 0 ? (
-        <div className="empty-state"><div className="empty-state-icon">R</div><h3>Sin recompensas disponibles</h3></div>
+        <div className="empty-state"><div className="empty-state-icon">🎁</div><h3>Sin recompensas disponibles</h3></div>
       ) : (
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:16 }}>
           {recompensas.map(r => {

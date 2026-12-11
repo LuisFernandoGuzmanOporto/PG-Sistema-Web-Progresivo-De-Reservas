@@ -1079,6 +1079,27 @@ export const catalogoRecompensas = () =>
     .filter(r => r.activa)
     .map(r => ({ ...r, empresa: e.nombre })))
 
+/**
+ * De dónde salieron los puntos del cliente, sacado de su historial real.
+ * Antes el cuadro «Cómo gané mis puntos» tenía los números escritos a mano
+ * (6 reservas, 2 partidos, 1 torneo): a todos les mostraba lo mismo y no
+ * cuadraba con su total. Lo que se descontó (reserva anulada, salir de un
+ * partido, dar de baja un equipo) se resta de su misma categoría.
+ */
+const CATEGORIA_DE_PUNTOS = [
+  { icono: '📅', categoria: 'Reservas',      color: '#00BCD4', conceptos: ['Reserva confirmada', 'Completó la reserva', 'Se anuló una reserva', 'Se anuló una reserva completada'] },
+  { icono: '⚽', categoria: 'Partidos',      color: '#22c55e', conceptos: ['Se sumó a un partido', 'Salió de un partido'] },
+  { icono: '🏆', categoria: 'Torneos',       color: '#f59e0b', conceptos: ['Inscribió un equipo', 'Se dio de baja un equipo'] },
+  { icono: '⭐', categoria: 'Calificaciones', color: '#a855f7', conceptos: ['Calificó un complejo'] },
+]
+export const comoGaneMisPuntos = (historial = PUNTOS_HISTORIAL) =>
+  CATEGORIA_DE_PUNTOS.map(c => {
+    const movs = historial.filter(h => c.conceptos.includes(h.concepto))
+    const valor = movs.reduce((s, h) => s + (Number(h.puntos) || 0), 0)
+    const cantidad = movs.reduce((s, h) => s + Math.sign(Number(h.puntos) || 0), 0)
+    return { icono: c.icono, categoria: c.categoria, color: c.color, pts: valor, cantidad }
+  }).filter(c => c.pts > 0)
+
 // ── Niveles de puntos ──────────────────────────────────────────────────────
 export const NIVELES = [
   { nombre: 'Principiante', desde: 0,   hasta: 100  },

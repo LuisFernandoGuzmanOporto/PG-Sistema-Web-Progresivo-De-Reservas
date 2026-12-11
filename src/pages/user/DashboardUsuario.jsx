@@ -4,7 +4,9 @@ import { TORNEOS as TODOS_LOS_TORNEOS, partidosVigentes,
          ESTADO_TORNEO, conteoEquipos, USUARIO_ACTUAL, aceptaInscripciones,
          misReservas, canchasDeEmpresa,
          FORMAS_DE_GANAR_PUNTOS, nivelDe, torneosCreadosPor, reservaTerminada,
-         empresasConCanchas } from '../../lib/datos'
+         empresasConCanchas, reservaEnFranja } from '../../lib/datos'
+import { horarioDeJuego } from '../../lib/jornadas'
+import { hoyBolivia, horaDeBolivia } from '../../lib/fecha'
 import { hoyISO } from '../../lib/agenda'
 import { horaDelPartido } from '../../lib/horaDelPartido'
 import { primeroMiDeporte, esMiDeporte, EMOJI_DEPORTE as EMOJI } from '../../lib/preferencias'
@@ -66,6 +68,9 @@ export default function DashboardUsuario() {
     .map(p => ({
       id: p.id, deporte: p.deporte, cancha: p.cancha,
       jugadores: p.jugadoresUnidos.length + '/' + p.maxJugadores,
+      // Al organizador le salía «Unirse» en su propio partido
+      boton: p.creadorId === USUARIO_ACTUAL.id ? 'Tu partido'
+        : p.jugadoresUnidos.includes(USUARIO_ACTUAL.nombre) ? 'Ya estás' : 'Unirse',
       tiempo: horaDelPartido(p.fechaHora),
     }))
 
@@ -82,10 +87,22 @@ export default function DashboardUsuario() {
     'Voleibol': '🏐', 'Pádel': '🏓',
   }
 
-  // Canchas habilitadas ahora mismo, de los complejos activos
+  // Canchas libres ahora mismo: habilitadas, con el complejo abierto a esta
+  // hora y sin una reserva en esta franja. Antes salían todas las
+  // habilitadas, también a las 23:00 con los complejos cerrados.
+  const ahora = horaDeBolivia(new Date())
+  const hoyB = hoyBolivia()
+  const franja = ahora.slice(0, 2) + ':00'
+  const abiertaAhora = (e, c) => {
+    const h = horarioDeJuego(e, c)
+    if (!h) return true
+    const hasta = h.hasta === '00:00' ? '24:00' : h.hasta
+    return ahora >= h.desde && ahora < hasta
+  }
   const CANCHAS_DISPONIBLES = primeroMiDeporte(empresasConCanchas()
     .flatMap(e => canchasDeEmpresa(e.id)
-      .filter(c => c.disponible)
+      .filter(c => c.disponible && abiertaAhora(e, c) &&
+        !reservaEnFranja(e.id, c.nombre, hoyB, franja, String(Number(franja.slice(0, 2)) + 1).padStart(2, '0') + ':00'))
       .map(c => ({ nombre: c.nombre, empresa: e.nombre, deporte: EMOJI_DEPORTE[c.deporte] || '🏟️',
                    nombreDeporte: c.deporte, empresa_id: e.id }))), FAV, c => c.nombreDeporte)
     .slice(0, 3)
@@ -188,7 +205,7 @@ export default function DashboardUsuario() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.78rem', color: '#666' }}>{p.cancha}</span>
-                  <button className="btn btn-accent btn-sm" style={{ color: '#000', fontSize: '0.75rem', padding: '4px 12px' }} onClick={() => navigate('/app/partidos')}>Unirse</button>
+                  <button className="btn btn-accent btn-sm" style={{ color: '#000', fontSize: '0.75rem', padding: '4px 12px' }} onClick={() => navigate('/app/partidos')}>{p.boton}</button>
                 </div>
                 <div style={{ marginTop: 8, height: 4, background: '#2a2a2a', borderRadius: 2, overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: `${(parseInt(p.jugadores)/parseInt(p.jugadores.split('/')[1]))*100}%`, background: '#00BCD4', borderRadius: 2 }} />
@@ -257,7 +274,7 @@ export default function DashboardUsuario() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {CANCHAS_DISPONIBLES.length === 0 && (
-              <Vacio>Ninguna cancha figura habilitada en este momento.</Vacio>
+              <Vacio>A esta hora no hay canchas libres o los complejos ya cerraron. En «Ver todas» puedes reservar para otro día.</Vacio>
             )}
             {CANCHAS_DISPONIBLES.map((c, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 8, border: '1px solid #222' }}>

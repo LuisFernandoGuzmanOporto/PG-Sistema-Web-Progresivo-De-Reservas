@@ -22,7 +22,7 @@ export default function TabEntrenamientos({ empresa, entrenamientosBase, celdasE
         </div>
 
         {entrenamientosBase.length===0 ? (
-          <div className="empty-state"><div className="empty-state-icon">E</div><h3>Sin entrenamientos publicados</h3></div>
+          <div className="empty-state"><div className="empty-state-icon">🏃</div><h3>Sin entrenamientos publicados</h3></div>
         ) : (
           <>
             {/* Calendario del mes */}

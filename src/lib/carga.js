@@ -476,7 +476,9 @@ async function traerYLlenar() {
       id: h.id, concepto: h.concepto,
       puntos: (h.puntos > 0 ? '+' : '') + h.puntos,
       fecha: fechaCorta(fechaDeBolivia(h.created_at)),
-      icon: h.puntos > 0 ? '⭐' : '🎁',
+      // El regalo es para los canjes; lo que se descontó por salir de un
+      // partido o anular una reserva no es un premio
+      icon: h.puntos > 0 ? '⭐' : String(h.concepto || '').startsWith('Canje') ? '🎁' : '↩️',
     })))
 
     // ── Torneos: equipos, jugadores, partidos y eventos ──────────────────
