@@ -7,7 +7,7 @@ import { etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          gruposFinalizados, estadoTanda, PENALES_SERIE, suspensionesPara,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
-         FORMATOS } from '../../lib/torneo'
+         FORMATOS, generarCuadroDirecto, puntajePorDeporte } from '../../lib/torneo'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
          cerrarTorneo } from '../../lib/guardar'
@@ -99,6 +99,9 @@ export default function TorneoMesa() {
   // semifinales ni final. Antes la mesa no miraba el formato y, al jugarse el
   // último partido de la liga, armaba una eliminatoria que no existe.
   const esLiga = TORNEO?.formato === FORMATOS.LIGA
+  // Eliminación directa: el cuadro sale del sorteo, no de tablas de grupos
+  const esDirecta = TORNEO?.formato === FORMATOS.ELIMINACION
+  const aprobados = (TORNEO?.equipos || []).filter(e => e.estado === 'aprobado')
   const [torneoCerrado, setTorneoCerrado] = useState(TORNEO?.estado === 'finalizado')
   const [confirmCerrar, setConfirmCerrar] = useState(false)
   const [cerrando, setCerrando] = useState(false)
@@ -124,8 +127,9 @@ export default function TorneoMesa() {
   }, [resultadosLlaves])
 
   const cuadro = useMemo(
-    () => gruposListos && !esLiga ? generarCuadro(tablas, 2, resultadosConSets) : [],
-    [gruposListos, esLiga, tablas, resultadosConSets])
+    () => esDirecta ? generarCuadroDirecto(aprobados, TORNEO?.partidos, resultadosConSets)
+      : gruposListos && !esLiga ? generarCuadro(tablas, 2, resultadosConSets) : [],
+    [esDirecta, gruposListos, esLiga, tablas, resultadosConSets])
 
   // El partido por el tercer puesto lo juegan los perdedores de las semifinales
   const tercerPuesto = useMemo(() => {
@@ -179,8 +183,13 @@ export default function TorneoMesa() {
   // tiro. Vale para las llaves y tambien para el tercer puesto, que tiene fase
   // propia y hasta ahora quedaba afuera de esta cuenta. Por sets no hay
   // penales: el partido ya lo define quien gana los sets.
+  // En básquetbol no hay empate ni penales: igualado, se juega tiempo extra.
+  // Antes se podía finalizar un 60-60 en la liga (ninguno sumaba puntos) y en
+  // la llave pedía una tanda de penales.
+  const sinEmpate = !puntajePorDeporte(TORNEO?.deporte).admiteEmpate
+  const empateSinDefinir = Boolean(partido && !setsDelPartido && sinEmpate && partido.g1 === partido.g2)
   const requierePenales = Boolean(
-    partido && !setsDelPartido && partido.fase !== 'grupos' && partido.g1 === partido.g2)
+    partido && !setsDelPartido && !sinEmpate && partido.fase !== 'grupos' && partido.g1 === partido.g2)
   const tandaEstado = estadoTanda(tanda)
   const penalesInvalidos = requierePenales && !tandaEstado.finalizada
 
@@ -388,7 +397,7 @@ export default function TorneoMesa() {
   }
 
   const finalizarPartido = async () => {
-    if (faltanSets) return
+    if (faltanSets || empateSinDefinir) return
     const p = todosLosPartidos.find(x => x.id === partidoSeleccionado)
     const conPenales = requierePenales
       ? { pen1: tandaEstado.a, pen2: tandaEstado.b, tanda: [...tanda] } : {}
@@ -559,8 +568,9 @@ export default function TorneoMesa() {
         <div>
           <p style={{ fontSize: '0.72rem', color: '#555', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Seleccionar partido</p>
 
-          {[{ titulo: 'Fase de grupos', lista: partidosOrdenados, color: '#00BCD4' },
-            { titulo: 'Fase eliminatoria', lista: partidosLlave, color: '#f59e0b' }].map(({ titulo, lista, color }) => (
+          {[{ titulo: esLiga ? 'Partidos de la liga' : 'Fase de grupos', lista: partidosOrdenados, color: '#00BCD4' },
+            { titulo: esDirecta ? 'Cuadro de eliminación' : 'Fase eliminatoria', lista: partidosLlave, color: '#f59e0b' }]
+            .filter(b => !(esDirecta && b.lista === partidosOrdenados) && !(esLiga && b.lista === partidosLlave)).map(({ titulo, lista, color }) => (
             <div key={titulo} style={{ marginBottom: 14 }}>
               <p style={{ fontSize: '0.66rem', color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
                 {titulo}
@@ -762,14 +772,19 @@ export default function TorneoMesa() {
                     <button onClick={compartirWhatsApp} style={{ padding: '12px', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.3)', borderRadius: 12, color: '#25d366', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                       Compartir por WA
                     </button>
-                    <button onClick={() => { setTanda([]); setConfirmFinalizar(true) }} disabled={faltanSets}
-                      style={{ padding: '12px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 12, color: '#22c55e', fontWeight: 700, fontSize: '0.85rem', cursor: faltanSets ? 'not-allowed' : 'pointer', fontFamily: 'Outfit', opacity: faltanSets ? 0.45 : 1 }}>
+                    <button onClick={() => { setTanda([]); setConfirmFinalizar(true) }} disabled={faltanSets || empateSinDefinir}
+                      style={{ padding: '12px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 12, color: '#22c55e', fontWeight: 700, fontSize: '0.85rem', cursor: faltanSets || empateSinDefinir ? 'not-allowed' : 'pointer', fontFamily: 'Outfit', opacity: faltanSets || empateSinDefinir ? 0.45 : 1 }}>
                       Finalizar Partido
                     </button>
                   </div>
                   {faltanSets && (
                     <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
                       Para finalizar, un equipo tiene que ganar {TORNEO.setsParaGanar} {Number(TORNEO.setsParaGanar) === 1 ? 'set' : 'sets'}.
+                    </p>
+                  )}
+                  {empateSinDefinir && !faltanSets && (
+                    <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
+                      En {TORNEO.deporte} no hay empate: jueguen tiempo extra hasta que un equipo pase adelante.
                     </p>
                   )}
                 </>

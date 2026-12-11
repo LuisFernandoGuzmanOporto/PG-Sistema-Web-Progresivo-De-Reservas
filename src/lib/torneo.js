@@ -173,6 +173,8 @@ export function gruposFinalizados(partidos) {
 
 // Nombre de la ronda según cuántas llaves tiene
 export function nombreRonda(cantidadLlaves) {
+  // Con 32 equipos en eliminación directa la primera ronda tiene 16 llaves
+  if (cantidadLlaves >= 16) return 'Dieciseisavos de final'
   if (cantidadLlaves >= 8) return 'Octavos de final'
   if (cantidadLlaves === 4) return 'Cuartos de final'
   if (cantidadLlaves === 2) return 'Semifinales'
@@ -276,6 +278,9 @@ export function marcarClasificados(tabla, clasificanPorGrupo = 2) {
 // En la eliminatoria no puede haber empate: si el marcador queda igualado,
 // el ganador se define por la tanda de penales que carga la mesa técnica.
 export function ganadorDeLlave(l) {
+  // Pase libre: en eliminación directa, si los equipos no llenan el cuadro,
+  // algunos pasan a la ronda siguiente sin jugar
+  if (l?.libre) return l.equipo1 && l.equipo1 !== 'Por definir' ? l.equipo1 : null
   if (!l || l.estado !== 'finalizado') return null
   const porSets = ganadorPorSets(l)
   if (porSets) return porSets === 1 ? l.equipo1 : l.equipo2
@@ -396,6 +401,111 @@ export function generarFixture(grupos, opciones = {}) {
     })
   }
   return partidos
+}
+
+// ── Eliminación directa ────────────────────────────────────────────────────
+// Sin fase de grupos: el sorteo arma el cuadro y desde el primer partido el
+// que pierde queda afuera. Antes este formato se sorteaba como si fuera de
+// grupos: se jugaba todos contra todos y la pantalla escondía la tabla.
+//
+// El cuadro tiene 4, 8, 16 o 32 lugares. Si los equipos no lo llenan (6 en un
+// cuadro de 8), los que sobran pasan libres a la segunda ronda. Los pases
+// libres se reparten como en el tenis: nunca dos en la misma llave y en
+// lados opuestos del cuadro.
+
+/** Lugares del cuadro: la potencia de 2 que alcanza para todos los equipos. */
+export function tamanoCuadro(cantidadEquipos) {
+  let lugares = 2
+  while (lugares < cantidadEquipos) lugares *= 2
+  return lugares
+}
+
+// Orden de los cabezas de serie en el cuadro: 1-8, 4-5, 2-7, 3-6...
+// Así el 1 y el 2 solo se cruzan en la final.
+function ordenDeSiembra(lugares) {
+  let orden = [1, 2]
+  while (orden.length < lugares) {
+    const suma = orden.length * 2 + 1
+    orden = orden.flatMap(x => [x, suma - x])
+  }
+  return orden
+}
+
+const nombreLlaveDirecta = (cantidad, k) => {
+  const ronda = nombreRonda(cantidad)
+  return { ronda, llave: cantidad === 1 ? ronda : `${ronda} ${k}` }
+}
+
+/**
+ * Sorteo de la eliminación directa: mezcla los equipos y devuelve los partidos
+ * de la primera ronda (solo los que se juegan; los pases libres no son partido).
+ */
+export function sortearCuadro(equipos, azar = Math.random) {
+  const mezclados = [...equipos]
+  for (let i = mezclados.length - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1))
+    ;[mezclados[i], mezclados[j]] = [mezclados[j], mezclados[i]]
+  }
+  const lugares = tamanoCuadro(mezclados.length)
+  const orden = ordenDeSiembra(lugares)
+  const cantidad = lugares / 2
+  const partidos = []
+  for (let k = 1; k <= cantidad; k++) {
+    const a = mezclados[orden[2 * (k - 1)] - 1]
+    const b = mezclados[orden[2 * (k - 1) + 1] - 1]
+    if (!a || !b) continue                     // uno de los dos pasa libre
+    partidos.push({
+      ...nombreLlaveDirecta(cantidad, k), fase: 'eliminatoria',
+      equipo1_id: a.id, equipo1: a.nombre, equipo2_id: b.id, equipo2: b.nombre,
+      g1: 0, g2: 0, am1: 0, am2: 0, rj1: 0, rj2: 0, estado: 'programado', eventos: [],
+    })
+  }
+  return partidos
+}
+
+/**
+ * El cuadro completo de una eliminación directa, ronda por ronda.
+ *
+ * La primera ronda sale de los partidos que guardó el sorteo. Las llaves que
+ * no tienen partido son pases libres: les tocan, en orden, los equipos que no
+ * juegan la primera ronda. Las rondas siguientes se arman con los ganadores,
+ * igual que en la eliminatoria de un torneo por grupos.
+ */
+export function generarCuadroDirecto(equipos = [], partidos = [], resultados = {}) {
+  const lugares = tamanoCuadro(equipos.length)
+  const cantidad = lugares / 2
+  const porLlave = {}
+  for (const p of partidos) {
+    if (p.fase === 'grupos') continue
+    const nombre = p.llave || p.ronda
+    if (nombre) porLlave[nombre] = p
+  }
+  const primeras = Array.from({ length: cantidad }, (_, i) => nombreLlaveDirecta(cantidad, i + 1))
+  if (!primeras.some(x => porLlave[x.llave])) return []          // todavía no se sorteó
+
+  const juegan = new Set(primeras.flatMap(x => porLlave[x.llave]
+    ? [String(porLlave[x.llave].equipo1_id), String(porLlave[x.llave].equipo2_id)] : []))
+  const libres = equipos.filter(e => !juegan.has(String(e.id)))
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+
+  let actual = primeras.map(({ ronda, llave }, i) => {
+    const lado = i < cantidad / 2 ? 'izquierda' : 'derecha'
+    const p = porLlave[llave]
+    if (p) return { ...cruce(p.equipo1, p.equipo2, p.equipo1, p.equipo2, lado), ronda, llave }
+    const e = libres.shift()
+    return { etiqueta1: e?.nombre || 'Por definir', etiqueta2: 'Pase libre', lado, ronda, llave,
+      equipo1: e?.nombre || 'Por definir', equipo2: 'Pase libre', libre: true, definido: false,
+      g1: 0, g2: 0, estado: 'programado' }
+  })
+
+  const rondas = []
+  while (true) {
+    actual = actual.map(l => l.libre ? l : ({ ...l, ...(resultados[l.llave] || {}) }))
+    rondas.push(actual)
+    if (actual.length <= 1) break
+    actual = siguienteRonda(actual)
+  }
+  return rondas
 }
 
 // ── Tercer puesto ──────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ import { programarPartidos, instanteBolivia, FORMATOS } from '../../lib/torneo'
 import { jornadasDelTorneo } from '../../lib/jornadas'
 import { diaConFecha } from '../../lib/fecha'
 import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
-         suspensionesPara, calcularTabla } from '../../lib/torneo'
+         suspensionesPara, calcularTabla, sortearCuadro, tamanoCuadro } from '../../lib/torneo'
 
 import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
@@ -72,12 +72,19 @@ export default function TorneoDetalle() {
   const [fixture, setFixture] = useState([])
   const [sinHorario, setSinHorario] = useState(0)
   const esLiga = torneoData.formato === FORMATOS.LIGA
+  // Eliminación directa: no hay grupos, el sorteo arma el cuadro
+  const esDirecta = torneoData.formato === FORMATOS.ELIMINACION
+  const primeraRonda = torneoData.partidos.filter(p => p.fase === 'eliminatoria')
   // Lo que ya esta sorteado en la base. Antes, al recargar, el panel volvia a
   // ofrecer «Sortear grupos» como si no se hubiera hecho, y sortear de nuevo
   // creaba el fixture entero otra vez.
-  const yaSorteado   = !!porGrupo && torneoData.partidos.some(p => p.fase === 'grupos')
-  const gruposVista  = grupos || (yaSorteado ? porGrupo : null)
-  const fixtureVista = fixture.length ? fixture : torneoData.partidos.filter(p => p.fase === 'grupos')
+  const yaSorteado   = esDirecta ? primeraRonda.length > 0
+    : !!porGrupo && torneoData.partidos.some(p => p.fase === 'grupos')
+  const gruposVista  = esDirecta ? null : grupos || (yaSorteado ? porGrupo : null)
+  // En la eliminación directa el fixture del sorteo es la primera ronda
+  const fixtureVista = fixture.length ? fixture
+    : torneoData.partidos.filter(p => p.fase === (esDirecta ? 'eliminatoria' : 'grupos'))
+  const sorteoHecho  = esDirecta ? yaSorteado || fixture.length > 0 : !!gruposVista
   const fechaSorteoVista = fechaSorteo || (torneoData.sorteadoEl
     ? new Date(torneoData.sorteadoEl).toLocaleString('es-BO', { timeZone: 'America/La_Paz',
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -115,6 +122,7 @@ export default function TorneoDetalle() {
 
   const realizarSorteo = async () => {
     if (sorteando) return
+    if (esDirecta) return sortearEliminacion()
     setSorteando(true)
     // En una liga todos juegan contra todos: un solo grupo
     const nuevos = sortearGrupos(equiposAprobados, esLiga ? 1 : gruposElegidos)
@@ -171,6 +179,39 @@ export default function TorneoDetalle() {
     setFechaSorteo(new Date().toLocaleString('es-BO', { timeZone: 'America/La_Paz',
       day: '2-digit', month: '2-digit', year: 'numeric',
       hour: '2-digit', minute: '2-digit' }))
+  }
+
+  /**
+   * Sorteo de la eliminación directa: arma el cuadro y guarda la primera ronda.
+   * Las rondas siguientes nacen en la Mesa Técnica, a medida que hay ganadores.
+   */
+  const sortearEliminacion = async () => {
+    setSorteando(true)
+    const sol = torneoData.solicitud || {}
+    const programa = programarPartidos(sortearCuadro(equiposAprobados), {
+      fechas: jornadasDelTorneo({
+        fechaInicio: torneoData.fechaInicioISO, fechaFin: torneoData.fechaFinISO, dias: sol.dias,
+      }),
+      horaInicio: sol.horaInicio, horaFin: sol.horaFin, cancha: torneoData.cancha,
+    })
+    const g = await guardarSorteo(torneoData.id, [], programa.partidos.map(p => ({
+      equipoA: p.equipo1_id, equipoB: p.equipo2_id, fase: 'eliminatoria', ronda: p.llave,
+      canchaId: sol.cancha_id || null, fechaHora: instanteBolivia(p.fecha, p.hora),
+    })))
+    setSorteando(false)
+    if (g.error) { setErrorTorneo('No se guardó el sorteo. ' + g.error); return }
+
+    const conId = programa.partidos.map(p => ({ ...p, ronda: p.llave, id: (g.partidos || []).find(x =>
+      x.equipo_a_id === p.equipo1_id && x.equipo_b_id === p.equipo2_id)?.id ?? p.llave }))
+    const actualizar = (t) => ({ ...t, estado: 'en_curso', sorteadoEl: new Date().toISOString(), partidos: conId })
+    const real = TORNEOS.find(x => mismo(x.id, torneoData.id))
+    if (real) Object.assign(real, actualizar(real))
+    setTorneoData(actualizar)
+    setFixture(conId)
+    setSinHorario(programa.sinHorario)
+    setErrorTorneo(null)
+    setFechaSorteo(new Date().toLocaleString('es-BO', { timeZone: 'America/La_Paz',
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
   }
 
   const goleadores = []
@@ -248,7 +289,7 @@ export default function TorneoDetalle() {
   // Las posiciones y el resumen siguen estando cuando el torneo termino: es
   // justo cuando se quiere mirar como quedo todo y quien salio campeon.
   if (enCurso || torneoData.estado === 'finalizado') {
-    tabsBase.push({ key: 'posiciones', label: '📊 Posiciones' })
+    if (!esDirecta) tabsBase.push({ key: 'posiciones', label: '📊 Posiciones' })
     tabsBase.push({ key: 'envivo',     label: seJuegaAhora(torneoData) ? '🔴 En Vivo' : '🏆 Resumen' })
   }
   // El calendario va siempre: antes de sortear dice cuando se juega, y despues
@@ -436,7 +477,7 @@ export default function TorneoDetalle() {
           <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
             {[
               { key: 'solicitudes', label: `📋 Solicitudes (${equiposPendientes.length})` },
-              { key: 'sorteo',      label: esLiga ? '🎲 Sorteo del fixture' : '🎲 Sorteo de Grupos' },
+              { key: 'sorteo',      label: esLiga ? '🎲 Sorteo del fixture' : esDirecta ? '🎲 Sorteo del cuadro' : '🎲 Sorteo de Grupos' },
               { key: 'habilitacion', label: '✅ Habilitación Pre-Partido' },
             ].map(t => (
               <button key={t.key} onClick={() => setTabCreador(t.key)} style={{
@@ -453,12 +494,14 @@ export default function TorneoDetalle() {
             <div>
               <div style={{ padding: '14px 18px', background: 'rgba(0,188,212,0.06)', border: '1px solid rgba(0,188,212,0.2)', borderRadius: 12, marginBottom: 20 }}>
                 <p style={{ color: '#00BCD4', fontSize: '0.85rem', fontWeight: 700, marginBottom: 6 }}>
-                  {esLiga ? 'Sorteo del fixture de la liga' : 'Sorteo de la fase de grupos'}
+                  {esLiga ? 'Sorteo del fixture de la liga' : esDirecta ? 'Sorteo del cuadro de eliminación' : 'Sorteo de la fase de grupos'}
                 </p>
                 <p style={{ color: '#888', fontSize: '0.8rem', lineHeight: 1.6 }}>
                   {esLiga
                     ? 'Es una liga: todos juegan contra todos y gana el que más puntos sume. El sorteo decide el orden de los partidos.'
-                    : 'El sorteo reparte al azar los equipos aprobados entre los grupos.'}
+                    : esDirecta
+                      ? 'Es eliminación directa: no hay grupos y el que pierde queda afuera. El sorteo arma el cuadro; si los equipos no lo llenan, algunos pasan libres a la segunda ronda.'
+                      : 'El sorteo reparte al azar los equipos aprobados entre los grupos.'}
                   {' '}Cada partido queda con su día, hora y cancha, dentro de lo que el torneo tiene
                   reservado. Una vez sorteado ya no se pueden aceptar más inscripciones.
                   Queda registrada la fecha y la hora en que se realizó.
@@ -471,12 +514,20 @@ export default function TorneoDetalle() {
                   <h3>Aún no se puede sortear</h3>
                   <p>Se necesitan al menos 4 equipos aprobados. Hay {equiposAprobados.length}.</p>
                 </div>
-              ) : !gruposVista ? (
+              ) : !sorteoHecho ? (
                 <div className="card" style={{ padding: 24, textAlign: 'center' }}>
                   <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.6rem', color: '#f5f5f5', marginBottom: 4 }}>
                     {equiposAprobados.length} equipos aprobados
                   </p>
-                  {esLiga ? (
+                  {esDirecta ? (
+                    <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: 18 }}>
+                      Cuadro de <strong style={{ color: '#00BCD4' }}>{tamanoCuadro(equiposAprobados.length)} lugares</strong>
+                      {' '}· {nombreRonda(tamanoCuadro(equiposAprobados.length) / 2)}
+                      {tamanoCuadro(equiposAprobados.length) > equiposAprobados.length &&
+                        <> · {tamanoCuadro(equiposAprobados.length) - equiposAprobados.length} pasan libres a la segunda ronda</>}
+                      . Son <strong style={{ color: '#00BCD4' }}>{equiposAprobados.length - 1} partidos</strong> en total.
+                    </p>
+                  ) : esLiga ? (
                     <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: 18 }}>
                       Son <strong style={{ color: '#00BCD4' }}>{equiposAprobados.length * (equiposAprobados.length - 1) / 2} partidos</strong>:
                       cada equipo juega una vez contra cada uno de los otros.
@@ -488,7 +539,7 @@ export default function TorneoDetalle() {
                   </p>
                   )}
 
-                  {!esLiga && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
+                  {!esLiga && !esDirecta && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '0.8rem', color: '#666' }}>Cantidad de grupos:</span>
                     {[1, 2, 4, 8].filter(n => equiposAprobados.length >= n * 2).map(n => (
                       <button key={n} onClick={() => setNumGrupos(n)} style={{
@@ -504,10 +555,11 @@ export default function TorneoDetalle() {
                     disabled={sorteando}
                     style={{ padding: '13px 30px', fontSize: '0.92rem', justifyContent: 'center',
                              opacity: sorteando ? 0.6 : 1, cursor: sorteando ? 'wait' : 'pointer' }}>
-                    {sorteando ? 'Sorteando…' : esLiga ? '🎲 Sortear el fixture' : '🎲 Sortear grupos'}
+                    {sorteando ? 'Sorteando…' : esLiga ? '🎲 Sortear el fixture' : esDirecta ? '🎲 Sortear el cuadro' : '🎲 Sortear grupos'}
                   </button>
                   <p style={{ color: '#555', fontSize: '0.73rem', marginTop: 12 }}>
                     {esLiga ? 'No hay fase eliminatoria: el campeón es el primero de la tabla.'
+                      : esDirecta ? 'El ganador de la final es el campeón; los perdedores de las semifinales juegan el tercer puesto.'
                       : 'Clasifican los 2 primeros de cada grupo a la fase eliminatoria.'}
                   </p>
                 </div>
@@ -525,7 +577,15 @@ export default function TorneoDetalle() {
                     </button>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                  {esDirecta && (
+                    <p style={{ color: '#888', fontSize: '0.8rem', lineHeight: 1.6, marginBottom: 8 }}>
+                      Primera ronda: {nombreRonda(tamanoCuadro(equiposAprobados.length) / 2)}.
+                      {tamanoCuadro(equiposAprobados.length) > equiposAprobados.length &&
+                        ' ' + (tamanoCuadro(equiposAprobados.length) - equiposAprobados.length) + ' equipos pasan libres a la segunda ronda.'}
+                      {' '}El cuadro completo se ve en «En Vivo», en la pestaña Eliminatoria.
+                    </p>
+                  )}
+                  {gruposVista && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
                     {Object.entries(gruposVista).map(([letra, equipos]) => (
                       <div key={letra} className="card" style={{ padding: 0, overflow: 'hidden' }}>
                         <div style={{ padding: '10px 14px', background: 'rgba(139,0,0,0.15)', borderBottom: '1px solid #2a2a2a' }}>
@@ -541,7 +601,7 @@ export default function TorneoDetalle() {
                         </div>
                       </div>
                     ))}
-                  </div>
+                  </div>}
 
                   {/* Fixture generado automaticamente */}
                   {fixtureVista.length > 0 && (
@@ -566,7 +626,7 @@ export default function TorneoDetalle() {
                               <span style={{ fontSize: '0.7rem', color: '#555' }}>vs</span>
                               <span style={{ fontSize: '0.83rem', color: '#f5f5f5' }}>{p.equipo2}</span>
                               <span style={{ fontSize: '0.7rem', color: '#666', whiteSpace: 'nowrap' }}>
-                                {[!esLiga && 'G' + p.grupo, p.fecha && p.jornada ? diaConFecha(p.fecha) : null,
+                                {[esDirecta ? p.ronda || p.llave : !esLiga && 'G' + p.grupo, p.fecha && p.jornada ? diaConFecha(p.fecha) : null,
                                   p.hora || 'sin hora', p.cancha].filter(Boolean).join(' · ')}
                               </span>
                             </div>
@@ -576,7 +636,7 @@ export default function TorneoDetalle() {
                     </div>
                   )}
 
-                  {!esLiga && <div style={{ marginTop: 18, padding: '12px 16px', background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.22)', borderRadius: 10 }}>
+                  {!esLiga && !esDirecta && gruposVista && <div style={{ marginTop: 18, padding: '12px 16px', background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.22)', borderRadius: 10 }}>
                     <p style={{ color: '#22c55e', fontSize: '0.8rem', marginBottom: 4, fontWeight: 600 }}>
                       Fase eliminatoria: {nombreRonda(Object.keys(gruposVista).length)}
                     </p>

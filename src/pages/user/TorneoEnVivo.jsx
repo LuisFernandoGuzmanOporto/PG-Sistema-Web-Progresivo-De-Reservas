@@ -5,6 +5,7 @@ import {
   FORMATOS, calcularTabla, marcarClasificados, generarCuadro, resultadosDeLlave,
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
   partidoTercerPuesto, campeonDelTorneo, rankingJugadores, ganadorDeLlave, presentacionDeporte,
+  generarCuadroDirecto,
   etiquetasDeTabla,
 } from '../../lib/torneo'
 import { TORNEOS, torneoPorId, equiposPorGrupo, pts } from '../../lib/datos'
@@ -135,10 +136,14 @@ export default function TorneoEnVivo() {
   // El cuadro se arma con lo que la mesa ya cargo: sin esto se veia siempre
   // vacio, aunque los partidos de la llave estuvieran jugados.
   const jugadoEnLaLlave = useMemo(() => resultadosDeLlave(partidos), [partidos])
+  // En la eliminación directa el cuadro sale del sorteo, sin esperar grupos
+  const esDirecta = TORNEO?.formato === FORMATOS.ELIMINACION
   const cuadro = useMemo(
-    () => (usaEliminatoria && faseGruposCompleta)
-      ? generarCuadro(tablas, TORNEO?.clasificanPorGrupo, jugadoEnLaLlave) : [],
-    [usaEliminatoria, faseGruposCompleta, tablas, jugadoEnLaLlave])
+    () => esDirecta
+      ? generarCuadroDirecto((TORNEO?.equipos || []).filter(e => e.estado === 'aprobado'), partidos, jugadoEnLaLlave)
+      : (usaEliminatoria && faseGruposCompleta)
+        ? generarCuadro(tablas, TORNEO?.clasificanPorGrupo, jugadoEnLaLlave) : [],
+    [esDirecta, usaEliminatoria, faseGruposCompleta, tablas, jugadoEnLaLlave, partidos])
 
   const tercerPuesto = useMemo(() => {
     const semis = cuadro.find(r => r.length === 2)
@@ -413,7 +418,16 @@ export default function TorneoEnVivo() {
       {/* ── TAB: ELIMINATORIA ── */}
       {tabVista === 'llaves' && (
         <div>
-          {!faseGruposCompleta ? (
+          {esDirecta && !cuadro.length ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">🏆</div>
+              <h3>El cuadro todavía no se sorteó</h3>
+              <p style={{ maxWidth: 460, margin: '0 auto' }}>
+                Es eliminación directa: cuando el organizador haga el sorteo, aquí aparecen las llaves.
+                El que pierde queda afuera y el ganador de la final es el campeón.
+              </p>
+            </div>
+          ) : !esDirecta && !faseGruposCompleta ? (
             <div className="empty-state">
               <div className="empty-state-icon">🏆</div>
               <h3>La fase eliminatoria aún no está definida</h3>

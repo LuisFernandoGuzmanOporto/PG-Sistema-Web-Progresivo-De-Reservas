@@ -98,7 +98,7 @@ export const DEPORTE_CONFIG = {
     reglasBase: [
       'Modalidad dobles',
       'Partidos al mejor de 3 sets',
-      'Set ganado a 21 puntos con ventaja de 2',
+      'Set ganado a 15 puntos con ventaja de 2',
     ],
   },
   'Pádel': {
