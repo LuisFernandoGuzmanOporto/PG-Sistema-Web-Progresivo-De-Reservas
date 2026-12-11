@@ -261,7 +261,7 @@ export function resultadosDeLlave(partidos = []) {
       g1: p.g1, g2: p.g2, am1: p.am1, am2: p.am2, rj1: p.rj1, rj2: p.rj2,
       pen1: p.pen1, pen2: p.pen2, tanda: p.tanda,
       estado: p.estado, minuto: p.minuto, eventos: p.eventos,
-      tiempoExtra: p.tiempoExtra, descansoHasta: p.descansoHasta,
+      tiempoExtra: p.tiempoExtra, descansoHasta: p.descansoHasta, relojDesde: p.relojDesde,
       // Cuando nacio la fila: ordena la llave respecto de los grupos al
       // contar amarillas y rojas
       creado: p.creado,
@@ -853,7 +853,7 @@ export function ganadorPorSets(p) {
 //    minutos (FIBA), y otra, hasta que alguien gane.
 // Antes de empezar hay un descanso corto para hidratarse.
 const TIEMPO_EXTRA = {
-  futbol:     { nombre: 'Tiempo extra', duracion: '2 tiempos de 15 minutos', descanso: 3, minutoInicio: 90, conPenales: true },
+  futbol:     { nombre: 'Tiempo extra', duracion: '2 tiempos de 15 minutos', descanso: 3, conPenales: true },
   basquetbol: { nombre: 'Prórroga', duracion: '5 minutos', descanso: 2, repetible: true },
 }
 
@@ -882,3 +882,21 @@ export function etiquetaTiempoExtra(partido, deporte, ahora = Date.now()) {
   }
   return { enDescanso: false, texto: nombre, nombre }
 }
+
+// ── Reloj del partido ──────────────────────────────────────────────────────
+/**
+ * El minuto que va el partido. El reloj corre solo: se guarda el minuto en
+ * que se lo largó (`minuto`) y desde cuándo corre (`relojDesde`). Pausado
+ * —medio tiempo, o antes de empezar— `relojDesde` queda vacío. Si está en el
+ * futuro es el descanso antes del tiempo extra: hasta entonces no avanza.
+ */
+export function minutoDelPartido(p, ahora = Date.now()) {
+  const base = Number(p?.minuto) || 0
+  if (!p?.relojDesde || p.estado !== 'en_vivo') return base
+  const pasados = Math.floor((ahora - new Date(p.relojDesde).getTime()) / 60000)
+  return Math.min(150, base + Math.max(0, pasados))
+}
+
+/** Si el reloj está corriendo en este momento (no en pausa ni en el descanso). */
+export const relojCorriendo = (p, ahora = Date.now()) =>
+  Boolean(p?.relojDesde && p.estado === 'en_vivo' && new Date(p.relojDesde).getTime() <= ahora)

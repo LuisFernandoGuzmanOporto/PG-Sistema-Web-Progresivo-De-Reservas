@@ -589,6 +589,7 @@ async function traerYLlenar() {
           pen1: p.penales_a, pen2: p.penales_b, tanda: p.tanda || undefined,
           estado: p.estado, minuto: p.minuto,
           tiempoExtra: p.tiempo_extra || 0, descansoHasta: p.descanso_hasta || null,
+          relojDesde: p.reloj_desde || null,
           // La regla de sets del torneo: con ella la tabla y la llave saben
           // quien gano por sets (ganadorPorSets en torneo.js)
           sets: reglaDeSets(t.puntos_por_set, t.sets_para_ganar, t.deporte),
@@ -807,6 +808,7 @@ export async function recargarPartidosDeTorneo(torneoId) {
     pen1: p.penales_a, pen2: p.penales_b, tanda: p.tanda || undefined,
     estado: p.estado, minuto: p.minuto,
     tiempoExtra: p.tiempo_extra || 0, descansoHasta: p.descanso_hasta || null,
+          relojDesde: p.reloj_desde || null,
     sets: reglaDeSets(torneo.puntosPorSet, torneo.setsParaGanar, torneo.deporte),
     creado: p.created_at,
     hora: horaDeBolivia(p.fecha_hora), fecha: fechaDeBolivia(p.fecha_hora) || null,

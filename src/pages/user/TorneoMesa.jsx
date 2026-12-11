@@ -8,7 +8,7 @@ import { etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
-         tiempoExtraDelDeporte, etiquetaTiempoExtra } from '../../lib/torneo'
+         tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo } from '../../lib/torneo'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
          cerrarTorneo } from '../../lib/guardar'
@@ -95,6 +95,9 @@ export default function TorneoMesa() {
   const [eligioPenales, setEligioPenales] = useState(false)
   // La hora de ahora, para la cuenta regresiva del descanso antes del tiempo extra
   const [ahora, setAhora] = useState(() => Date.now())
+  // Cuántos minutos de descanso antes del tiempo extra: lo decide cada
+  // organizador (null = lo de siempre para ese deporte)
+  const [minutosDescanso, setMinutosDescanso] = useState(null)
   const [ultimaAccion, setUltimaAccion] = useState(null)
   const [modalJugador, setModalJugador] = useState(null)
   const [tanda, setTanda] = useState([])
@@ -157,7 +160,7 @@ export default function TorneoMesa() {
     estado: l.estado || 'programado',
     hora: l.hora || 'Por definir', cancha: l.cancha || 'Por definir',
     minuto: l.minuto ?? null, eventos: l.eventos || [],
-    tiempoExtra: l.tiempoExtra || 0, descansoHasta: l.descansoHasta || null,
+    tiempoExtra: l.tiempoExtra || 0, descansoHasta: l.descansoHasta || null, relojDesde: l.relojDesde || null,
     pen1: l.pen1, pen2: l.pen2, tanda: l.tanda,
     // Cuando nacio la fila en la base, si ya se jugo. Ordena la llave respecto
     // de los grupos al contar amarillas y rojas para las suspensiones.
@@ -209,12 +212,17 @@ export default function TorneoMesa() {
   const puedeElegirExtra = Boolean(requierePenales && tiempoExtra?.conPenales && !(partido?.tiempoExtra > 0))
   const eligiendo = puedeElegirExtra && !eligioPenales
 
-  // La cuenta regresiva del descanso avanza sola, segundo a segundo
+  const descansoElegido = minutosDescanso ?? tiempoExtra?.descanso ?? 0
+  // El minuto que va el partido: corre solo desde que empieza (fútbol)
+  const minutoActual = partido ? minutoDelPartido(partido, ahora) : 0
+  const corriendo = partido ? relojCorriendo(partido, ahora) : false
+
+  // La cuenta regresiva del descanso y el reloj avanzan solos, segundo a segundo
   useEffect(() => {
-    if (!partido?.descansoHasta || partido.estado !== 'en_vivo') return
+    if (partido?.estado !== 'en_vivo' || (!partido.descansoHasta && !partido.relojDesde)) return
     const t = setInterval(() => setAhora(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [partido?.descansoHasta, partido?.estado])
+  }, [partido?.descansoHasta, partido?.relojDesde, partido?.estado])
 
   const patear = (anoto) => {
     if (tandaEstado.finalizada) return
@@ -246,7 +254,7 @@ export default function TorneoMesa() {
             g1: nuevo.g1, g2: nuevo.g2, am1: nuevo.am1, am2: nuevo.am2,
             rj1: nuevo.rj1, rj2: nuevo.rj2, estado: nuevo.estado,
             minuto: nuevo.minuto, eventos: nuevo.eventos,
-            tiempoExtra: nuevo.tiempoExtra, descansoHasta: nuevo.descansoHasta,
+            tiempoExtra: nuevo.tiempoExtra, descansoHasta: nuevo.descansoHasta, relojDesde: nuevo.relojDesde,
             // Sin estos campos el ganador por penales se perdia y el cuadro no avanzaba
             pen1: nuevo.pen1, pen2: nuevo.pen2, tanda: nuevo.tanda,
             creado: nuevo.creado,
@@ -320,7 +328,8 @@ export default function TorneoMesa() {
     const { tipo, equipoId, campoMetrica } = modalJugador
     const p = partido
     const esEq1 = equipoId === p.equipo1_id
-    const minuto = p.minuto || 0
+    // El minuto del reloj en el momento en que se carga
+    const minuto = minutoDelPartido(p, Date.now())
 
     actualizarPartido(p.id, x => ({
             ...x,
@@ -412,11 +421,14 @@ export default function TorneoMesa() {
   }
 
   const iniciarPartido = async () => {
+    // En fútbol el reloj arranca con el partido; en los demás no hay reloj
+    const reloj = config.tieneMinuto ? new Date().toISOString() : null
     const filaId = await filaEnLaBase(partido)
     if (filaId) {
-      await guardarPartidoTorneo(filaId, { estado: 'en_vivo', minuto: 0 })
+      await guardarPartidoTorneo(filaId, { estado: 'en_vivo', minuto: 0, relojDesde: reloj })
     }
-    actualizarPartido(partidoSeleccionado, p => ({ ...p, estado: 'en_vivo', minuto: 0 }))
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, estado: 'en_vivo', minuto: 0, relojDesde: reloj }))
+    setAhora(Date.now())
     registrarAccion('Partido iniciado')
   }
 
@@ -424,18 +436,24 @@ export default function TorneoMesa() {
   const iniciarTiempoExtra = async () => {
     if (!tiempoExtra || !partido) return
     const numero = (Number(partido.tiempoExtra) || 0) + 1
-    const hasta = new Date(Date.now() + tiempoExtra.descanso * 60000).toISOString()
-    const minuto = tiempoExtra.minutoInicio != null
-      ? Math.max(Number(partido.minuto) || 0, tiempoExtra.minutoInicio) : undefined
+    const hasta = new Date(Date.now() + descansoElegido * 60000).toISOString()
+    // Fútbol: el reloj sigue desde donde terminó el tiempo normal (no salta
+    // al 90: en una cancha de 5 se juegan 2 de 25) y arranca solo cuando
+    // termina el descanso
+    const cambios = {
+      tiempoExtra: numero,
+      descansoHasta: descansoElegido > 0 ? hasta : null,
+      ...(config.tieneMinuto ? { minuto: minutoDelPartido(partido, Date.now()), relojDesde: hasta } : {}),
+    }
     const filaId = await filaEnLaBase(partido)
-    if (filaId) await guardarPartidoTorneo(filaId, { tiempoExtra: numero, descansoHasta: hasta, minuto })
-    actualizarPartido(partidoSeleccionado, p => ({ ...p, tiempoExtra: numero, descansoHasta: hasta,
-      ...(minuto !== undefined ? { minuto } : {}) }))
+    if (filaId) await guardarPartidoTorneo(filaId, cambios)
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
     setAhora(Date.now())
     setConfirmFinalizar(false)
     setEligioPenales(false)
     setTanda([])
-    registrarAccion(`Empate ${partido.g1}-${partido.g2}: descanso de ${tiempoExtra.descanso} min y ` +
+    registrarAccion(`Empate ${partido.g1}-${partido.g2}: ` +
+      (descansoElegido > 0 ? `descanso de ${descansoElegido} min y ` : 'sin descanso, ') +
       (tiempoExtra.repetible ? `${tiempoExtra.nombre.toLowerCase()} ${numero}` : tiempoExtra.nombre.toLowerCase()))
   }
 
@@ -443,8 +461,11 @@ export default function TorneoMesa() {
   const empezarTiempoExtraYa = async () => {
     if (!partido) return
     const filaId = await filaEnLaBase(partido)
-    if (filaId) await guardarPartidoTorneo(filaId, { descansoHasta: null })
-    actualizarPartido(partidoSeleccionado, p => ({ ...p, descansoHasta: null }))
+    // El reloj del tiempo extra arranca ahora, no cuando iba a terminar el descanso
+    const cambios = { descansoHasta: null, ...(config.tieneMinuto ? { relojDesde: new Date().toISOString() } : {}) }
+    if (filaId) await guardarPartidoTorneo(filaId, cambios)
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
+    setAhora(Date.now())
     registrarAccion('Empezó el ' + (cartelExtra?.nombre || 'tiempo extra').toLowerCase())
   }
 
@@ -454,10 +475,28 @@ export default function TorneoMesa() {
    */
   const cambiarMinuto = async (delta) => {
     if (!partido) return
-    const minuto = Math.min(150, Math.max(0, (Number(partido.minuto) || 0) + delta))
-    actualizarPartido(partidoSeleccionado, p => ({ ...p, minuto }))
+    const ya = Date.now()
+    const minuto = Math.min(150, Math.max(0, minutoDelPartido(partido, ya) + delta))
+    // Si el reloj corre, sigue corriendo desde el minuto corregido
+    const cambios = { minuto, ...(relojCorriendo(partido, ya) ? { relojDesde: new Date(ya).toISOString() } : {}) }
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
+    setAhora(ya)
     const filaId = await filaEnLaBase(partido)
-    if (filaId) await guardarPartidoTorneo(filaId, { minuto })
+    if (filaId) await guardarPartidoTorneo(filaId, cambios)
+  }
+
+  /** Pausa el reloj (medio tiempo, una lesión) o lo vuelve a largar. */
+  const alternarReloj = async () => {
+    if (!partido) return
+    const ya = Date.now()
+    const cambios = relojCorriendo(partido, ya)
+      ? { minuto: minutoDelPartido(partido, ya), relojDesde: null }
+      : { relojDesde: new Date(ya).toISOString() }
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
+    setAhora(ya)
+    registrarAccion(cambios.relojDesde ? 'Reloj en marcha' : 'Reloj en pausa en el minuto ' + cambios.minuto)
+    const filaId = await filaEnLaBase(partido)
+    if (filaId) await guardarPartidoTorneo(filaId, cambios)
   }
 
   const finalizarPartido = async () => {
@@ -474,6 +513,8 @@ export default function TorneoMesa() {
       // cada uno: es lo que se muestra despues al revisar como se definio.
       await guardarPartidoTorneo(filaId, {
         estado: 'finalizado',
+        // El reloj queda quieto en el minuto en que terminó
+        ...(config.tieneMinuto ? { minuto: minutoDelPartido(p, Date.now()), relojDesde: null } : {}),
         golesA: p.g1, golesB: p.g2,
         amarillasA: p.am1, amarillasB: p.am2,
         rojasA: p.rj1, rojasB: p.rj2,
@@ -483,7 +524,8 @@ export default function TorneoMesa() {
       })
     }
 
-    actualizarPartido(partidoSeleccionado, x => ({ ...x, estado: 'finalizado', ...conPenales }))
+    actualizarPartido(partidoSeleccionado, x => ({ ...x, estado: 'finalizado', ...conPenales,
+      ...(config.tieneMinuto ? { minuto: minutoDelPartido(x, Date.now()), relojDesde: null } : {}) }))
     setTanda([])
     setEligioPenales(false)
     registrarAccion('Partido finalizado: ' + p.equipo1 + ' ' + p.g1 + ' - ' + p.g2 + ' ' + p.equipo2)
@@ -527,6 +569,25 @@ export default function TorneoMesa() {
     setCerrando(false)
     setConfirmCerrar(false)
   }
+
+  // Cuánto descanso antes del tiempo extra: cada organizador decide
+  const selectorDescanso = () => (
+    <div style={{ marginBottom: 12 }}>
+      <p style={{ fontSize: '0.74rem', color: '#888', marginBottom: 6 }}>Descanso para hidratarse antes de empezar:</p>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+        {[0, 1, 2, 3, 5].map(m => (
+          <button key={m} type="button" onClick={() => setMinutosDescanso(m)}
+            aria-pressed={descansoElegido === m}
+            style={{ padding: '6px 12px', borderRadius: 20, fontFamily: 'Outfit', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer',
+              border: '1px solid ' + (descansoElegido === m ? 'rgba(0,188,212,0.6)' : '#333'),
+              background: descansoElegido === m ? 'rgba(0,188,212,0.15)' : 'transparent',
+              color: descansoElegido === m ? '#00BCD4' : '#888' }}>
+            {m === 0 ? 'Sin descanso' : m + ' min'}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 
   const compartirWhatsApp = () => {
     if (!partido) return
@@ -705,8 +766,15 @@ export default function TorneoMesa() {
                     )}
                     {config.tieneMinuto && partido.estado === 'en_vivo' && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={alternarReloj} disabled={enDescanso}
+                          title={corriendo ? 'Pausar el reloj (medio tiempo)' : 'Largar el reloj'}
+                          aria-label={corriendo ? 'Pausar el reloj' : 'Largar el reloj'}
+                          style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid ' + (corriendo ? 'rgba(245,158,11,0.45)' : 'rgba(34,197,94,0.45)'), background: corriendo ? 'rgba(245,158,11,0.12)' : 'rgba(34,197,94,0.12)', color: corriendo ? '#f59e0b' : '#22c55e', cursor: enDescanso ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: '0.72rem', fontFamily: 'Outfit' }}>
+                          {corriendo ? '⏸ Pausar' : '▶ Largar'}
+                        </button>
                         <button onClick={() => cambiarMinuto(-1)} aria-label="Restar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>−</button>
-                        <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444', minWidth: 52, textAlign: 'center' }}>{partido.minuto || 0} min</span>
+                        <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: corriendo ? '#ef4444' : '#888', minWidth: 52, textAlign: 'center' }}
+                          title={corriendo ? 'El reloj está corriendo' : 'Reloj en pausa'}>{minutoActual}&apos;{!corriendo && !enDescanso ? ' ⏸' : ''}</span>
                         <button onClick={() => cambiarMinuto(1)} aria-label="Sumar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>+</button>
                         <button onClick={() => cambiarMinuto(5)} aria-label="Sumar cinco minutos" style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem' }}>+5</button>
                       </span>
@@ -888,10 +956,13 @@ export default function TorneoMesa() {
                       Para finalizar, un equipo tiene que ganar {TORNEO.setsParaGanar} {Number(TORNEO.setsParaGanar) === 1 ? 'set' : 'sets'}.
                     </p>
                   )}
+                  {empateSinDefinir && !faltanSets && tiempoExtra && (
+                    <div style={{ marginTop: 12, textAlign: 'center' }}>{selectorDescanso()}</div>
+                  )}
                   {empateSinDefinir && !faltanSets && (
                     <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
                       En {TORNEO.deporte} no hay empate: {tiempoExtra
-                        ? `se juega ${tiempoExtra.nombre.toLowerCase()} de ${tiempoExtra.duracion}, con ${tiempoExtra.descanso} minutos de descanso antes. Si vuelven a empatar, otra más.`
+                        ? `se juega ${tiempoExtra.nombre.toLowerCase()} de ${tiempoExtra.duracion}${descansoElegido > 0 ? `, con ${descansoElegido} min de descanso antes` : ''}. Si vuelven a empatar, otra más.`
                         : 'sigan jugando hasta que un equipo pase adelante.'}
                     </p>
                   )}
@@ -1024,11 +1095,12 @@ export default function TorneoMesa() {
                 <p style={{ color: '#aaa', fontSize: '0.82rem', lineHeight: 1.5, marginBottom: 14 }}>
                   En la llave alguien tiene que pasar. ¿Cómo se define, según el reglamento del torneo?
                 </p>
+                {selectorDescanso()}
                 <div style={{ display: 'grid', gap: 10 }}>
                   <button onClick={iniciarTiempoExtra} style={{ padding: '14px', background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.4)', borderRadius: 12, color: '#00BCD4', cursor: 'pointer', fontFamily: 'Outfit', textAlign: 'left' }}>
                     <strong style={{ display: 'block', fontSize: '0.9rem' }}>⏱ Tiempo extra</strong>
                     <span style={{ fontSize: '0.75rem', color: '#888' }}>
-                      {tiempoExtra.descanso} min de descanso para hidratarse y {tiempoExtra.duracion}. Si siguen iguales, penales.
+                      {descansoElegido > 0 ? descansoElegido + ' min de descanso y ' : 'Sin descanso, '}{tiempoExtra.duracion}. Si siguen iguales, penales.
                     </span>
                   </button>
                   <button onClick={() => setEligioPenales(true)} style={{ padding: '14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)', borderRadius: 12, color: '#f59e0b', cursor: 'pointer', fontFamily: 'Outfit', textAlign: 'left' }}>

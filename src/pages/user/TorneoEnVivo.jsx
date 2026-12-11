@@ -5,7 +5,7 @@ import {
   FORMATOS, calcularTabla, marcarClasificados, generarCuadro, resultadosDeLlave,
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
   partidoTercerPuesto, campeonDelTorneo, rankingJugadores, ganadorDeLlave, presentacionDeporte,
-  generarCuadroDirecto, etiquetaTiempoExtra,
+  generarCuadroDirecto, etiquetaTiempoExtra, minutoDelPartido,
   etiquetasDeTabla,
 } from '../../lib/torneo'
 import { TORNEOS, torneoPorId, equiposPorGrupo, pts } from '../../lib/datos'
@@ -292,8 +292,9 @@ export default function TorneoEnVivo() {
                         ⏱ {etiquetaTiempoExtra(p, TORNEO.deporte).texto}
                       </span>
                     )}
+                    {/* El reloj corre solo: el minuto sale de cuándo lo largó la mesa */}
                     {pres.tieneMinuto && p.minuto != null && (
-                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{p.minuto}&apos;</span>
+                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{minutoDelPartido(p)}&apos;</span>
                     )}
                   </span>
                 </div>
@@ -628,7 +629,7 @@ export default function TorneoEnVivo() {
                         <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.2rem', color: '#444' }}>{p.hora}</p>
                       )}
                       {p.estado === 'en_vivo' && pres.tieneMinuto && p.minuto != null && (
-                        <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{p.minuto}&apos;</p>
+                        <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{minutoDelPartido(p)}&apos;</p>
                       )}
                       {p.estado !== 'programado' && etiquetaTiempoExtra(p, TORNEO.deporte) && (
                         <p style={{ fontSize: '0.66rem', color: '#f59e0b', fontWeight: 700 }}>
