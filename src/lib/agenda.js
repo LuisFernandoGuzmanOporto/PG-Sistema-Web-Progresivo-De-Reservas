@@ -1,4 +1,4 @@
-import { hoyBolivia } from './fecha.js'
+import { hoyBolivia, horaDeBolivia } from './fecha.js'
 import {
   CANCHAS_POR_EMPRESA, ENTRENAMIENTOS_POR_EMPRESA, RESERVAS_EMPRESA,
   empresaPorId, mismo, ocupaLaCancha,
@@ -102,12 +102,18 @@ export function franjaDeCancha(empresaId, canchaId, fechaISO, slot) {
 }
 
 /** La agenda completa de una cancha en un día: una entrada por hora. */
-export function agendaDelDia(empresaId, canchaId, fechaISO) {
-  return franjasDelComplejo(empresaId).map(slot => ({
-    slot,
-    fin: finDeFranja(slot),
-    ...franjaDeCancha(empresaId, canchaId, fechaISO, slot),
-  }))
+export function agendaDelDia(empresaId, canchaId, fechaISO, ahora = new Date()) {
+  // Hoy, una hora libre que ya empezó no se puede tomar: el mostrador seguía
+  // ofreciendo las 07:00 a las 10:30. Mismo criterio que la ficha del cliente.
+  const esHoy = fechaISO === hoyBolivia()
+  const horaActual = parseInt(horaDeBolivia(ahora), 10)
+  return franjasDelComplejo(empresaId).map(slot => {
+    const f = { slot, fin: finDeFranja(slot), ...franjaDeCancha(empresaId, canchaId, fechaISO, slot) }
+    if (esHoy && f.estado === 'libre' && parseInt(slot, 10) <= horaActual) {
+      return { ...f, estado: 'pasada', titulo: 'Ya pasó', detalle: null }
+    }
+    return f
+  })
 }
 
 /** Las horas sueltas que quedan libres, para ofrecérselas a quien pregunta. */

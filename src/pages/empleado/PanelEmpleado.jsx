@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { errorEnTelefono, errorEnNombre } from '../../lib/validaciones'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import Confirmar from '../../components/Confirmar'
 import { seccionesDelEmpleado } from '../../lib/seccionesEmpleado'
 import VisorComprobante from '../../components/VisorComprobante'
 import { CalendarioMostrador, ResumenDelDia } from './AgendaMostrador'
@@ -9,7 +10,7 @@ import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Vali
 import {
   EMPLEADO_ACTUAL, empresaPorId, BITACORA,
   reservasDeEmpresa, canjesDeEmpresa, canchasDeEmpresa, CANJES, RESERVAS_EMPRESA,
-  entrenamientosDeEmpresa, torneosDeEmpresa, pts,
+  entrenamientosDeEmpresa, torneosDeEmpresa, pts, porRevisar, ocupaLaCancha, reservaTerminada,
 } from '../../lib/datos'
 import { agendaDelDia, franjaDeCancha, horasLibres, hoyISO, fechaLegible,
          finDeFranja } from '../../lib/agenda'
@@ -30,6 +31,19 @@ const ESTADO_RESERVA = {
   rechazada:  { label: 'Rechazada',  color: '#ef4444', bg: 'rgba(239,68,68,0.12)'  },
   // Pagó cuando ya se le había pasado el tiempo y otra persona tomó la hora
   vencida:    { label: 'Pago fuera de tiempo', color: '#a855f7', bg: 'rgba(168,85,247,0.12)' },
+  // Las mismas que ve el administrador. Sin «cancelada» una reserva anulada
+  // tiraba abajo toda la pantalla (no había con qué pintarla).
+  pasada:     { label: 'Sin revisar · ya pasó', color: '#888', bg: 'rgba(255,255,255,0.06)' },
+  jugada:     { label: 'Jugada',     color: '#00BCD4', bg: 'rgba(0,188,212,0.12)' },
+  cancelada:  { label: 'Anulada',    color: '#888', bg: 'rgba(255,255,255,0.06)' },
+}
+
+/** Cómo se muestra: una pendiente o confirmada de un día que ya pasó va aparte. */
+const estadoVisible = (r) => {
+  const paso = (r.fechaISO || '') < hoyBolivia()
+  if (r.estado === 'pendiente' && paso) return 'pasada'
+  if (r.estado === 'confirmada' && paso) return 'jugada'
+  return ESTADO_RESERVA[r.estado] ? r.estado : 'cancelada'
 }
 
 const hora = () => new Date().toLocaleTimeString('es-BO', { timeZone: 'America/La_Paz', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -55,8 +69,14 @@ export default function PanelEmpleado() {
     reservasDeEmpresa(empleado.empresa_id).filter(r => r.origen !== 'torneo' && r.estado !== 'apartada'))
   const [canjes, setCanjes]       = useState(canjesDeEmpresa(empleado.empresa_id))
   const [canchas, setCanchas]     = useState(canchasDeEmpresa(empleado.empresa_id))
-  const [registro, setRegistro]   = useState([])   // lo que este empleado hizo en el turno
+  // Lo que este empleado hizo hoy. Arranca con lo que ya está en la bitácora:
+  // antes empezaba vacío y al recargar la página «Mi turno» lo olvidaba todo.
+  const [registro, setRegistro]   = useState(() => BITACORA
+    .filter(b => b.empleado_id === empleado.id && b.fechaISO === hoyBolivia())
+    .map(b => ({ id: b.id, tipo: b.tipo, accion: b.accion, detalle: b.detalle, hora: b.hora })))
   const [aviso, setAviso]         = useState(null)
+  // El código que dicta el cliente, para encontrar su canje sin recorrer la lista
+  const [buscarCodigo, setBuscarCodigo] = useState('')
   const [comprobante, setComprob] = useState(null)
 
   // Lo que los clientes piden o canjean desde su teléfono aparece solo
@@ -154,6 +174,7 @@ export default function PanelEmpleado() {
       empleado_id: empleado.id, empleado: empleado.nombre,
       tipo, accion, detalle,
       fecha: fechaCorta(hoyBolivia()),
+      fechaISO: hoyBolivia(),
       hora: ahora,
     })
     registrarEnBitacora({ tipo, accion, detalle })
@@ -195,6 +216,13 @@ export default function PanelEmpleado() {
     setCanjes(prev => prev.map(x => x.id === c.id ? { ...x, ...entrega } : x))
     registrar('recompensa', 'Entregó una recompensa', `${c.codigo} · ${c.recompensa} (${pts(c.puntos)}) · ${c.cliente}`)
   }
+
+  // Sacar una cancha de servicio pide confirmación y avisa qué reservas
+  // quedan colgadas. Antes se hacía con un clic, sin decir nada.
+  const [porSacar, setPorSacar] = useState(null)
+  const reservasQueQuedan = (cancha) => reservasDeEmpresa(empleado.empresa_id)
+    .filter(r => r.cancha === cancha.nombre && ocupaLaCancha(r) && !reservaTerminada(r))
+    .sort((a, b) => ((a.fechaISO || '') + a.horaInicio).localeCompare((b.fechaISO || '') + b.horaInicio))
 
   const alternarCancha = async (cancha, motivo) => {
     const g = await cambiarEstadoCancha(cancha.id, !cancha.disponible)
@@ -294,8 +322,13 @@ export default function PanelEmpleado() {
   const mesaHabilitada = enCurso.filter(t => t.creador_tipo === 'complejo')
   const mesaDeClientes = enCurso.filter(t => t.creador_tipo !== 'complejo')
 
-  const pendientes  = reservas.filter(r => r.estado === 'pendiente')
-  const confirmadas = reservas.filter(r => r.estado === 'confirmada')
+  // Las mismas que «Por revisar» del administrador: las de días pasados no
+  const pendientes  = reservas.filter(porRevisar)
+  // «Asistencia de hoy» listaba todas las confirmadas, también las de hace
+  // meses: solo van las de hoy, en el orden en que se juegan
+  const confirmadas = reservas
+    .filter(r => r.estado === 'confirmada' && r.fechaISO === hoyBolivia())
+    .sort((a, b) => (a.horaInicio || '').localeCompare(b.horaInicio || ''))
   // Un canje esperando ser entregado esta en estado 'disponible':
   // el cliente ya tiene el codigo pero todavia no retiro el premio.
   const canjesPend  = canjes.filter(c => c.estado === 'disponible')
@@ -358,11 +391,15 @@ export default function PanelEmpleado() {
               <div className="table-container">
                 <table>
                   <thead>
-                    <tr><th>Nº</th><th>Cliente</th><th>Cancha</th><th>Hora</th><th>Monto</th><th>Comprobante</th><th>Estado</th><th>Acciones</th></tr>
+                    <tr><th>Nº</th><th>Cliente</th><th>Cancha</th><th>Fecha</th><th>Hora</th><th>Monto</th><th>Comprobante</th><th>Estado</th><th>Acciones</th></tr>
                   </thead>
                   <tbody>
+                    {/* Primero las que esperan revisión; después de la más
+                        nueva a la más vieja (antes quedaban mezcladas) */}
                     {[...reservas]
-                      .sort((a, b) => (a.estado === 'pendiente' ? 0 : 1) - (b.estado === 'pendiente' ? 0 : 1))
+                      .sort((a, b) => (porRevisar(a) ? 0 : 1) - (porRevisar(b) ? 0 : 1)
+                        || (b.fechaISO || '').localeCompare(a.fechaISO || '')
+                        || (b.horaInicio || '').localeCompare(a.horaInicio || ''))
                       .map(r => (
                       <tr key={r.id}>
                         <td style={{ color: '#555', fontSize: '0.78rem' }}>{r.nro}</td>
@@ -371,7 +408,8 @@ export default function PanelEmpleado() {
                           {r.origen === 'presencial' && <span style={{ marginLeft: 6, fontSize: '0.68rem', color: '#8b5cf6', fontWeight: 700 }}>PRESENCIAL</span>}
                         </td>
                         <td style={{ color: '#888', fontSize: '0.85rem' }}>{r.cancha}</td>
-                        <td style={{ color: '#888', fontSize: '0.85rem' }}>{r.horaInicio} - {r.horaFin}</td>
+                        <td style={{ color: '#888', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{r.fecha}</td>
+                        <td style={{ color: '#888', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{r.horaInicio} - {r.horaFin}</td>
                         <td style={{ color: '#f59e0b', fontWeight: 700 }}>
                         Bs. {montoBs(r.monto)}
                         {/* De donde sale el precio mas bajo */}
@@ -391,12 +429,12 @@ export default function PanelEmpleado() {
                               : <span style={{ color: '#ef4444', fontSize: '0.78rem' }}>Sin comprobante</span>}
                         </td>
                         <td>
-                          <span className="badge" style={{ background: ESTADO_RESERVA[r.estado].bg, color: ESTADO_RESERVA[r.estado].color }}>
-                            {ESTADO_RESERVA[r.estado].label}
+                          <span className="badge" style={{ background: ESTADO_RESERVA[estadoVisible(r)].bg, color: ESTADO_RESERVA[estadoVisible(r)].color }}>
+                            {ESTADO_RESERVA[estadoVisible(r)].label}
                           </span>
                         </td>
                         <td>
-                          {r.estado === 'pendiente' ? (
+                          {porRevisar(r) ? (
                             <div style={{ display: 'flex', gap: 6 }}>
                               <button className="btn btn-primary btn-sm" onClick={() => resolverReserva(r, 'confirmada')}>Confirmar</button>
                               <button className="btn btn-outline btn-sm" onClick={() => resolverReserva(r, 'rechazada')}>Rechazar</button>
@@ -404,7 +442,8 @@ export default function PanelEmpleado() {
                           ) : r.estado === 'vencida' ? (
                             <span style={{ color: '#a855f7', fontSize: '0.75rem' }}>Devolver el pago u ofrecer otra hora</span>
                           ) : (
-                            <span style={{ color: '#555', fontSize: '0.75rem' }}>{r.atendidoPor || '—'}</span>
+                            // Quién la atendió: suelto, el nombre parecía otro cliente
+                            <span style={{ color: '#555', fontSize: '0.75rem' }}>{r.atendidoPor ? 'Atendió: ' + r.atendidoPor : '—'}</span>
                           )}
                         </td>
                       </tr>
@@ -483,6 +522,7 @@ export default function PanelEmpleado() {
                         : f.estado === 'apartada'              ? { linea: '#fb923c', fondo: 'rgba(251,146,60,0.07)', texto: '#fb923c' }
                         : f.estado === 'pendiente'             ? { linea: '#f59e0b', fondo: 'rgba(245,158,11,0.06)', texto: '#f59e0b' }
                         : f.estado === 'ocupada'               ? { linea: '#ef4444', fondo: 'rgba(239,68,68,0.05)',  texto: '#ef4444' }
+                        : f.estado === 'pasada'                ? { linea: '#2a2a2a', fondo: 'transparent',           texto: '#555' }
                         :                                        { linea: '#2a2a2a', fondo: 'transparent',           texto: '#f5f5f5' }
 
                       return (
@@ -743,18 +783,37 @@ export default function PanelEmpleado() {
               <div style={{ padding: 18, borderBottom: '1px solid #2a2a2a' }}>
                 <h3 style={{ color: '#f5f5f5', fontWeight: 700 }}>Canjes por entregar</h3>
                 <p style={{ color: '#666', fontSize: '0.8rem' }}>Pide el código al cliente y verifícalo antes de entregar</p>
+                <input className="input" value={buscarCodigo} placeholder="Escribe el código, por ejemplo SPK-4F3A2C"
+                  onChange={e => setBuscarCodigo(e.target.value.toUpperCase())}
+                  style={{ marginTop: 10, maxWidth: 340 }} />
               </div>
               <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {canjes.map(c => (
+                {(() => {
+                  const q = buscarCodigo.trim().replace(/\s+/g, '')
+                  const lista = canjes.filter(c => !q || (c.codigo || '').toUpperCase().includes(q))
+                  return lista.length === 0 && (
+                    <p style={{ color: '#888', fontSize: '0.84rem' }}>
+                      {q ? 'Ningún canje de este complejo tiene el código «' + q + '». Revisa que esté bien escrito.' : 'Todavía nadie canjeó una recompensa de este complejo.'}
+                    </p>
+                  )
+                })()}
+                {/* Primero los que esperan entrega; antes quedaban mezclados */}
+                {canjes
+                  .filter(c => !buscarCodigo.trim() || (c.codigo || '').toUpperCase().includes(buscarCodigo.trim().replace(/\s+/g, '')))
+                  .sort((a, b) => (a.estado === 'disponible' ? 0 : 1) - (b.estado === 'disponible' ? 0 : 1))
+                  .map(c => (
                   <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid #2a2a2a', borderRadius: 10, flexWrap: 'wrap' }}>
                     <div>
                       <p style={{ color: '#f59e0b', fontFamily: 'Bebas Neue', fontSize: '1.1rem', letterSpacing: 1 }}>{c.codigo}</p>
                       <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.88rem' }}>{c.recompensa}</p>
-                      <p style={{ color: '#666', fontSize: '0.78rem' }}>{c.cliente} · {c.puntos} puntos · {c.fecha}</p>
+                      <p style={{ color: '#666', fontSize: '0.78rem' }}>{c.cliente} · {pts(c.puntos)} · {c.fecha}</p>
                     </div>
                     {c.estado === 'entregado'
                       ? <span className="badge badge-success">✓ Entregado{c.entregadoPor ? ' por ' + c.entregadoPor : ''}</span>
-                      : <button className="btn btn-primary btn-sm" onClick={() => entregarCanje(c)}>Entregar</button>}
+                      : c.estado === 'utilizado'
+                        // Ya se usó en la app: entregarlo otra vez sería darlo dos veces
+                        ? <span className="badge" style={{ background: 'rgba(100,100,100,0.15)', color: '#888' }}>✔ Ya se usó en la app</span>
+                        : <button className="btn btn-primary btn-sm" onClick={() => entregarCanje(c)}>Entregar</button>}
                   </div>
                 ))}
               </div>
@@ -784,7 +843,7 @@ export default function PanelEmpleado() {
                         {c.disponible ? 'Disponible' : 'Fuera de servicio'}
                       </span>
                       <button className="btn btn-outline btn-sm"
-                        onClick={() => alternarCancha(c, c.disponible ? 'reportada por el empleado' : '')}>
+                        onClick={() => c.disponible ? setPorSacar(c) : alternarCancha(c, '')}>
                         {c.disponible ? 'Sacar de servicio' : 'Habilitar'}
                       </button>
                     </div>
@@ -934,6 +993,22 @@ export default function PanelEmpleado() {
           </div>
         </div>
       )}
+      {porSacar && (() => {
+        const quedan = reservasQueQuedan(porSacar)
+        const p = quedan[0]
+        return (
+          <Confirmar abierto titulo={'¿Sacar de servicio ' + porSacar.nombre + '?'}
+            detalle={'Los clientes dejan de verla y no se puede reservar hasta que la vuelvas a habilitar.' +
+              (quedan.length
+                ? ' Ojo: tiene ' + (quedan.length === 1 ? 'una reserva' : quedan.length + ' reservas') +
+                  ' por jugarse; la próxima es ' + (p.origen === 'torneo' ? 'una jornada de ' + (p.torneo || 'torneo') : 'la ' + p.nro) +
+                  ' (' + (p.fecha || p.fechaISO) + ', ' + p.horaInicio + '). Avisa al encargado para que hable con esos clientes.'
+                : ' No tiene reservas por jugarse.')}
+            textoSi="Sí, sacarla de servicio"
+            onNo={() => setPorSacar(null)}
+            onSi={() => { const c = porSacar; setPorSacar(null); alternarCancha(c, 'reportada por el empleado') }} />
+        )
+      })()}
     </Layout>
   )
 }

@@ -6,6 +6,11 @@
 -- además salían sin tilde y en el orden en que se marcaron («Mie, Vie, Lun»).
 -- Ahora dice «todos los días» o los días en orden y con tilde.
 --
+-- Además el aviso les llegaba a los empleados con permiso de confirmar
+-- reservas, que no pueden aprobar una cancha de torneo (eso lo hace solo el
+-- administrador). Ahora va solo al administrador: se pide un permiso que
+-- ningún empleado tiene.
+--
 -- Solo cambia el texto de los avisos nuevos. No borra datos.
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -30,7 +35,7 @@ begin
     from unnest(coalesce(new.dias, '{}')) as d;
 
   if tg_op = 'INSERT' and new.estado = 'pendiente' then
-    perform avisar_al_complejo(new.empresa_id, 'reservas_confirmar', 'torneo',
+    perform avisar_al_complejo(new.empresa_id, 'solo_administrador', 'torneo',
       'Te piden una cancha para un torneo',
       '«' || t.nombre || '» quiere ' || coalesce(nombre_cancha, 'una cancha') ||
       coalesce(' los ' || dias_texto, ' todos los días') || ' · Bs. ' || plata(new.costo_total),

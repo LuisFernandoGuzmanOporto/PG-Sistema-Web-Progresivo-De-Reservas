@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { rutaInterna } from '../lib/rutas'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { traerNotificaciones, marcarLeida, marcarTodasLeidas,
          ICONO_NOTIFICACION } from '../lib/notificaciones'
 import AvisosTelefono from './AvisosTelefono'
@@ -59,13 +59,29 @@ export default function Notificaciones() {
     return () => document.removeEventListener('mousedown', fuera)
   }, [abierta])
 
+  // Los avisos del complejo llegan con la dirección del administrador. Un
+  // empleado no puede entrar ahí: lo llevaba a una pantalla que lo rechazaba.
+  const { pathname } = useLocation()
+  const PARA_EMPLEADO = {
+    '/admin/reservas': '/empleado/reservas',
+    '/admin/recompensas': '/empleado/recompensas',
+  }
+  const destinoDe = (enlace) => {
+    if (!rutaInterna(enlace)) return null
+    if (pathname.startsWith('/empleado') && enlace.startsWith('/admin')) {
+      return PARA_EMPLEADO[enlace.split('?')[0]] || null
+    }
+    return enlace
+  }
+
   const abrir = async (n) => {
     setAbrir(false)
     if (!n.leida) {
       setLista(prev => prev.map(x => x.id === n.id ? { ...x, leida: true } : x))
       await marcarLeida(n.id)
     }
-    if (rutaInterna(n.enlace)) navigate(n.enlace)
+    const destino = destinoDe(n.enlace)
+    if (destino) navigate(destino)
   }
 
   const leerTodas = async () => {
