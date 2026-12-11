@@ -1335,6 +1335,10 @@ export const canjesDeEmpresa = (empresaId) =>
 export const canjesDeCliente = (clienteId = USUARIO_ACTUAL.id) =>
   CANJES.filter(c => c.cliente_id === clienteId)
 
+/** Cada recompensa se canjea una sola vez por cliente (migraciones/060). */
+export const yaCanjeo = (recompensaId, clienteId = USUARIO_ACTUAL.id) =>
+  CANJES.some(c => c.cliente_id === clienteId && mismo(c.recompensa_id, recompensaId))
+
 /** Registra un canje nuevo y devuelve la fila creada (con su codigo). */
 /**
  * Suma el canje a la lista que ven las pantallas.
@@ -1344,7 +1348,7 @@ export const canjesDeCliente = (clienteId = USUARIO_ACTUAL.id) =>
 export const registrarCanje = (recompensa, guardado = null, cliente = USUARIO_ACTUAL) => {
   const nuevo = {
     id: guardado?.id ?? Date.now(), empresa_id: recompensa.empresa_id,
-    cliente_id: cliente.id, cliente: cliente.nombre,
+    cliente_id: cliente.id, cliente: cliente.nombre, recompensa_id: recompensa.id,
     recompensa: recompensa.nombre, tipo: recompensa.tipo, puntos: recompensa.puntos,
     codigo: guardado?.codigo ?? generarCodigoCanje(), estado: 'disponible', fecha: 'Hoy',
     creadoEl: new Date().toISOString(),

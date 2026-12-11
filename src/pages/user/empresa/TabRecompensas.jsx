@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { quedanDe, pts } from '../../../lib/datos'
+import { quedanDe, pts, yaCanjeo } from '../../../lib/datos'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pestaña «Recompensas» de la ficha de un complejo.
@@ -13,6 +13,9 @@ import { quedanDe, pts } from '../../../lib/datos'
 // aunque el complejo la hubiera desactivado o no quedara ninguna, y la base la
 // rechazaba recién al tocar el botón. Y, como en la pantalla de Recompensas,
 // el canje se confirma antes de gastar los puntos.
+//
+// Cada recompensa se canjea una sola vez por persona (migraciones/060): el
+// stock se reparte entre los clientes y no se lo lleva uno solo.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AVISO_POR_TIPO = {
@@ -59,7 +62,8 @@ export default function TabRecompensas({ recompensas, puntosUsuario, empresa,
             const quedan = quedanDe(r)
             const agotada = quedan === 0
             const alcanzan = puntosUsuario >= r.puntos
-            const puedesCanjear = !agotada && alcanzan
+            const yaLaTienes = yaCanjeo(r.id)
+            const puedesCanjear = !agotada && alcanzan && !yaLaTienes
             return (
               <div key={r.id} className="card" style={{ padding:20, opacity:puedesCanjear?1:0.6 }}>
                 <div style={{ marginBottom:12 }}>
@@ -72,7 +76,9 @@ export default function TabRecompensas({ recompensas, puntosUsuario, empresa,
                 <div style={{ marginBottom:14 }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
                     <span style={{ fontFamily:'Bebas Neue', fontSize:'1.3rem', color:puedesCanjear?'#f59e0b':'#555' }}>{pts(r.puntos)}</span>
-                    {agotada
+                    {yaLaTienes
+                      ? <span style={{ fontSize:'0.72rem', color:'#00BCD4', fontWeight:600 }}>Ya la canjeaste</span>
+                      : agotada
                       ? <span style={{ fontSize:'0.72rem', color:'#ef4444', fontWeight:600 }}>Ya no quedan</span>
                       : alcanzan
                         ? <span style={{ fontSize:'0.72rem', color:'#22c55e', fontWeight:600 }}>Puedes canjear</span>
@@ -85,7 +91,7 @@ export default function TabRecompensas({ recompensas, puntosUsuario, empresa,
                 <button className={'btn w-full '+(puedesCanjear?'btn-primary':'btn-outline')}
                   style={{ justifyContent:'center', opacity:puedesCanjear?1:0.5 }}
                   disabled={!puedesCanjear} onClick={() => setPorConfirmar(r)}>
-                  {agotada ? 'Agotada' : alcanzan ? 'Canjear Recompensa' : 'Necesitas '+pts(r.puntos)}
+                  {yaLaTienes ? 'Ya canjeaste esta recompensa' : agotada ? 'Agotada' : alcanzan ? 'Canjear Recompensa' : 'Necesitas '+pts(r.puntos)}
                 </button>
               </div>
             )

@@ -346,6 +346,8 @@ async function traerYLlenar() {
       r.descuento_tipo ? { tipo: r.descuento_tipo, valor: Number(r.descuento_valor) } : null]))
     reemplazar(D.CANJES, (canjes.data || []).map(c => ({
       id: c.id, empresa_id: c.empresa_id, cliente_id: c.cliente_id,
+      // Para saber si el cliente ya la canjeó: es una por persona (migraciones/060)
+      recompensa_id: c.recompensa_id,
       cliente: nombrePorPerfil.get(c.cliente_id) || '—',
       recompensa: nombreRecompensa.get(c.recompensa_id) || '—',
       tipo: tipoRecompensa.get(c.recompensa_id) || 'fisico',

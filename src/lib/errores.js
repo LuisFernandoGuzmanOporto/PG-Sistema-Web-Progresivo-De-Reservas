@@ -18,6 +18,7 @@ const MENSAJES_DE_LA_BASE = [
     (_, t, n) => `No tienes puntos suficientes: tienes ${t} y esta recompensa cuesta ${n}.`],
   [/(?:tenes|tienes) que iniciar sesi[oó]n para canjear/, () => 'Inicia sesión para canjear tus puntos.'],
   [/esa recompensa ya no est[aá] disponible/, () => 'Esta recompensa fue desactivada por el complejo.'],
+  [/ya canjeaste esta recompensa/, () => 'Ya canjeaste esta recompensa: cada una se canjea una sola vez por persona.'],
   [/esa recompensa se agot[oó]/, () => 'Esta recompensa se agotó: ya no quedan para canjear.'],
   [/esa recompensa ya no existe/, () => 'Esta recompensa ya no existe. Actualiza la página para ver las disponibles.'],
   [/esa recompensa no tiene el descuento configurado/, () => 'Esta recompensa no tiene configurado el valor del descuento. Avisa al complejo.'],

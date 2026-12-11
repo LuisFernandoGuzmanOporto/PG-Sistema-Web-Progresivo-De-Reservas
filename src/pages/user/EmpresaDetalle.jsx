@@ -5,7 +5,7 @@ import Layout from '../../components/layout/Layout'
 import NoEncontrado from '../../components/NoEncontrado'
 import { empresasActivas, USUARIO_ACTUAL, torneosDeEmpresa, partidosDeEmpresa,
          conteoEquipos, ESTADO_TORNEO, CANCHAS_POR_EMPRESA,
-         ENTRENAMIENTOS_POR_EMPRESA, recompensasVisibles, quedanDe, comoUsarCanje,
+         ENTRENAMIENTOS_POR_EMPRESA, recompensasVisibles, quedanDe, yaCanjeo, comoUsarCanje,
          CALIFICACIONES_POR_EMPRESA, promedioEstrellas,
          aceptaInscripciones, reservasDeEmpresa, reservaEnFranja, mismo,
          registrarReserva, registrarCanje, PARTIDOS_ESPONTANEOS, RESERVAS_EMPRESA,
@@ -169,7 +169,7 @@ export default function EmpresaDetalle() {
   const [errorCanje, setErrorCanje] = useState(null)
 
   const canjear = async (r) => {
-    if (puntosUsuario < r.puntos || quedanDe(r) === 0) return
+    if (puntosUsuario < r.puntos || quedanDe(r) === 0 || yaCanjeo(r.id)) return
 
     // La base decide: si no alcanzan los puntos, responde con el error
     const g = await guardarCanje(r)

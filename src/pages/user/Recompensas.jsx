@@ -3,7 +3,7 @@ import Layout from '../../components/layout/Layout'
 import { catalogoRecompensas, NIVELES as NIVELES_BASE, nivelDe,
          FORMAS_DE_GANAR_PUNTOS, USUARIO_ACTUAL, canjesDeCliente,
          registrarCanje, empresaPorId, TIPO_RECOMPENSA,
-         PUNTOS_HISTORIAL, quedanDe, comoUsarCanje, pts } from '../../lib/datos'
+         PUNTOS_HISTORIAL, quedanDe, comoUsarCanje, pts, yaCanjeo } from '../../lib/datos'
 import { guardarCanje } from '../../lib/guardar'
 import { useAuth } from '../../lib/auth'
 
@@ -52,6 +52,8 @@ export default function Recompensas() {
       id: r.id, titulo: r.nombre, desc: r.descripcion, puntos: r.puntos,
       icon: r.icono, tipo: r.tipo, empresa: r.empresa, empresa_id: r.empresa_id,
       disponible: quedanDe(r) > 0,
+      // Una por persona (migraciones/060)
+      yaLaTienes: yaCanjeo(r.id),
     }))
     .sort((a, b) => a.puntos - b.puntos)
 
@@ -209,7 +211,7 @@ export default function Recompensas() {
           {tab === 'catalogo' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
               {RECOMPENSAS.map(r => {
-                const puedeComprar = r.disponible && puntos >= r.puntos
+                const puedeComprar = r.disponible && puntos >= r.puntos && !r.yaLaTienes
                 const tipoInfo = TIPO_LABEL[r.tipo]
                 return (
                   <div key={r.id} className="card" style={{ padding: 16, opacity: puedeComprar ? 1 : 0.5, position: 'relative', overflow: 'visible' }}>
@@ -235,7 +237,9 @@ export default function Recompensas() {
                       onClick={() => puedeComprar && setShowConfirm(r)}
                       disabled={!puedeComprar}
                     >
-                      {puedeComprar ? 'Canjear recompensa' : `Necesitas ${pts(r.puntos - puntos)} más`}
+                      {r.yaLaTienes ? 'Ya la canjeaste'
+                        : !r.disponible ? 'Agotada'
+                        : puedeComprar ? 'Canjear recompensa' : `Necesitas ${pts(r.puntos - puntos)} más`}
                     </button>
                   </div>
                 )
