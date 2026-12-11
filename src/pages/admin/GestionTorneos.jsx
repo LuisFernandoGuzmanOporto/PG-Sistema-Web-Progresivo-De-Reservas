@@ -8,7 +8,7 @@ import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Vali
 import {
   torneosDelComplejo, solicitudesDeCancha, conteoEquipos, solicitudesPendientes,
   ESTADO_TORNEO, estadoDeTorneo, ESTADO_SOLICITUD, equiposAprobados, canchasDeEmpresa, torneoPorId,
-  TORNEOS, EMPRESAS, SESION, USUARIO_ACTUAL, yaTermino,
+  TORNEOS, EMPRESAS, SESION, USUARIO_ACTUAL, yaTermino, seJuegaAhora,
 } from '../../lib/datos'
 import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
          guardarQRTorneo } from '../../lib/guardar'
@@ -380,7 +380,9 @@ export default function GestionTorneos() {
                     <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id)}>Gestionar</button>
                     {t.estado === 'en_curso' && (
                       <>
-                        <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>🔴 En vivo</button>
+                        <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>
+                          {seJuegaAhora(t) ? '🔴 En vivo' : '🏆 Resultados'}
+                        </button>
                         <button data-escribe className="btn btn-primary btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/mesa')}>⚙️ Mesa</button>
                       </>
                     )}
@@ -508,7 +510,9 @@ export default function GestionTorneos() {
                               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                                 <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id)}>Ver el torneo</button>
                                 {t.estado === 'en_curso' && (
-                                  <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>🔴 En vivo</button>
+                                  <button className="btn btn-outline btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>
+                                    {seJuegaAhora(t) ? '🔴 En vivo' : '🏆 Resultados'}
+                                  </button>
                                 )}
                               </div>
                             </div>

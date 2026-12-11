@@ -2,10 +2,12 @@ import { useState, useMemo, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import NoEncontrado from '../../components/NoEncontrado'
+import Confirmar from '../../components/Confirmar'
 import { etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          gruposFinalizados, estadoTanda, PENALES_SERIE, suspensionesPara,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
-         partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets } from '../../lib/torneo'
+         partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
+         FORMATOS } from '../../lib/torneo'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
          cerrarTorneo } from '../../lib/guardar'
@@ -93,6 +95,13 @@ export default function TorneoMesa() {
   const [tanda, setTanda] = useState([])
 
   const config = DEPORTE_CONFIG[TORNEO?.deporte] || DEPORTE_CONFIG['Futbol']
+  // En una liga todos juegan contra todos y gana el primero de la tabla: no hay
+  // semifinales ni final. Antes la mesa no miraba el formato y, al jugarse el
+  // último partido de la liga, armaba una eliminatoria que no existe.
+  const esLiga = TORNEO?.formato === FORMATOS.LIGA
+  const [torneoCerrado, setTorneoCerrado] = useState(TORNEO?.estado === 'finalizado')
+  const [confirmCerrar, setConfirmCerrar] = useState(false)
+  const [cerrando, setCerrando] = useState(false)
 
   // ── Tablas de grupo y cuadro de eliminatoria, calculados desde los partidos ──
   const tablas = useMemo(() => {
@@ -115,8 +124,8 @@ export default function TorneoMesa() {
   }, [resultadosLlaves])
 
   const cuadro = useMemo(
-    () => gruposListos ? generarCuadro(tablas, 2, resultadosConSets) : [],
-    [gruposListos, tablas, resultadosConSets])
+    () => gruposListos && !esLiga ? generarCuadro(tablas, 2, resultadosConSets) : [],
+    [gruposListos, esLiga, tablas, resultadosConSets])
 
   // El partido por el tercer puesto lo juegan los perdedores de las semifinales
   const tercerPuesto = useMemo(() => {
@@ -409,16 +418,40 @@ export default function TorneoMesa() {
     // Si la que termino es la final, el torneo termino: hay campeon y no queda
     // nada por jugar. Sin esto quedaba «en curso» para siempre.
     if (p.llave === 'Final') {
-      const c = await cerrarTorneo(TORNEO.id)
-      if (c.error) registrarAccion('No se cerró el torneo. ' + c.error)
-      else {
-        TORNEO.estado = 'finalizado'
-        registrarAccion('Torneo finalizado. Campeón: ' +
-          (setsDelPartido?.ganador ? (setsDelPartido.ganador === 1 ? p.equipo1 : p.equipo2)
-            : p.g1 > p.g2 ? p.equipo1 : p.g2 > p.g1 ? p.equipo2
-            : tandaEstado.a > tandaEstado.b ? p.equipo1 : p.equipo2))
+      await darPorTerminado(setsDelPartido?.ganador ? (setsDelPartido.ganador === 1 ? p.equipo1 : p.equipo2)
+        : p.g1 > p.g2 ? p.equipo1 : p.g2 > p.g1 ? p.equipo2
+        : tandaEstado.a > tandaEstado.b ? p.equipo1 : p.equipo2)
+      return
+    }
+
+    // En la liga no hay final: termina cuando se juega el último partido, y el
+    // campeón es el primero de la tabla. Antes una liga nunca se cerraba sola.
+    if (esLiga) {
+      const jugados = partidos.map(x => x.id === p.id ? { ...p, estado: 'finalizado' } : x)
+      if (jugados.length && jugados.every(x => x.estado === 'finalizado')) {
+        const todos = Object.values(EQUIPOS_POR_GRUPO).flat()
+        const tabla = calcularTabla(todos, jugados, TORNEO?.deporte)
+        await darPorTerminado(tabla[0]?.nombre || '')
       }
     }
+  }
+
+  /** Cierra el torneo en la base y lo deja anotado en la mesa. */
+  const darPorTerminado = async (campeon) => {
+    const c = await cerrarTorneo(TORNEO.id)
+    if (c.error) { registrarAccion('No se cerró el torneo. ' + c.error); return false }
+    TORNEO.estado = 'finalizado'
+    setTorneoCerrado(true)
+    registrarAccion(campeon ? 'Torneo finalizado. Campeón: ' + campeon : 'Torneo cerrado por el organizador')
+    return true
+  }
+
+  // A mano: el torneo se suspendió o no se van a jugar los partidos que faltan
+  const cerrarAMano = async () => {
+    setCerrando(true)
+    await darPorTerminado('')
+    setCerrando(false)
+    setConfirmCerrar(false)
   }
 
   const compartirWhatsApp = () => {
@@ -457,6 +490,10 @@ export default function TorneoMesa() {
         && puede(EMPLEADO_ACTUAL, 'torneos_mesa'))
   )
   const mesaPermitida = soyElOrganizador || soyDelComplejo
+  // Cerrar el torneo a mano lo decide quien lo organiza, no un empleado
+  const puedeCerrar = soyElOrganizador || (TORNEO.creador_tipo === 'complejo' &&
+    SESION.rol === 'admin_empresa' && mismo(SESION.empresaId, TORNEO.empresa_id))
+  const quedanPorJugar = todosLosPartidos.filter(x => x.estado !== 'finalizado').length
 
   if (!mesaPermitida) {
     return (
@@ -498,9 +535,21 @@ export default function TorneoMesa() {
               </p>
             )}
           </div>
-          <div style={{ padding: '8px 14px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 10 }}>
-            <p style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>SOLO ORGANIZADORES</p>
-            <p style={{ fontSize: '0.68rem', color: '#888', marginTop: 2 }}>Solo aparecen jugadores habilitados</p>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', flexWrap: 'wrap' }}>
+            <div style={{ padding: '8px 14px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 10 }}>
+              <p style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>SOLO ORGANIZADORES</p>
+              <p style={{ fontSize: '0.68rem', color: '#888', marginTop: 2 }}>Solo aparecen jugadores habilitados</p>
+            </div>
+            {torneoCerrado ? (
+              <div style={{ padding: '8px 14px', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 10, display: 'flex', alignItems: 'center' }}>
+                <p style={{ fontSize: '0.78rem', color: '#22c55e', fontWeight: 700 }}>🏆 Torneo finalizado</p>
+              </div>
+            ) : puedeCerrar && TORNEO.estado === 'en_curso' && (
+              <button data-escribe className="btn btn-outline btn-sm" onClick={() => setConfirmCerrar(true)}
+                style={{ borderColor: 'rgba(239,68,68,0.4)', color: '#ef4444' }}>
+                🏁 Cerrar torneo
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -822,6 +871,18 @@ export default function TorneoMesa() {
           </div>
         </div>
       )}
+
+      <Confirmar
+        abierto={confirmCerrar}
+        titulo="¿Cerrar el torneo?"
+        detalle={(quedanPorJugar || !esLiga
+          ? 'Los partidos que falten ya no se van a poder registrar. ' : '') +
+          'El torneo pasa a «Finalizado» y sus resultados quedan como están. No se puede deshacer.'}
+        textoSi="Sí, cerrarlo"
+        trabajando={cerrando}
+        onSi={cerrarAMano}
+        onNo={() => setConfirmCerrar(false)}
+      />
 
       {confirmFinalizar && partido && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>

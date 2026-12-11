@@ -599,6 +599,13 @@ const NO_SE_JUGO = { label: 'No se jugó', corto: 'No se jugó', color: '#888', 
 
 export const yaTermino = (t) => !!t.fechaFinISO && t.fechaFinISO < hoyLocal()
 
+/**
+ * Se está jugando ahora: en curso y dentro de sus fechas. Solo a estos se les
+ * ofrece «En vivo»; a los demás, «Resultados». Antes un torneo que terminó sin
+ * cerrarse seguía con el botón rojo de «En vivo» aunque no hubiera nada en juego.
+ */
+export const seJuegaAhora = (t) => t.estado === 'en_curso' && !yaTermino(t)
+
 /** El estado que se muestra de un torneo. */
 export const estadoDeTorneo = (t) => {
   if (t.estado === 'en_curso' && yaTermino(t)) return SIN_CERRAR

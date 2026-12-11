@@ -20,7 +20,7 @@ import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
 import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
          ESTADO_SOLICITUD, mismo, empresaPorId,
-         miEquipoEn, puedeInscribirseEn } from '../../lib/datos'
+         miEquipoEn, puedeInscribirseEn, seJuegaAhora } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
 import { montoBs } from '../../lib/dinero'
 
@@ -249,7 +249,7 @@ export default function TorneoDetalle() {
   // justo cuando se quiere mirar como quedo todo y quien salio campeon.
   if (enCurso || torneoData.estado === 'finalizado') {
     tabsBase.push({ key: 'posiciones', label: '📊 Posiciones' })
-    tabsBase.push({ key: 'envivo',     label: enCurso ? '🔴 En Vivo' : '🏆 Resumen' })
+    tabsBase.push({ key: 'envivo',     label: seJuegaAhora(torneoData) ? '🔴 En Vivo' : '🏆 Resumen' })
   }
   // El calendario va siempre: antes de sortear dice cuando se juega, y despues
   // muestra el fixture entero con los resultados. Estaba solo en la etapa de
@@ -279,7 +279,7 @@ export default function TorneoDetalle() {
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)}
               style={{ padding: '8px 16px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 10, color: '#ef4444', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
-              🔴 En Vivo
+              {seJuegaAhora(torneoData) ? '🔴 En Vivo' : '🏆 Resultados'}
             </button>
             {soyCreador && (
               <button onClick={() => navigate(`/app/torneos/${torneoData.id}/mesa`)}

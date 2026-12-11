@@ -5,7 +5,7 @@ import { TORNEOS, ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, torneosCreadosPo
          torneosDondeParticipa, miEquipoEn, solicitudesPendientes,
          SOLICITUD_BADGE, aceptaInscripciones, solicitudDe,
          ESTADO_SOLICITUD, yaInscritoEn, puedeInscribirseEn, empresasConCanchas,
-         mismo, USUARIO_ACTUAL } from '../../lib/datos'
+         mismo, USUARIO_ACTUAL, seJuegaAhora } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 
 export default function Torneos() {
@@ -114,7 +114,8 @@ export default function Torneos() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
               {enJuego.map(t => {
                 const badge = estadoDeTorneo(t)
-                const enVivo = t.estado === 'en_curso'
+                // «En vivo» solo si se está jugando: uno que terminó sin cerrarse muestra resultados
+                const enVivo = seJuegaAhora(t)
                 return (
                   <div key={t.id} className="card">
                     <div className="cancha-img" style={{ height: 140 }}>
@@ -178,7 +179,9 @@ export default function Torneos() {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button className="btn btn-outline btn-sm w-full" style={{ justifyContent: 'center' }} onClick={() => navigate(`/app/torneos/${t.id}`)}>Ver Torneo</button>
                     {t.estado === 'en_curso' && (
-                      <button className="btn btn-primary btn-sm w-full" style={{ justifyContent: 'center' }} onClick={() => navigate(`/app/torneos/${t.id}/en-vivo`)}>🔴 En Vivo</button>
+                      <button className="btn btn-primary btn-sm w-full" style={{ justifyContent: 'center' }} onClick={() => navigate(`/app/torneos/${t.id}/en-vivo`)}>
+                        {seJuegaAhora(t) ? '🔴 En Vivo' : '🏆 Resultados'}
+                      </button>
                     )}
                   </div>
                 </div>

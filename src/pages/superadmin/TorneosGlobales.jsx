@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
-import { TORNEOS, estadoDeTorneo, equiposAprobados, solicitudesPendientes, solicitudDe, torneoActivo } from '../../lib/datos'
+import { TORNEOS, estadoDeTorneo, equiposAprobados, solicitudesPendientes, solicitudDe, torneoActivo, seJuegaAhora } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import { Titulo, FiltroComplejo, Tarjetas, nombreDeComplejo, Vacio } from './comun'
 
@@ -84,7 +84,9 @@ export default function TorneosGlobales() {
                         <div style={{ display: 'flex', gap: 6 }}>
                           <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id)}>Ver</button>
                           {t.estado === 'en_curso' && (
-                            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>🔴 En vivo</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>
+                              {seJuegaAhora(t) ? '🔴 En vivo' : '🏆 Resultados'}
+                            </button>
                           )}
                         </div>
                       </td>
