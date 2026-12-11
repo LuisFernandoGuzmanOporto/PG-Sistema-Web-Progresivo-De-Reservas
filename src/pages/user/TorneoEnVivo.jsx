@@ -5,7 +5,7 @@ import {
   FORMATOS, calcularTabla, marcarClasificados, generarCuadro, resultadosDeLlave,
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
   partidoTercerPuesto, campeonDelTorneo, rankingJugadores, ganadorDeLlave, presentacionDeporte,
-  generarCuadroDirecto,
+  generarCuadroDirecto, etiquetaTiempoExtra,
   etiquetasDeTabla,
 } from '../../lib/torneo'
 import { TORNEOS, torneoPorId, equiposPorGrupo, pts } from '../../lib/datos'
@@ -285,9 +285,17 @@ export default function TorneoEnVivo() {
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#ef4444', background: 'rgba(239,68,68,0.15)', padding: '3px 10px', borderRadius: 20 }}>
                     🔴 EN VIVO
                   </span>
-                  {pres.tieneMinuto && p.minuto != null && (
-                    <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{p.minuto}&apos;</span>
-                  )}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {/* Descanso antes del tiempo extra, o el tiempo extra en juego */}
+                    {etiquetaTiempoExtra(p, TORNEO.deporte) && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', background: 'rgba(245,158,11,0.12)', padding: '3px 10px', borderRadius: 20 }}>
+                        ⏱ {etiquetaTiempoExtra(p, TORNEO.deporte).texto}
+                      </span>
+                    )}
+                    {pres.tieneMinuto && p.minuto != null && (
+                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{p.minuto}&apos;</span>
+                    )}
+                  </span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'center', marginBottom: 16 }}>
                   <div style={{ textAlign: 'center' }}>
@@ -621,6 +629,12 @@ export default function TorneoEnVivo() {
                       )}
                       {p.estado === 'en_vivo' && pres.tieneMinuto && p.minuto != null && (
                         <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{p.minuto}&apos;</p>
+                      )}
+                      {p.estado !== 'programado' && etiquetaTiempoExtra(p, TORNEO.deporte) && (
+                        <p style={{ fontSize: '0.66rem', color: '#f59e0b', fontWeight: 700 }}>
+                          {p.estado === 'finalizado' ? 'Hubo ' + etiquetaTiempoExtra(p, TORNEO.deporte).nombre.toLowerCase()
+                            : etiquetaTiempoExtra(p, TORNEO.deporte).texto}
+                        </p>
                       )}
                     </div>
                     <div>

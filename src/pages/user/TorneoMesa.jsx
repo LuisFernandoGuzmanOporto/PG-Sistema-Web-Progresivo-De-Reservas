@@ -7,7 +7,8 @@ import { etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          gruposFinalizados, estadoTanda, PENALES_SERIE, suspensionesPara,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
-         FORMATOS, generarCuadroDirecto, puntajePorDeporte } from '../../lib/torneo'
+         FORMATOS, generarCuadroDirecto, puntajePorDeporte,
+         tiempoExtraDelDeporte, etiquetaTiempoExtra } from '../../lib/torneo'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
          cerrarTorneo } from '../../lib/guardar'
@@ -90,6 +91,10 @@ export default function TorneoMesa() {
       panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [partidoSeleccionado])
   const [confirmFinalizar, setConfirmFinalizar] = useState(false)
+  // Empate en la llave de fútbol: el organizador eligió penales directo
+  const [eligioPenales, setEligioPenales] = useState(false)
+  // La hora de ahora, para la cuenta regresiva del descanso antes del tiempo extra
+  const [ahora, setAhora] = useState(() => Date.now())
   const [ultimaAccion, setUltimaAccion] = useState(null)
   const [modalJugador, setModalJugador] = useState(null)
   const [tanda, setTanda] = useState([])
@@ -122,7 +127,7 @@ export default function TorneoMesa() {
   // ganó los sets, también en las llaves que se crearon en esta pantalla.
   const resultadosConSets = useMemo(() => {
     if (!TORNEO?.puntosPorSet || !TORNEO?.setsParaGanar) return resultadosLlaves
-    const sets = { puntosPorSet: TORNEO.puntosPorSet, setsParaGanar: TORNEO.setsParaGanar }
+    const sets = { puntosPorSet: TORNEO.puntosPorSet, setsParaGanar: TORNEO.setsParaGanar, deporte: TORNEO.deporte }
     return Object.fromEntries(Object.entries(resultadosLlaves).map(([k, v]) => [k, { ...v, sets }]))
   }, [resultadosLlaves])
 
@@ -152,6 +157,7 @@ export default function TorneoMesa() {
     estado: l.estado || 'programado',
     hora: l.hora || 'Por definir', cancha: l.cancha || 'Por definir',
     minuto: l.minuto ?? null, eventos: l.eventos || [],
+    tiempoExtra: l.tiempoExtra || 0, descansoHasta: l.descansoHasta || null,
     pen1: l.pen1, pen2: l.pen2, tanda: l.tanda,
     // Cuando nacio la fila en la base, si ya se jugo. Ordena la llave respecto
     // de los grupos al contar amarillas y rojas para las suspensiones.
@@ -175,7 +181,7 @@ export default function TorneoMesa() {
   // los sets 1-1) y la tabla le daba la victoria a quien tenía más puntos.
   const setsDelPartido = partido
     ? marcadorPorSets(partido.eventos, partido.equipo1_id,
-        { puntosPorSet: TORNEO?.puntosPorSet, setsParaGanar: TORNEO?.setsParaGanar })
+        { puntosPorSet: TORNEO?.puntosPorSet, setsParaGanar: TORNEO?.setsParaGanar, deporte: TORNEO?.deporte })
     : null
   const faltanSets = Boolean(setsDelPartido && !setsDelPartido.ganador)
 
@@ -192,6 +198,23 @@ export default function TorneoMesa() {
     partido && !setsDelPartido && !sinEmpate && partido.fase !== 'grupos' && partido.g1 === partido.g2)
   const tandaEstado = estadoTanda(tanda)
   const penalesInvalidos = requierePenales && !tandaEstado.finalizada
+
+  // ── Tiempo extra ──
+  // Fútbol en la llave: al terminar empatados se elige penales directo o
+  // tiempo extra (si ya jugaron tiempo extra, van a penales). Básquet: un
+  // empate siempre va a prórroga. Antes del tiempo extra, descanso para hidratarse.
+  const tiempoExtra = tiempoExtraDelDeporte(TORNEO?.deporte)
+  const cartelExtra = partido ? etiquetaTiempoExtra(partido, TORNEO?.deporte, ahora) : null
+  const enDescanso = Boolean(cartelExtra?.enDescanso)
+  const puedeElegirExtra = Boolean(requierePenales && tiempoExtra?.conPenales && !(partido?.tiempoExtra > 0))
+  const eligiendo = puedeElegirExtra && !eligioPenales
+
+  // La cuenta regresiva del descanso avanza sola, segundo a segundo
+  useEffect(() => {
+    if (!partido?.descansoHasta || partido.estado !== 'en_vivo') return
+    const t = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [partido?.descansoHasta, partido?.estado])
 
   const patear = (anoto) => {
     if (tandaEstado.finalizada) return
@@ -223,6 +246,7 @@ export default function TorneoMesa() {
             g1: nuevo.g1, g2: nuevo.g2, am1: nuevo.am1, am2: nuevo.am2,
             rj1: nuevo.rj1, rj2: nuevo.rj2, estado: nuevo.estado,
             minuto: nuevo.minuto, eventos: nuevo.eventos,
+            tiempoExtra: nuevo.tiempoExtra, descansoHasta: nuevo.descansoHasta,
             // Sin estos campos el ganador por penales se perdia y el cuadro no avanzaba
             pen1: nuevo.pen1, pen2: nuevo.pen2, tanda: nuevo.tanda,
             creado: nuevo.creado,
@@ -396,8 +420,48 @@ export default function TorneoMesa() {
     registrarAccion('Partido iniciado')
   }
 
+  /** Empate: descanso para hidratarse y después el tiempo extra (o la prórroga). */
+  const iniciarTiempoExtra = async () => {
+    if (!tiempoExtra || !partido) return
+    const numero = (Number(partido.tiempoExtra) || 0) + 1
+    const hasta = new Date(Date.now() + tiempoExtra.descanso * 60000).toISOString()
+    const minuto = tiempoExtra.minutoInicio != null
+      ? Math.max(Number(partido.minuto) || 0, tiempoExtra.minutoInicio) : undefined
+    const filaId = await filaEnLaBase(partido)
+    if (filaId) await guardarPartidoTorneo(filaId, { tiempoExtra: numero, descansoHasta: hasta, minuto })
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, tiempoExtra: numero, descansoHasta: hasta,
+      ...(minuto !== undefined ? { minuto } : {}) }))
+    setAhora(Date.now())
+    setConfirmFinalizar(false)
+    setEligioPenales(false)
+    setTanda([])
+    registrarAccion(`Empate ${partido.g1}-${partido.g2}: descanso de ${tiempoExtra.descanso} min y ` +
+      (tiempoExtra.repetible ? `${tiempoExtra.nombre.toLowerCase()} ${numero}` : tiempoExtra.nombre.toLowerCase()))
+  }
+
+  /** Terminar el descanso antes de tiempo: los equipos ya están listos. */
+  const empezarTiempoExtraYa = async () => {
+    if (!partido) return
+    const filaId = await filaEnLaBase(partido)
+    if (filaId) await guardarPartidoTorneo(filaId, { descansoHasta: null })
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, descansoHasta: null }))
+    registrarAccion('Empezó el ' + (cartelExtra?.nombre || 'tiempo extra').toLowerCase())
+  }
+
+  /**
+   * El minuto del partido (fútbol). Antes no había cómo moverlo: quedaba en 0
+   * y todos los goles cargados en la mesa salían en el minuto 0.
+   */
+  const cambiarMinuto = async (delta) => {
+    if (!partido) return
+    const minuto = Math.min(150, Math.max(0, (Number(partido.minuto) || 0) + delta))
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, minuto }))
+    const filaId = await filaEnLaBase(partido)
+    if (filaId) await guardarPartidoTorneo(filaId, { minuto })
+  }
+
   const finalizarPartido = async () => {
-    if (faltanSets || empateSinDefinir) return
+    if (faltanSets || empateSinDefinir || eligiendo) return
     const p = todosLosPartidos.find(x => x.id === partidoSeleccionado)
     const conPenales = requierePenales
       ? { pen1: tandaEstado.a, pen2: tandaEstado.b, tanda: [...tanda] } : {}
@@ -421,6 +485,7 @@ export default function TorneoMesa() {
 
     actualizarPartido(partidoSeleccionado, x => ({ ...x, estado: 'finalizado', ...conPenales }))
     setTanda([])
+    setEligioPenales(false)
     registrarAccion('Partido finalizado: ' + p.equipo1 + ' ' + p.g1 + ' - ' + p.g2 + ' ' + p.equipo2)
     setConfirmFinalizar(false)
 
@@ -632,9 +697,21 @@ export default function TorneoMesa() {
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, color: ESTADO_LABELS[partido.estado].color, background: ESTADO_LABELS[partido.estado].color + '18', padding: '4px 12px', borderRadius: 20 }}>
                     {ESTADO_LABELS[partido.estado].label}
                   </span>
-                  {config.tieneMinuto && partido.estado === 'en_vivo' && (
-                    <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{partido.minuto || 0} min</span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {cartelExtra && partido.estado !== 'programado' && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', background: 'rgba(245,158,11,0.12)', padding: '4px 10px', borderRadius: 20 }}>
+                        ⏱ {cartelExtra.texto}
+                      </span>
+                    )}
+                    {config.tieneMinuto && partido.estado === 'en_vivo' && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button onClick={() => cambiarMinuto(-1)} aria-label="Restar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>−</button>
+                        <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444', minWidth: 52, textAlign: 'center' }}>{partido.minuto || 0} min</span>
+                        <button onClick={() => cambiarMinuto(1)} aria-label="Sumar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>+</button>
+                        <button onClick={() => cambiarMinuto(5)} aria-label="Sumar cinco minutos" style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem' }}>+5</button>
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'center' }}>
                   <div style={{ textAlign: 'center' }}>
@@ -658,8 +735,7 @@ export default function TorneoMesa() {
 
               {/* Cómo van los sets: se cuentan desde los puntos anotados */}
               {(() => {
-                const ms = marcadorPorSets(partido.eventos, partido.equipo1_id,
-                  { puntosPorSet: TORNEO.puntosPorSet, setsParaGanar: TORNEO.setsParaGanar })
+                const ms = setsDelPartido
                 if (!ms || partido.estado === 'programado') return null
                 return (
                   <div className="card" style={{ padding: '12px 16px', marginBottom: 12 }}>
@@ -669,13 +745,18 @@ export default function TorneoMesa() {
                       </span>
                       {!ms.ganador && (
                         <span style={{ fontSize: '0.8rem', color: '#00BCD4' }}>
-                          Set {ms.setEnJuego}: <strong>{ms.actual.a} - {ms.actual.b}</strong>
+                          Set {ms.setEnJuego}{ms.decisivo ? ' (decisivo, a ' + ms.metaActual + ')' : ''}: <strong>{ms.actual.a} - {ms.actual.b}</strong>
                         </span>
                       )}
                     </div>
                     {ms.sets.length > 0 && (
                       <p style={{ fontSize: '0.74rem', color: '#666', marginTop: 6 }}>
-                        {ms.sets.map((x, i) => 'Set ' + (i + 1) + ': ' + x.a + '-' + x.b).join(' · ')}
+                        {ms.sets.map((x, i) => 'Set ' + (i + 1) + ': ' + x.a + '-' + x.b + (x.tieBreak ? ' (tie-break)' : '')).join(' · ')}
+                      </p>
+                    )}
+                    {ms.enTieBreak && partido.estado === 'en_vivo' && (
+                      <p style={{ fontSize: '0.8rem', color: '#f59e0b', fontWeight: 700, marginTop: 8 }}>
+                        {ms.actual.a}-{ms.actual.b}: se juega el tie-break. Carga el juego a quien lo gane y el set termina {ms.metaActual + 1}-{ms.metaActual}.
                       </p>
                     )}
                     {ms.ganador && partido.estado === 'en_vivo' && (
@@ -693,7 +774,25 @@ export default function TorneoMesa() {
                 </button>
               )}
 
-              {partido.estado === 'en_vivo' && (
+              {partido.estado === 'en_vivo' && enDescanso && (
+                <div className="card" style={{ padding: 24, marginBottom: 12, textAlign: 'center', border: '1px solid rgba(0,188,212,0.35)', background: 'rgba(0,188,212,0.06)' }}>
+                  <p style={{ fontSize: '2rem', marginBottom: 6 }} aria-hidden="true">💧</p>
+                  <p style={{ fontWeight: 700, color: '#00BCD4', marginBottom: 4 }}>Descanso para hidratarse</p>
+                  <p style={{ fontFamily: 'Bebas Neue', fontSize: '2.6rem', color: '#f5f5f5', lineHeight: 1.1 }}>
+                    {cartelExtra.texto.split(' en ').pop()}
+                  </p>
+                  <p style={{ fontSize: '0.8rem', color: '#888', margin: '6px 0 16px', lineHeight: 1.5 }}>
+                    Empataron {partido.g1}-{partido.g2}. Después del descanso se juega el {cartelExtra.nombre.toLowerCase()}
+                    {' '}({tiempoExtra.duracion}).
+                    {tiempoExtra.conPenales && ' Si siguen empatados, se define por penales.'}
+                  </p>
+                  <button onClick={empezarTiempoExtraYa} style={{ padding: '10px 20px', background: 'rgba(0,188,212,0.12)', border: '1px solid rgba(0,188,212,0.4)', borderRadius: 10, color: '#00BCD4', fontWeight: 700, cursor: 'pointer', fontFamily: 'Outfit' }}>
+                    Empezar ya
+                  </button>
+                </div>
+              )}
+
+              {partido.estado === 'en_vivo' && !enDescanso && (
                 <>
                   <div className="card" style={{ padding: 20, marginBottom: 12 }}>
                     <p style={{ fontSize: '0.75rem', color: '#555', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 }}>
@@ -772,10 +871,17 @@ export default function TorneoMesa() {
                     <button onClick={compartirWhatsApp} style={{ padding: '12px', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.3)', borderRadius: 12, color: '#25d366', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                       Compartir por WA
                     </button>
-                    <button onClick={() => { setTanda([]); setConfirmFinalizar(true) }} disabled={faltanSets || empateSinDefinir}
-                      style={{ padding: '12px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 12, color: '#22c55e', fontWeight: 700, fontSize: '0.85rem', cursor: faltanSets || empateSinDefinir ? 'not-allowed' : 'pointer', fontFamily: 'Outfit', opacity: faltanSets || empateSinDefinir ? 0.45 : 1 }}>
-                      Finalizar Partido
-                    </button>
+                    {empateSinDefinir && !faltanSets && tiempoExtra ? (
+                      <button onClick={iniciarTiempoExtra}
+                        style={{ padding: '12px', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 12, color: '#f59e0b', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
+                        ⏱ Ir a {tiempoExtra.nombre.toLowerCase()}
+                      </button>
+                    ) : (
+                      <button onClick={() => { setTanda([]); setEligioPenales(false); setConfirmFinalizar(true) }} disabled={faltanSets || empateSinDefinir}
+                        style={{ padding: '12px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 12, color: '#22c55e', fontWeight: 700, fontSize: '0.85rem', cursor: faltanSets || empateSinDefinir ? 'not-allowed' : 'pointer', fontFamily: 'Outfit', opacity: faltanSets || empateSinDefinir ? 0.45 : 1 }}>
+                        Finalizar Partido
+                      </button>
+                    )}
                   </div>
                   {faltanSets && (
                     <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
@@ -784,7 +890,9 @@ export default function TorneoMesa() {
                   )}
                   {empateSinDefinir && !faltanSets && (
                     <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
-                      En {TORNEO.deporte} no hay empate: jueguen tiempo extra hasta que un equipo pase adelante.
+                      En {TORNEO.deporte} no hay empate: {tiempoExtra
+                        ? `se juega ${tiempoExtra.nombre.toLowerCase()} de ${tiempoExtra.duracion}, con ${tiempoExtra.descanso} minutos de descanso antes. Si vuelven a empatar, otra más.`
+                        : 'sigan jugando hasta que un equipo pase adelante.'}
                     </p>
                   )}
                 </>
@@ -902,16 +1010,34 @@ export default function TorneoMesa() {
       {confirmFinalizar && partido && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
           <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 16, padding: 28, maxWidth: requierePenales ? 440 : 360, width: '100%', textAlign: 'center' }}>
-            <p style={{ fontSize: '2.5rem', marginBottom: 12 }}>{requierePenales ? '⚽' : '!'}</p>
+            <p style={{ fontSize: '2.5rem', marginBottom: 12 }}>{eligiendo ? '⏱' : requierePenales ? '⚽' : '!'}</p>
             <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5', marginBottom: 8 }}>
-              {requierePenales ? 'Tanda de penales' : 'Finalizar partido?'}
+              {eligiendo ? 'Terminó empatado' : requierePenales ? 'Tanda de penales' : 'Finalizar partido?'}
             </h3>
             <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: 20 }}>
               {partido.equipo1} {partido.g1} - {partido.g2} {partido.equipo2}
             </p>
 
-            {/* En eliminatoria no puede haber empate: se patea tiro por tiro */}
-            {requierePenales ? (
+            {/* Empate en la llave: lo que diga el reglamento del torneo */}
+            {eligiendo ? (
+              <div style={{ marginBottom: 18 }}>
+                <p style={{ color: '#aaa', fontSize: '0.82rem', lineHeight: 1.5, marginBottom: 14 }}>
+                  En la llave alguien tiene que pasar. ¿Cómo se define, según el reglamento del torneo?
+                </p>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <button onClick={iniciarTiempoExtra} style={{ padding: '14px', background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.4)', borderRadius: 12, color: '#00BCD4', cursor: 'pointer', fontFamily: 'Outfit', textAlign: 'left' }}>
+                    <strong style={{ display: 'block', fontSize: '0.9rem' }}>⏱ Tiempo extra</strong>
+                    <span style={{ fontSize: '0.75rem', color: '#888' }}>
+                      {tiempoExtra.descanso} min de descanso para hidratarse y {tiempoExtra.duracion}. Si siguen iguales, penales.
+                    </span>
+                  </button>
+                  <button onClick={() => setEligioPenales(true)} style={{ padding: '14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.35)', borderRadius: 12, color: '#f59e0b', cursor: 'pointer', fontFamily: 'Outfit', textAlign: 'left' }}>
+                    <strong style={{ display: 'block', fontSize: '0.9rem' }}>⚽ Penales directo</strong>
+                    <span style={{ fontSize: '0.75rem', color: '#888' }}>Se patea ahora la tanda, tiro por tiro.</span>
+                  </button>
+                </div>
+              </div>
+            ) : requierePenales ? (
               <div style={{ marginBottom: 18, padding: '16px', background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 12 }}>
                 <p style={{ color: '#f59e0b', fontSize: '0.78rem', marginBottom: 14 }}>
                   {/* En el tercer puesto no avanza nadie: se define el podio */}
@@ -997,13 +1123,13 @@ export default function TorneoMesa() {
               <p style={{ color: '#888', fontSize: '0.78rem', marginBottom: 20 }}>Esta acción no se puede deshacer.</p>
             )}
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => { setConfirmFinalizar(false); setTanda([]) }} style={{ flex: 1, padding: '12px', background: 'transparent', border: '1px solid #2a2a2a', borderRadius: 10, color: '#666', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>
+              <button onClick={() => { setConfirmFinalizar(false); setTanda([]); setEligioPenales(false) }} style={{ flex: 1, padding: '12px', background: 'transparent', border: '1px solid #2a2a2a', borderRadius: 10, color: '#666', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>
                 Cancelar
               </button>
-              <button onClick={finalizarPartido} disabled={penalesInvalidos}
+              {!eligiendo && <button onClick={finalizarPartido} disabled={penalesInvalidos}
                 style={{ flex: 1, padding: '12px', background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.4)', borderRadius: 10, color: '#22c55e', cursor: penalesInvalidos ? 'not-allowed' : 'pointer', fontFamily: 'Outfit', fontWeight: 700, opacity: penalesInvalidos ? 0.45 : 1 }}>
                 Finalizar
-              </button>
+              </button>}
             </div>
           </div>
         </div>

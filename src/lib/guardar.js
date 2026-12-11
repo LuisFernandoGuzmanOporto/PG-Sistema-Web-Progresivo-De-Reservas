@@ -669,7 +669,8 @@ export async function asegurarPartidoDeLlave({ torneoId, llave, fase, equipoAId,
 /** La mesa tecnica guarda como va o como termino un partido. */
 export async function guardarPartidoTorneo(partidoId, { golesA, golesB, amarillasA, amarillasB,
                                                         rojasA, rojasB, penalesA, penalesB,
-                                                        tanda, estado, minuto }) {
+                                                        tanda, estado, minuto,
+                                                        tiempoExtra, descansoHasta }) {
   const fila = {}
   if (golesA     !== undefined) fila.goles_a     = golesA
   if (golesB     !== undefined) fila.goles_b     = golesB
@@ -682,6 +683,9 @@ export async function guardarPartidoTorneo(partidoId, { golesA, golesB, amarilla
   if (tanda      !== undefined) fila.tanda       = tanda
   if (estado     !== undefined) fila.estado      = estado
   if (minuto     !== undefined) fila.minuto      = minuto
+  // Tiempo extra: cuál va y hasta cuándo dura el descanso previo
+  if (tiempoExtra   !== undefined) fila.tiempo_extra   = tiempoExtra
+  if (descansoHasta !== undefined) fila.descanso_hasta = descansoHasta
 
   return cambio(await supabase.from('partidos_torneo')
     .update(fila).eq('id', partidoId).select())

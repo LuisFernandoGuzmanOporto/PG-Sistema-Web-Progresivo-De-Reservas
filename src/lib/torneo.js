@@ -261,6 +261,7 @@ export function resultadosDeLlave(partidos = []) {
       g1: p.g1, g2: p.g2, am1: p.am1, am2: p.am2, rj1: p.rj1, rj2: p.rj2,
       pen1: p.pen1, pen2: p.pen2, tanda: p.tanda,
       estado: p.estado, minuto: p.minuto, eventos: p.eventos,
+      tiempoExtra: p.tiempoExtra, descansoHasta: p.descansoHasta,
       // Cuando nacio la fila: ordena la llave respecto de los grupos al
       // contar amarillas y rojas
       creado: p.creado,
@@ -769,24 +770,60 @@ export const instanteBolivia = (fecha, hora) =>
  * Antes la mesa solo sumaba puntos: con 15-9 seguía contando como si fuera un
  * solo marcador, aunque arriba decía «set a 15, gana el que llegue a 2 sets».
  */
-export function marcadorPorSets(eventos, equipo1Id, { puntosPorSet, setsParaGanar } = {}) {
+// Reglas de los sets que cambian según el deporte (reglamentos FIVB, FIP e ITF):
+//  · Vóley: si quedan iguales en sets, el set decisivo va a 15 y no a 25.
+//  · Pádel y tenis: con 6-6 en juegos se juega un tie-break; quien lo gana se
+//    lleva el set 7-6. Antes el set seguía hasta sacar dos (8-6, 9-7…).
+//  · Wally: todos los sets iguales, a 15 con dos de ventaja y sin tope.
+const sinTilde = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function reglaDeSetsDelDeporte(deporte) {
+  const d = sinTilde(deporte)
+  if (d === 'voleibol') return { setDecisivo: 15 }
+  if (d === 'padel' || d === 'tenis') return { tieBreak: true }
+  return {}
+}
+
+/** Lo que el formulario de creación le aclara al organizador, según el deporte. */
+export function notaDeSets(deporte) {
+  const r = reglaDeSetsDelDeporte(deporte)
+  if (r.setDecisivo) return `Si quedan iguales en sets, el último set va a ${r.setDecisivo} puntos (también con dos de diferencia).`
+  if (r.tieBreak) return 'Si quedan 6-6 en juegos se juega un tie-break: quien lo gana se lleva el set 7-6.'
+  return null
+}
+
+export function marcadorPorSets(eventos, equipo1Id, { puntosPorSet, setsParaGanar, deporte } = {}) {
   const meta = Number(puntosPorSet) || 0
   const necesarios = Number(setsParaGanar) || 0
   if (!meta || !necesarios) return null
+  const regla = reglaDeSetsDelDeporte(deporte)
   const sets = []          // [{ a, b }] los ya cerrados
   let a = 0, b = 0, ganados1 = 0, ganados2 = 0, ganador = null
+  // A cuánto va el set que se está jugando: el decisivo del vóley va a 15
+  const esDecisivo = () => necesarios > 1 && ganados1 === necesarios - 1 && ganados2 === necesarios - 1
+  const metaDelSet = () => regla.setDecisivo && esDecisivo() ? Math.min(regla.setDecisivo, meta) : meta
   for (const ev of eventos || []) {
     if (ev.tipo !== 'gol' || ganador) continue
     if (String(ev.equipo_id) === String(equipo1Id)) a++; else b++
-    if ((a >= meta || b >= meta) && Math.abs(a - b) >= 2) {
-      sets.push({ a, b })
+    const m = metaDelSet()
+    const conVentaja = (a >= m || b >= m) && Math.abs(a - b) >= 2
+    // Tie-break: con 6-6 el juego siguiente cierra el set 7-6
+    const porTieBreak = regla.tieBreak && Math.max(a, b) === m + 1 && Math.min(a, b) === m
+    if (conVentaja || porTieBreak) {
+      sets.push({ a, b, tieBreak: porTieBreak || undefined })
       if (a > b) ganados1++; else ganados2++
       a = 0; b = 0
       if (ganados1 >= necesarios) ganador = 1
       else if (ganados2 >= necesarios) ganador = 2
     }
   }
-  return { sets, actual: { a, b }, ganados1, ganados2, ganador, setEnJuego: sets.length + 1 }
+  const m = metaDelSet()
+  return {
+    sets, actual: { a, b }, ganados1, ganados2, ganador, setEnJuego: sets.length + 1,
+    // A cuánto va el set en juego y si es el decisivo o un tie-break
+    metaActual: m, decisivo: !ganador && esDecisivo(),
+    enTieBreak: !ganador && Boolean(regla.tieBreak) && a === m && b === m,
+  }
 }
 
 /**
@@ -805,4 +842,43 @@ export function ganadorPorSets(p) {
     equipo_id: (uno != null ? String(ev.equipo_id) === String(uno) : ev.equipo === p.equipo1) ? 1 : 2,
   }))
   return marcadorPorSets(eventos, 1, p.sets)?.ganador ?? null
+}
+
+// ── Tiempo extra ───────────────────────────────────────────────────────────
+// Cuando un partido termina empatado y no puede quedar así:
+//  · Fútbol, en la llave: el organizador elige penales directo o tiempo extra
+//    (lo que diga el reglamento de su torneo; la FIFA deja que cada torneo lo
+//    decida). Si después del tiempo extra siguen iguales, van a penales.
+//  · Básquet, siempre: no hay empate ni penales. Se juega una prórroga de 5
+//    minutos (FIBA), y otra, hasta que alguien gane.
+// Antes de empezar hay un descanso corto para hidratarse.
+const TIEMPO_EXTRA = {
+  futbol:     { nombre: 'Tiempo extra', duracion: '2 tiempos de 15 minutos', descanso: 3, minutoInicio: 90, conPenales: true },
+  basquetbol: { nombre: 'Prórroga', duracion: '5 minutos', descanso: 2, repetible: true },
+}
+
+/** Cómo es el tiempo extra de un deporte, o null si no tiene. */
+export const tiempoExtraDelDeporte = (deporte) => TIEMPO_EXTRA[sinTilde(deporte)] || null
+
+/** Segundos que faltan del descanso antes del tiempo extra (0 si no hay). */
+export function segundosDeDescanso(partido, ahora = Date.now()) {
+  if (!partido?.descansoHasta || partido.estado !== 'en_vivo') return 0
+  return Math.max(0, Math.ceil((new Date(partido.descansoHasta).getTime() - ahora) / 1000))
+}
+
+/**
+ * El cartel que acompaña al partido: «Descanso · 2:41» mientras se hidratan,
+ * «Tiempo extra» o «Prórroga 2» mientras se juega. Null si no hay nada.
+ */
+export function etiquetaTiempoExtra(partido, deporte, ahora = Date.now()) {
+  const te = tiempoExtraDelDeporte(deporte)
+  const n = Number(partido?.tiempoExtra) || 0
+  if (!te || !n) return null
+  const nombre = te.repetible ? `${te.nombre} ${n}` : te.nombre
+  const faltan = segundosDeDescanso(partido, ahora)
+  if (faltan > 0) {
+    const mm = Math.floor(faltan / 60), ss = String(faltan % 60).padStart(2, '0')
+    return { enDescanso: true, texto: `Descanso · ${nombre.toLowerCase()} en ${mm}:${ss}`, nombre }
+  }
+  return { enDescanso: false, texto: nombre, nombre }
 }

@@ -588,9 +588,10 @@ async function traerYLlenar() {
           am1: p.amarillas_a, am2: p.amarillas_b, rj1: p.rojas_a, rj2: p.rojas_b,
           pen1: p.penales_a, pen2: p.penales_b, tanda: p.tanda || undefined,
           estado: p.estado, minuto: p.minuto,
+          tiempoExtra: p.tiempo_extra || 0, descansoHasta: p.descanso_hasta || null,
           // La regla de sets del torneo: con ella la tabla y la llave saben
           // quien gano por sets (ganadorPorSets en torneo.js)
-          sets: reglaDeSets(t.puntos_por_set, t.sets_para_ganar),
+          sets: reglaDeSets(t.puntos_por_set, t.sets_para_ganar, t.deporte),
           // Con que orden se creo el fixture. Es lo que ordena los partidos de
           // un equipo para contar amarillas y rojas: sin esto llegaban en el
           // orden que quisiera la base y una suspension se podia perder.
@@ -772,9 +773,11 @@ function calcularEstadisticas() {
  * veintidos consultas por espectador.
  */
 /** La regla de sets de un torneo, o null si no se juega por sets. */
-function reglaDeSets(puntosPorSet, setsParaGanar) {
+function reglaDeSets(puntosPorSet, setsParaGanar, deporte) {
+  // El deporte va adentro: el set decisivo del vóley y el tie-break del pádel
+  // y el tenis dependen de él (reglaDeSetsDelDeporte en torneo.js)
   return Number(puntosPorSet) && Number(setsParaGanar)
-    ? { puntosPorSet: Number(puntosPorSet), setsParaGanar: Number(setsParaGanar) } : null
+    ? { puntosPorSet: Number(puntosPorSet), setsParaGanar: Number(setsParaGanar), deporte } : null
 }
 
 export async function recargarPartidosDeTorneo(torneoId) {
@@ -803,7 +806,8 @@ export async function recargarPartidosDeTorneo(torneoId) {
     am1: p.amarillas_a, am2: p.amarillas_b, rj1: p.rojas_a, rj2: p.rojas_b,
     pen1: p.penales_a, pen2: p.penales_b, tanda: p.tanda || undefined,
     estado: p.estado, minuto: p.minuto,
-    sets: reglaDeSets(torneo.puntosPorSet, torneo.setsParaGanar),
+    tiempoExtra: p.tiempo_extra || 0, descansoHasta: p.descanso_hasta || null,
+    sets: reglaDeSets(torneo.puntosPorSet, torneo.setsParaGanar, torneo.deporte),
     creado: p.created_at,
     hora: horaDeBolivia(p.fecha_hora), fecha: fechaDeBolivia(p.fecha_hora) || null,
     cancha: p.cancha_id ? (torneo.cancha || '') : '',

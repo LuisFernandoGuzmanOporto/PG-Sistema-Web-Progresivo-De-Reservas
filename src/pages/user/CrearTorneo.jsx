@@ -9,6 +9,7 @@ import { guardarTorneo, guardarQRTorneo } from '../../lib/guardar'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
 import NoEncontrado from '../../components/NoEncontrado'
 import { DEPORTE_CONFIG } from '../../lib/deportes'
+import { notaDeSets } from '../../lib/torneo'
 import { DIAS_SEMANA, jornadasDelTorneo, costoDelTorneo, diasEnElRango, horarioDeJuego } from '../../lib/jornadas'
 import { hoyBolivia, nombreDia } from '../../lib/fecha'
 import { choquesEnFranja } from '../../lib/datos'
@@ -778,6 +779,7 @@ export default function CrearTorneo() {
                   El set se gana a {form.puntosPorSet || '?'} <strong style={{ color: '#888' }}>con dos
                   de diferencia</strong>: si quedan {form.puntosPorSet ? Number(form.puntosPorSet) - 1 : '?'} iguales,
                   sigue hasta que alguno saque dos.
+                  {notaDeSets(form.deporte) && <><br />{notaDeSets(form.deporte)}</>}
                 </p>
               </div>
             )}

@@ -16,6 +16,7 @@ import { jornadasDelTorneo, DIAS_SEMANA, costoDelTorneo, diasEnElRango, horarioD
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
 import { DEPORTE_CONFIG } from '../../lib/deportes'
+import { notaDeSets } from '../../lib/torneo'
 import { montoBs } from '../../lib/dinero'
 
 
@@ -716,6 +717,7 @@ export default function GestionTorneos() {
                     El set se gana a {form.puntosPorSet || '?'} <strong style={{ color: '#888' }}>con dos
                     de diferencia</strong>: si quedan {form.puntosPorSet ? Number(form.puntosPorSet) - 1 : '?'} iguales,
                     sigue hasta que alguno saque dos.
+                    {notaDeSets(form.deporte) && <><br />{notaDeSets(form.deporte)}</>}
                   </p>
                 </div>
               )}

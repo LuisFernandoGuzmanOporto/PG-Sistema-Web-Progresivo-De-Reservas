@@ -28,7 +28,7 @@ export const DEPORTE_CONFIG = {
     formatos: ['Liga (todos contra todos)', 'Eliminación directa', 'Grupos + Eliminación'],
     reglasBase: [
       'Partidos de 90 minutos (2 tiempos de 45 min)',
-      'En caso de empate en eliminatoria: penales',
+      'Empate en eliminatoria: penales directo o tiempo extra (2 tiempos de 15 min), según se decida',
       'Tarjeta roja = suspensión del siguiente partido',
       'Todos los jugadores deben ser mayores de 16 años',
     ],
@@ -49,7 +49,7 @@ export const DEPORTE_CONFIG = {
     formatos: ['Liga (todos contra todos)', 'Eliminación directa'],
     reglasBase: [
       'Partidos de 4 cuartos de 10 minutos',
-      'En caso de empate: tiempo extra de 5 minutos',
+      'En caso de empate: prórroga de 5 minutos, las que hagan falta (no hay penales)',
       'Mínimo 5 jugadores por equipo en cancha',
     ],
   },
