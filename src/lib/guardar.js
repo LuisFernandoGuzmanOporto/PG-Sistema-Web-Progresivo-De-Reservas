@@ -782,6 +782,16 @@ export async function guardarPartidoEspontaneo({ empresaId, canchaId, deporte, f
   return { partido: data }
 }
 
+/**
+ * Quien armó el partido lo cancela: se borra con su lista de jugadores. Antes
+ * no había cómo, y un partido que ya no se iba a jugar seguía juntando gente.
+ * La base solo deja borrarlo a su creador (creador_partido_esp_borrar).
+ */
+export async function cancelarPartido(partidoId) {
+  return cambio(await supabase.from('partidos_espontaneos')
+    .delete().eq('id', partidoId).eq('creador_id', D.SESION.usuarioId).select())
+}
+
 export async function unirseAPartido(partidoId) {
   const { error } = await supabase.from('partido_jugadores').insert({
     partido_id: partidoId, jugador_id: D.SESION.usuarioId, nombre: D.USUARIO_ACTUAL.nombre,

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import { PARTIDOS_ESPONTANEOS, partidosVigentes, USUARIO_ACTUAL, empresaPorId, empresasConCanchas } from '../../lib/datos'
-import { unirseAPartido, salirDePartido } from '../../lib/guardar'
+import { unirseAPartido, salirDePartido, cancelarPartido } from '../../lib/guardar'
+import Confirmar from '../../components/Confirmar'
 import { horaDelPartido, yaSeJugo } from '../../lib/horaDelPartido'
 
 const DEPORTE_COLORES = {
@@ -48,6 +49,19 @@ export default function Partidos() {
     setErrorPartido(null)
     guardar(partidos.map(p =>
       p.id === id ? { ...p, jugadoresUnidos: [...p.jugadoresUnidos, yo] } : p))
+  }
+
+  // El partido que el organizador está por cancelar (se pregunta antes)
+  const [porCancelar, setPorCancelar] = useState(null)
+  const [cancelando, setCancelando]   = useState(false)
+  const cancelar = async () => {
+    setCancelando(true)
+    const g = await cancelarPartido(porCancelar.id)
+    setCancelando(false)
+    if (g.error) { setErrorPartido(g.error); setPorCancelar(null); return }
+    setErrorPartido(null)
+    guardar(partidos.filter(p => p.id !== porCancelar.id))
+    setPorCancelar(null)
   }
 
   const salir = async (id) => {
@@ -153,9 +167,9 @@ export default function Partidos() {
                     👥 Ver jugadores
                   </button>
                   {soyCreador ? (
-                    <button disabled
-                      style={{ flex: 1, padding: '10px', borderRadius: 10, fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.82rem', background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', color: '#00BCD4', cursor: 'default' }}>
-                      Tu partido
+                    <button onClick={() => setPorCancelar(p)}
+                      style={{ flex: 1, padding: '10px', borderRadius: 10, fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444' }}>
+                      Cancelar partido
                     </button>
                   ) : lleno && !yaUnido ? (
                     <button disabled
@@ -179,6 +193,12 @@ export default function Partidos() {
           })}
         </div>
       )}
+
+      <Confirmar abierto={!!porCancelar} trabajando={cancelando}
+        titulo="¿Cancelar este partido?"
+        detalle={porCancelar ? `Se borra el partido de ${porCancelar.deporte} y su lista de ${porCancelar.jugadoresUnidos.length} jugador${porCancelar.jugadoresUnidos.length === 1 ? '' : 'es'}. No se puede deshacer.` : ''}
+        textoSi="Sí, cancelarlo" textoNo="No, dejarlo"
+        onSi={cancelar} onNo={() => setPorCancelar(null)} />
 
       {/* Modal: quiénes están en el partido */}
       {verJugadores && (
@@ -229,7 +249,7 @@ export default function Partidos() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {empresasConCanchas().map(e => (
-                <button key={e.id} onClick={() => navigate('/app/empresa/' + e.id + '?tab=partidos')}
+                <button key={e.id} onClick={() => navigate('/app/empresa/' + e.id + '?tab=partidos&crear=1')}
                   style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.03)', border: '1px solid #2a2a2a', borderRadius: 10, cursor: 'pointer', textAlign: 'left' }}>
                   <span style={{ fontSize: '1.6rem' }}>{e.emoji}</span>
                   <span>

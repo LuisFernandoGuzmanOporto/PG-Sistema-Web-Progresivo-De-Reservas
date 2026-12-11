@@ -9,6 +9,7 @@
 
 import { yaSeJugo } from './horaDelPartido.js'
 import { hoyBolivia, ahoraBolivia } from './fecha.js'
+import { EMOJI_DEPORTE } from './preferencias.js'
 
 /**
  * Compara dos identificadores sin importar si son numero o texto.
@@ -98,7 +99,11 @@ export const empresasActivas = () => EMPRESAS.filter(e => e.estado === 'activo')
 export const empresasConCanchas = () =>
   empresasActivas()
     .filter(e => (CANCHAS_POR_EMPRESA[e.id] || []).some(c => c.disponible))
-    .map(e => ({ ...e, deportes: deportesConCancha(e.id) }))
+    .map(e => {
+      const deportes = deportesConCancha(e.id)
+      // El dibujo también es el de un deporte que se juega ahí
+      return { ...e, deportes, emoji: EMOJI_DEPORTE[deportes[0]] || e.emoji }
+    })
 
 /**
  * Los deportes que de verdad se pueden jugar en el complejo: los de sus

@@ -12,7 +12,8 @@ import { empresasActivas, USUARIO_ACTUAL, torneosDeEmpresa, partidosDeEmpresa,
          hiloDeComentarios, SESION, ocupaLaCancha, pts, deportesConCancha } from '../../lib/datos'
 import { apartarHora, enviarComprobanteReserva, soltarApartado,
          revisarCodigoCanje, descuentoDeCanje, guardarCanje, guardarCalificacion,
-         guardarPartidoEspontaneo, unirseAPartido, salirDePartido } from '../../lib/guardar'
+         guardarPartidoEspontaneo, unirseAPartido, salirDePartido, cancelarPartido } from '../../lib/guardar'
+import Confirmar from '../../components/Confirmar'
 import { subirComprobante, urlPublica } from '../../lib/archivos'
 import { recargarComentarios, recargarHorarios } from '../../lib/carga'
 import { useAuth } from '../../lib/auth'
@@ -228,7 +229,10 @@ export default function EmpresaDetalle() {
   const [reservaExitosa, setReservaExitosa]       = useState(false)
   const [errorReserva, setErrorReserva]           = useState(null)
   const [showLoginModal, setShowLoginModal]        = useState(false)
-  const [showCrearPartido, setShowCrearPartido]    = useState(false)
+  // Desde «Crear Partido» de la lista general se llega con ?crear=1: ya eligió
+  // el complejo, así que el formulario se abre solo en vez de pedirle que lo
+  // busque otra vez más abajo.
+  const [showCrearPartido, setShowCrearPartido]    = useState(searchParams.get('crear') === '1')
   const [partidosState, setPartidosState] = useState(partidosDeEmpresa(id))
   const [errorPartido, setErrorPartido] = useState(null)
 
@@ -242,6 +246,9 @@ export default function EmpresaDetalle() {
     setPartidosState(lista)
   }
   const [verJugadores, setVerJugadores]   = useState(null)
+  // El partido que el organizador está por cancelar (se pregunta antes)
+  const [porCancelar, setPorCancelar]     = useState(null)
+  const [cancelando, setCancelando]       = useState(false)
   const [formDeporte, setFormDeporte]     = useState('')
   const [formCancha, setFormCancha]       = useState('')
   const [formCuando, setFormCuando]       = useState('Ahora mismo')
@@ -996,9 +1003,14 @@ export default function EmpresaDetalle() {
                     )}
                     <div style={{ marginTop:12, display:'flex', gap:8 }}>
                       {soyCreador ? (
-                        <button onClick={() => setVerJugadores(p)} style={{ flex:1, padding:'10px', borderRadius:10, fontFamily:'Outfit', fontWeight:700, fontSize:'0.82rem', cursor:'pointer', background:'rgba(0,188,212,0.1)', border:'1px solid rgba(0,188,212,0.3)', color:'#00BCD4' }}>
-                          {unidos} unido{unidos!==1?'s':''}
-                        </button>
+                        <>
+                          <button onClick={() => setVerJugadores(p)} style={{ flex:1, padding:'10px', borderRadius:10, fontFamily:'Outfit', fontWeight:700, fontSize:'0.82rem', cursor:'pointer', background:'rgba(0,188,212,0.1)', border:'1px solid rgba(0,188,212,0.3)', color:'#00BCD4' }}>
+                            {unidos} unido{unidos!==1?'s':''}
+                          </button>
+                          <button onClick={() => setPorCancelar(p)} style={{ flex:1, padding:'10px', borderRadius:10, fontFamily:'Outfit', fontWeight:700, fontSize:'0.82rem', cursor:'pointer', background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.3)', color:'#ef4444' }}>
+                            Cancelar partido
+                          </button>
+                        </>
                       ) : lleno ? (
                         <button disabled style={{ flex:1, padding:'10px', borderRadius:10, fontFamily:'Outfit', fontWeight:700, fontSize:'0.82rem', background:'#1a1a1a', border:'1px solid #2a2a2a', color:'#444', cursor:'not-allowed' }}>Partido lleno</button>
                       ) : yaUnido ? (
@@ -1326,6 +1338,21 @@ export default function EmpresaDetalle() {
           </div>
         </div>
       )}
+
+      <Confirmar abierto={!!porCancelar} trabajando={cancelando}
+        titulo="¿Cancelar este partido?"
+        detalle={porCancelar ? `Se borra el partido de ${porCancelar.deporte} y su lista de ${porCancelar.jugadoresUnidos.length} jugador${porCancelar.jugadoresUnidos.length === 1 ? '' : 'es'}. No se puede deshacer.` : ''}
+        textoSi="Sí, cancelarlo" textoNo="No, dejarlo"
+        onSi={async () => {
+          setCancelando(true)
+          const g = await cancelarPartido(porCancelar.id)
+          setCancelando(false)
+          if (g.error) { setErrorPartido(g.error); setPorCancelar(null); return }
+          setErrorPartido(null)
+          guardarPartidos(partidosState.filter(pt => pt.id !== porCancelar.id))
+          setPorCancelar(null)
+        }}
+        onNo={() => setPorCancelar(null)} />
 
       {showCrearPartido && (
         <div className="modal-overlay" onClick={() => setShowCrearPartido(false)}>
