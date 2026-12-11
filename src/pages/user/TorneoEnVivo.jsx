@@ -211,7 +211,8 @@ export default function TorneoEnVivo() {
   const partidosEnVivo = partidos.filter(p => p.estado === 'en_vivo')
 
   const TABS = [
-    { key: 'en_vivo',    label: `🔴 En Vivo (${partidosEnVivo.length})` },
+    // En un torneo terminado no hay nada en vivo que mirar
+    ...(terminado ? [] : [{ key: 'en_vivo', label: `🔴 En Vivo (${partidosEnVivo.length})` }]),
     ...(usaEliminatoria && TORNEO.formato === FORMATOS.ELIMINACION
         ? [] : [{ key: 'posiciones', label: usaLiga ? '📊 Tabla General' : '📊 Posiciones' }]),
     ...(usaEliminatoria ? [{ key: 'llaves', label: '🏆 Eliminatoria' }] : []),
