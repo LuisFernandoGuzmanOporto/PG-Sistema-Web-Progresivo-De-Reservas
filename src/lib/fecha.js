@@ -82,7 +82,11 @@ const CON_TILDE = { Mie: 'Mié', Sab: 'Sáb' }
 export const nombreDia = (d) => CON_TILDE[d] || d
 
 /** ['Lun', 'Mie'] → 'Lun, Mié'. */
-export const diasLegibles = (dias) => (dias || []).map(nombreDia).join(', ')
+// En el orden de la semana: se guardaban en el que se tocaron ('Mie, Vie, Lun')
+const ORDEN_SEMANA = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom']
+const posDia = (d) => { const i = ORDEN_SEMANA.indexOf(String(d).replace('é', 'e').replace('á', 'a')); return i < 0 ? 9 : i }
+export const diasLegibles = (dias) =>
+  [...(dias || [])].sort((a, b) => posDia(a) - posDia(b)).map(nombreDia).join(', ')
 
 /**
  * Los días dentro de un texto ya armado, con tilde: 'Sab, Dom: 14:00 a 18:00'

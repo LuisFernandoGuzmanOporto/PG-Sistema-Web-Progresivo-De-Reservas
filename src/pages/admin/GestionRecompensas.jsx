@@ -92,8 +92,9 @@ export default function GestionRecompensas() {
   const puntosEntregados  = recompensas.reduce((s, r) => s + r.puntos * r.canjeados, 0)
   const activas           = recompensas.filter(r => r.activo).length
   const codesActivos      = historial.filter(h => h.codigo && h.estadoCodigo === 'disponible').length
-  // Esperando que el cliente pase a retirar su premio
-  const pendientesEntrega = historial.filter(h => h.estadoCodigo === 'disponible').length
+  // Esperando que el cliente pase a retirar su premio. Solo los físicos: un
+  // código de descuento o de inscripción no se entrega, se usa en la app.
+  const pendientesEntrega = historial.filter(h => h.estadoCodigo === 'disponible' && h.tipo === 'fisico').length
 
   // ── CRUD recompensas ──────────────────────────────────────────────────
   const abrirCrear = () => { setEditando(null); setForm(FORM_VACIO); setIntento(false); setShowModal(true) }
@@ -214,7 +215,8 @@ export default function GestionRecompensas() {
         {[
           { label: 'Recompensas activas',  valor: activas,                       color: '#22c55e', emoji: '✅' },
           { label: 'Total canjeadas',       valor: totalCanjeados,                color: '#00BCD4', emoji: '🎁' },
-          { label: 'Puntos entregados',     valor: miles(puntosEntregados), color: '#f59e0b', emoji: '⭐' },
+          // Son los puntos que los clientes gastaron al canjear, no los que se les dieron
+          { label: 'Puntos canjeados',      valor: miles(puntosEntregados), color: '#f59e0b', emoji: '⭐' },
           { label: 'Códigos disponibles',   valor: codesActivos,                  color: '#a78bfa', emoji: '🎟️' },
           { label: 'Premios pendientes',    valor: pendientesEntrega,             color: '#ef4444', emoji: '⏳' },
         ].map(s => (

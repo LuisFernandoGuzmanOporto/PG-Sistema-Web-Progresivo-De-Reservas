@@ -216,14 +216,15 @@ export default function GestionEmpleados() {
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 12 }}>
-                    <p style={{ color: '#666', fontSize: '0.78rem' }}>🕐 {e.turno}</p>
+                    <p style={{ color: '#666', fontSize: '0.78rem' }}>🕐 {e.turno || 'Sin turno fijo'}</p>
                     {e.telefono && <p style={{ color: '#666', fontSize: '0.78rem' }}>📞 {e.telefono}</p>}
                     <p style={{ color: '#555', fontSize: '0.75rem' }}>Cuenta creada el {e.creado}</p>
                   </div>
 
                   <div style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 8, marginBottom: 12 }}>
                     <p style={{ color: '#555', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-                      Puede hacer ({e.permisos.length} de {PERMISOS_EMPLEADO.length})
+                      {/* Dado de baja no puede entrar: decir «puede hacer» engañaba */}
+                      {e.activo ? 'Puede hacer' : 'Podrá hacer si lo reactivas'} ({e.permisos.length} de {PERMISOS_EMPLEADO.length})
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                       {e.permisos.length === 0 && <span style={{ color: '#555', fontSize: '0.75rem' }}>Sin permisos asignados</span>}
@@ -294,7 +295,8 @@ export default function GestionEmpleados() {
                     <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>{t.icon}</span>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.87rem' }}>
-                        {b.accion} <span style={{ color: t.color, fontWeight: 700 }}>· {b.empleado}</span>
+                        {/* Las anotadas antes de corregir el texto quedaron sin tilde */}
+                        {String(b.accion || '').replace(/^Registro una/, 'Registró una')} <span style={{ color: t.color, fontWeight: 700 }}>· {b.empleado}</span>
                       </p>
                       <p style={{ color: '#666', fontSize: '0.78rem' }}>
                         {b.detalle}

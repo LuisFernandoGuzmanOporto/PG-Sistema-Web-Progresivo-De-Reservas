@@ -161,8 +161,11 @@ export default function DashboardAdmin() {
             📊 Todavía no hay movimiento
           </p>
           <p style={{ color: '#888', fontSize: '0.8rem', lineHeight: 1.6 }}>
-            Los gráficos se llenan solos con las reservas. Empieza publicando tus
-            canchas en «Mis Canchas»: recién ahí los clientes pueden reservar.
+            {/* Decía «empieza publicando tus canchas» también a un complejo que
+                ya las tenía publicadas */}
+            {canchas.some(c => c.disponible)
+              ? 'Los gráficos se llenan solos con las reservas confirmadas del mes. Tus canchas ya están publicadas: los clientes pueden reservarlas desde la app.'
+              : 'Los gráficos se llenan solos con las reservas. Empieza publicando tus canchas en «Mis Canchas»: recién ahí los clientes pueden reservar.'}
           </p>
         </div>
       )}
@@ -249,7 +252,9 @@ export default function DashboardAdmin() {
           <p style={{ color: '#888', fontSize: '0.78rem', marginTop: 16, paddingTop: 12, borderTop: '1px solid #2a2a2a' }}>
             {!SIN_DATOS && CANCHA_PICO
               ? <><strong style={{ color: '#f5f5f5' }}>{CANCHA_PICO.cancha}</strong> es la más pedida del complejo.</>
-              : 'Todavía no publicaste ninguna cancha.'}
+              : canchas.length > 0
+                ? 'Este mes todavía no se vendió ninguna hora.'
+                : 'Todavía no publicaste ninguna cancha.'}
           </p>
         </div>
       </div>

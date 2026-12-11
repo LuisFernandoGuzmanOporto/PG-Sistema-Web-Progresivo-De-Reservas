@@ -8,7 +8,7 @@ import { TORNEOS, USUARIO_ACTUAL, empresaPorId, canchasDeEmpresa } from '../../l
 import { guardarTorneo, guardarQRTorneo } from '../../lib/guardar'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
 import NoEncontrado from '../../components/NoEncontrado'
-import { DEPORTE_CONFIG } from '../../lib/deportes'
+import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { DIAS_SEMANA, jornadasDelTorneo, costoDelTorneo, diasEnElRango, horarioDeJuego } from '../../lib/jornadas'
 import { hoyBolivia, nombreDia } from '../../lib/fecha'
@@ -79,6 +79,14 @@ export default function CrearTorneo() {
       ? `Se desmarcó ${fuera.map(nombreDia).join(', ')}: no cae${fuera.length > 1 ? 'n' : ''} entre esas fechas.`
       : null)
     setForm({ ...nuevo, dias: form.dias.filter(d => caen.includes(d)) })
+  }
+
+  // Al elegir la cancha se proponen sus jugadores: una «Cancha de Fútbol 5»
+  // no es de 11 por equipo
+  const elegirCancha = (nombre) => {
+    const j = jugadoresDeLaCancha(form.deporte, canchasEmpresa.find(c => c.nombre === nombre))
+    setForm(f => ({ ...f, cancha: nombre, titulares: String(j.titulares), suplentes: String(j.suplentes),
+      jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes) }))
   }
 
   // Cuando cambia el deporte, pre-llenar config
@@ -521,7 +529,7 @@ export default function CrearTorneo() {
 
                 <div className="form-group">
                   <label className="form-label">Cancha donde se jugará *</label>
-                  <select className="input" value={form.cancha} onChange={e => set('cancha', e.target.value)} {...pc('cancha')}>
+                  <select className="input" value={form.cancha} onChange={e => elegirCancha(e.target.value)} {...pc('cancha')}>
                     <option value="">Selecciona una cancha de {empresa?.nombre}</option>
                     {canchasEmpresa
                       .filter(c => !form.deporte || c.deporte === form.deporte)

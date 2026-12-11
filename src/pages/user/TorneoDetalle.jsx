@@ -572,9 +572,17 @@ export default function TorneoDetalle() {
                     {/* Repetir borra el fixture en la base. Antes solo limpiaba
                         la pantalla: al recargar volvian los mismos grupos, y un
                         segundo sorteo duplicaba todos los partidos. */}
+                    {/* Con partidos ya jugados (o el torneo terminado) repetir
+                        borraría resultados reales: antes se ofrecía igual */}
+                    {torneoData.estado === 'finalizado' || (torneoData.partidos || []).some(p => p.estado === 'finalizado' || p.estado === 'en_vivo') ? (
+                      <span style={{ color: '#666', fontSize: '0.76rem' }}>
+                        Ya se jugaron partidos: el sorteo no se puede repetir.
+                      </span>
+                    ) : (
                     <button onClick={() => setConfirmRepetir(true)} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 8, color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                       Repetir sorteo
                     </button>
+                    )}
                   </div>
 
                   {esDirecta && (
@@ -728,7 +736,15 @@ export default function TorneoDetalle() {
                   <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: 16 }}>
                     Selecciona el partido para habilitar los jugadores antes de que inicie.
                   </p>
-                  {torneoData.partidos.filter(p => p.estado === 'programado' || p.estado === 'en_vivo').length === 0 ? (
+                  {torneoData.estado === 'finalizado' ? (
+                    // Un torneo cerrado no tiene a quién habilitar: antes
+                    // listaba partidos que quedaron «En Vivo» o «Programado»
+                    <div className="empty-state" style={{ minHeight: 200 }}>
+                      <div className="empty-state-icon">🏆</div>
+                      <h3>El torneo ya terminó</h3>
+                      <p>No quedan partidos por habilitar.</p>
+                    </div>
+                  ) : torneoData.partidos.filter(p => p.estado === 'programado' || p.estado === 'en_vivo').length === 0 ? (
                     <div className="empty-state" style={{ minHeight: 200 }}>
                       <div className="empty-state-icon">📋</div>
                       <h3>Sin partidos pendientes</h3>

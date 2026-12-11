@@ -101,6 +101,20 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
   // contaban 64 px, el comienzo de cada pantalla quedaba tapado.
   const bajoLaBarra = (extra) => `calc(${64 + extra}px + env(safe-area-inset-top))`
   const hayAviso = Boolean(errorDatos || sinConexion)
+
+  // Escape cierra la ventana que esté encima, igual que un clic afuera. Antes
+  // ninguna se cerraba con el teclado: había que buscar la ✕ con el mouse.
+  useEffect(() => {
+    const alEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const ventanas = document.querySelectorAll('.modal-overlay')
+      const arriba = ventanas[ventanas.length - 1]
+      if (arriba) arriba.click()
+    }
+    document.addEventListener('keydown', alEscape)
+    return () => document.removeEventListener('keydown', alEscape)
+  }, [])
+
   useEffect(() => {
     if (!hayAviso || !aviso.current) { setAltoAviso(0); return }
     const medir = () => setAltoAviso(aviso.current?.offsetHeight || 0)

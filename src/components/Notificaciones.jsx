@@ -4,6 +4,19 @@ import { useNavigate } from 'react-router-dom'
 import { traerNotificaciones, marcarLeida, marcarTodasLeidas,
          ICONO_NOTIFICACION } from '../lib/notificaciones'
 import AvisosTelefono from './AvisosTelefono'
+import { diasLegibles } from '../lib/fecha'
+
+/**
+ * Los avisos que ya estaban guardados con el texto viejo se leen bien:
+ * «quiere Cancha 5 los · Bs. 360» (sin días = todos), días sin tilde y
+ * desordenados, y el voseo («Cargá… publicá») de un aviso anterior.
+ * Los nuevos ya salen bien de la base (migración 057).
+ */
+const textoDelAviso = (t) => String(t || '')
+  .replace(/ los · Bs\./, ' todos los días · Bs.')
+  .replace(/ los ((?:Lun|Mar|Mie|Mié|Jue|Vie|Sab|Sáb|Dom)(?:, (?:Lun|Mar|Mie|Mié|Jue|Vie|Sab|Sáb|Dom))*) ·/,
+    (_, dias) => ' los ' + diasLegibles(dias.split(', ')) + ' ·')
+  .replace('Cargá tu QR de pago y publicá tus canchas', 'Carga tu QR de pago y publica tus canchas')
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA CAMPANA
@@ -150,7 +163,7 @@ export default function Notificaciones() {
                 {n.detalle && (
                   <span style={{ display: 'block', fontSize: '0.76rem', color: '#777',
                     marginTop: 2, lineHeight: 1.45 }}>
-                    {n.detalle}
+                    {textoDelAviso(n.detalle)}
                   </span>
                 )}
               </span>

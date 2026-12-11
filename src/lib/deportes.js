@@ -148,3 +148,22 @@ export const DEPORTE_CONFIG = {
     ],
   },
 }
+
+/**
+ * Cuántos juegan en la cancha elegida y cuántos suplentes se proponen.
+ *
+ * El fútbol se juega de 5, 6, 7, 8 u 11 según la cancha: con solo el deporte
+ * el formulario proponía 11 por equipo también en una «Cancha de Fútbol 5».
+ * Se toma el número del nombre de la cancha («Fútbol 5», «Fútbol 7») o, si no
+ * lo dice, la mitad de su capacidad. En los demás deportes manda el deporte.
+ */
+export function jugadoresDeLaCancha(deporte, cancha) {
+  const c = DEPORTE_CONFIG[deporte]
+  const base = { titulares: c?.jugadoresTitulares ?? 5, suplentes: c?.suplentes ?? 0 }
+  if (deporte !== 'Fútbol' || !cancha) return base
+  const n = Number((String(cancha.nombre || '').match(/f[uú]tbol\s*(\d{1,2})\b/i) || [])[1])
+  const porNombre = [5, 6, 7, 8, 9, 11].includes(n) ? n : null
+  const porCapacidad = Number(cancha.capacidad) >= 2 ? Math.floor(Number(cancha.capacidad) / 2) : null
+  const titulares = porNombre || (porCapacidad && porCapacidad < 11 ? porCapacidad : null)
+  return titulares ? { titulares, suplentes: 3 } : base
+}

@@ -19,6 +19,10 @@ const ESTADO = {
   vencida:    { label: 'Pago fuera de tiempo', color: '#a855f7', bg: 'rgba(168,85,247,0.12)' },
   // Quedó pendiente y su día ya pasó: nadie la revisó a tiempo
   pasada:     { label: 'Sin revisar · ya pasó', color: '#888', bg: 'rgba(255,255,255,0.06)' },
+  // Confirmada y su hora ya terminó: el cliente la ve como «Jugada»
+  jugada:     { label: 'Jugada',     color: '#00BCD4', bg: 'rgba(0,188,212,0.12)' },
+  // Jornada de un torneo de cliente cuya cancha nadie aprobó y ya pasó
+  sinAprobar: { label: 'No se aprobó · ya pasó', color: '#888', bg: 'rgba(255,255,255,0.06)' },
   // Se anuló después de pedirla, o era la jornada de un torneo que ya terminó
   cancelada:  { label: 'Anulada',    color: '#888', bg: 'rgba(255,255,255,0.06)' },
 }
@@ -76,7 +80,9 @@ export function GestionReservas() {
   // seguían en «Por revisar» reservas pendientes de hace meses.
   const hoy = hoyBolivia()
   const yaPaso = (r) => (r.fechaISO || '') < hoy
-  const estadoDe = (r) => r.estado === 'pendiente' && yaPaso(r) ? 'pasada' : r.estado
+  // Una jornada de torneo no trae comprobante: «sin revisar» no le cabe
+  const estadoDe = (r) => r.estado === 'pendiente' && yaPaso(r) ? (r.torneo ? 'sinAprobar' : 'pasada')
+    : r.estado === 'confirmada' && yaPaso(r) ? 'jugada' : r.estado
 
   // El mismo criterio que la tarjeta «Pagos pendientes» del Dashboard
   const pendientes  = deClientes.filter(porRevisar)
@@ -235,7 +241,12 @@ export function GestionReservas() {
                     </td>
                     <td>
                       {r.torneo ? (
-                        <span style={{ color: '#555', fontSize: '0.75rem' }}>Cancha tomada</span>
+                        // Una jornada anulada o sin aprobar ya no ocupa la cancha
+                        <span style={{ color: '#555', fontSize: '0.75rem' }}>
+                          {r.estado === 'cancelada' || r.estado === 'rechazada' ? 'Cancha liberada'
+                            : r.estado === 'pendiente' ? (yaPaso(r) ? '—' : 'Se aprueba en Torneos')
+                            : yaPaso(r) ? 'Se jugó' : 'Cancha tomada'}
+                        </span>
                       ) : r.estado === 'pendiente' ? (
                         <div data-escribe style={{ display: 'flex', gap: 6 }}>
                           <button className="btn btn-primary btn-sm" onClick={() => resolver(r, 'confirmada')}>✓ Aprobar</button>
@@ -244,7 +255,8 @@ export function GestionReservas() {
                       ) : r.estado === 'vencida' ? (
                         <span style={{ color: '#a855f7', fontSize: '0.75rem' }}>Devolver el pago u ofrecer otra hora</span>
                       ) : (
-                        <span style={{ color: '#555', fontSize: '0.75rem' }}>{r.atendidoPor || '—'}</span>
+                        // Es quién la atendió: suelto, el nombre parecía otro cliente
+                        <span style={{ color: '#555', fontSize: '0.75rem' }}>{r.atendidoPor ? 'Atendió: ' + r.atendidoPor : '—'}</span>
                       )}
                     </td>
                   </tr>

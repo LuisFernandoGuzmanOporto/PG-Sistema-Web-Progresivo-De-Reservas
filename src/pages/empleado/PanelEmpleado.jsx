@@ -270,7 +270,7 @@ export default function PanelEmpleado() {
     // Se suma a la lista compartida para que la agenda la muestre ocupada ya
     RESERVAS_EMPRESA.push(nueva)
     setReservas(prev => [nueva, ...prev])
-    registrar('reserva', 'Registro una reserva presencial',
+    registrar('reserva', 'Registró una reserva presencial',
       nueva.nro + ' · ' + nueva.cliente + ' · ' + nueva.cancha + ' ' +
       horaInicio + '-' + horaFin + ' · Bs. ' + montoBs(monto) +
       (pago === 'qr' ? ' por QR, con comprobante' : ' en efectivo'))

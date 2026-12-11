@@ -16,7 +16,7 @@ import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
 import { jornadasDelTorneo, DIAS_SEMANA, costoDelTorneo, diasEnElRango, horarioDeJuego } from '../../lib/jornadas'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
-import { DEPORTE_CONFIG } from '../../lib/deportes'
+import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { montoBs } from '../../lib/dinero'
 
@@ -53,18 +53,23 @@ export default function GestionTorneos() {
    */
   const elegirDeporte = (dep) => {
     const c = DEPORTE_CONFIG[dep]
-    setForm(f => ({
-      ...f,
-      deporte: dep,
-      formato: c?.formatos?.includes(f.formato) ? f.formato : (c?.formatos?.[0] || f.formato),
-      jugadores:    String(c?.jugadoresTitulares ?? f.jugadores),
-      jugadoresMin: String(c?.jugadoresTitulares ?? f.jugadoresMin),
-      jugadoresMax: String((c?.jugadoresTitulares ?? 5) + (c?.suplentes ?? 0)),
-      puntosPorSet:  String(c?.puntosPorSet  ?? ''),
-      setsParaGanar: String(c?.setsParaGanar ?? ''),
-      // La cancha elegida tiene que ser de ese deporte
-      cancha: canchas.some(x => x.nombre === f.cancha && x.deporte === dep) ? f.cancha : '',
-    }))
+    setForm(f => {
+      // La cancha elegida tiene que ser de ese deporte; si hay una sola, va esa
+      const deEse = canchas.filter(x => x.deporte === dep)
+      const cancha = deEse.some(x => x.nombre === f.cancha) ? f.cancha : (deEse.length === 1 ? deEse[0].nombre : '')
+      const j = jugadoresDeLaCancha(dep, deEse.find(x => x.nombre === cancha))
+      return {
+        ...f,
+        deporte: dep,
+        formato: c?.formatos?.includes(f.formato) ? f.formato : (c?.formatos?.[0] || f.formato),
+        jugadores:    String(j.titulares),
+        jugadoresMin: String(j.titulares),
+        jugadoresMax: String(j.titulares + j.suplentes),
+        puntosPorSet:  String(c?.puntosPorSet  ?? ''),
+        setsParaGanar: String(c?.setsParaGanar ?? ''),
+        cancha,
+      }
+    })
   }
 
   const hoy = () => fechaCorta(hoyBolivia())
@@ -104,24 +109,31 @@ export default function GestionTorneos() {
     setMotivo('')
   }
 
-  const pendientes = solicitudes.filter(s => s.solicitud?.estado === 'pendiente')
+  // Una solicitud cuyas fechas ya pasaron no está «por revisar»: ya no se
+  // puede jugar. Antes contaba y seguía ofreciendo «Aprobar la cancha».
+  const vencida = (t) => (t.solicitud?.estado || 'pendiente') === 'pendiente' && yaTermino(t)
+  const pendientes = solicitudes.filter(s => s.solicitud?.estado === 'pendiente' && !vencida(s))
+  // Las que esperan respuesta van primero
+  const solicitudesEnOrden = [...solicitudes].sort((a, b) =>
+    (pendientes.includes(b) ? 1 : 0) - (pendientes.includes(a) ? 1 : 0))
 
   // ── Formulario de torneo propio del complejo ──────────────────────────
   const EMOJI = { 'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓' }
   // Se empieza por un deporte que tenga cancha, y con esa cancha elegida
   const primerDeporte = deportes.find(d => canchas.some(c => c.deporte === d)) || deportes[0] || 'Fútbol'
   const cfgPrimero    = DEPORTE_CONFIG[primerDeporte]
+  const jugPrimero    = jugadoresDeLaCancha(primerDeporte, canchas.find(c => c.deporte === primerDeporte))
 
   const FORM_VACIO = {
     nombre: '', deporte: primerDeporte, cancha: canchas.find(c => c.deporte === primerDeporte)?.nombre || '',
     formato: cfgPrimero?.formatos?.[0] || 'Grupos + Eliminación',
     inicio: '', fin: '', limite: '',
     maxEquipos: '8',
-    jugadores: String(cfgPrimero?.jugadoresTitulares ?? 5),
+    jugadores: String(jugPrimero.titulares),
     // Cuantos hay que anotar para que la inscripcion valga, y cuantos como
     // tope. No es lo mismo que cuantos juegan en cancha: se anotan suplentes.
-    jugadoresMin: String(cfgPrimero?.jugadoresTitulares ?? 5),
-    jugadoresMax: String((cfgPrimero?.jugadoresTitulares ?? 5) + (cfgPrimero?.suplentes ?? 0)),
+    jugadoresMin: String(jugPrimero.titulares),
+    jugadoresMax: String(jugPrimero.titulares + jugPrimero.suplentes),
     puntosPorSet:  String(cfgPrimero?.puntosPorSet  ?? ''),
     setsParaGanar: String(cfgPrimero?.setsParaGanar ?? ''),
     precio: '', descripcion: '',
@@ -140,7 +152,16 @@ export default function GestionTorneos() {
   const [viendoPago, setViendoPago] = useState(null)  // solicitud con el comprobante abierto
 
   const set = (campo) => (e) => {
-    setForm(f => ({ ...f, [campo]: e.target.value }))
+    const valor = e.target.value
+    // Al elegir la cancha se proponen los jugadores de esa cancha (Fútbol 5 ≠ 11)
+    if (campo === 'cancha') {
+      const j = jugadoresDeLaCancha(form.deporte, canchas.find(c => c.nombre === valor))
+      setForm(f => ({ ...f, cancha: valor, jugadores: String(j.titulares),
+        jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes) }))
+      setErrores(er => ({ ...er, cancha: null }))
+      return
+    }
+    setForm(f => ({ ...f, [campo]: valor }))
     setErrores(er => ({ ...er, [campo]: null }))
   }
 
@@ -416,9 +437,11 @@ export default function GestionTorneos() {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {solicitudes.map(t => {
+              {solicitudesEnOrden.map(t => {
                 const sol = t.solicitud || { estado: 'pendiente' }
-                const es  = ESTADO_SOLICITUD[sol.estado]
+                const es  = vencida(t)
+                  ? { label: 'Venció sin respuesta', color: '#888', bg: 'rgba(255,255,255,0.06)' }
+                  : ESTADO_SOLICITUD[sol.estado]
                 return (
                   <div key={t.id} className="card" style={{ padding: 20, borderLeft: '3px solid ' + es.color }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -475,7 +498,14 @@ export default function GestionTorneos() {
                       )
                     )}
 
-                    {sol.estado === 'pendiente' ? (
+                    {vencida(t) ? (
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <p style={{ color: '#888', fontSize: '0.8rem' }}>
+                          Las fechas del torneo ya pasaron sin que se aprobara la cancha, así que ya no se puede jugar.
+                        </p>
+                        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id)}>Ver el torneo</button>
+                      </div>
+                    ) : sol.estado === 'pendiente' ? (
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <button data-escribe className="btn btn-primary btn-sm" onClick={() => aprobar(t)}>✓ Aprobar la cancha</button>
                         <button data-escribe className="btn btn-outline btn-sm" onClick={() => { setRechaz(t); setMotivo('') }}>Rechazar</button>

@@ -61,7 +61,7 @@ export default function GestionCalificaciones() {
               <span key={n} style={{ fontSize: 22, color: n <= Math.round(promedio) ? '#f59e0b' : '#2a2a2a' }}>★</span>
             ))}
           </div>
-          <p style={{ color: '#555', fontSize: '0.78rem' }}>{calificaciones.length} votos</p>
+          <p style={{ color: '#555', fontSize: '0.78rem' }}>{calificaciones.length} {calificaciones.length === 1 ? 'voto' : 'votos'}</p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>

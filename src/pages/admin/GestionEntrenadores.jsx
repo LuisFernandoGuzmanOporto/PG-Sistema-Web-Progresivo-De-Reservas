@@ -4,6 +4,7 @@ import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
 import Confirmar from '../../components/Confirmar'
+import { EMOJI_DEPORTE } from '../../lib/preferencias'
 import { ENTRENADORES, entrenadoresDeEmpresa, entrenamientosDe, SESION, empresaPorId,
 } from '../../lib/datos'
 import { guardarEntrenador, borrarEntrenador, registrarEnBitacora } from '../../lib/guardar'
@@ -255,7 +256,8 @@ export default function GestionEntrenadores() {
               📞 {ent.telefono}
             </div>
             <div style={{ fontSize:'0.87rem', color:'#bbb', marginBottom:'0.4rem' }}>
-              ⚽ <strong style={{color:'#fff'}}>{ent.deporte}</strong>
+              {/* El ícono de su deporte: a los de wally les salía la pelota de fútbol */}
+              {EMOJI_DEPORTE[ent.deporte] || '🏅'} <strong style={{color:'#fff'}}>{ent.deporte}</strong>
               {ent.especialidad && <span style={{color:'#888'}}> · {ent.especialidad}</span>}
             </div>
             {ent.entrenamientos.length > 0 && (
