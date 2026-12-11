@@ -353,7 +353,9 @@ export default function CrearTorneo() {
       tieneAmarillas: form.deporte === 'Fútbol', tieneRojas: form.deporte === 'Fútbol',
       tieneGoles: form.deporte === 'Fútbol',
       reglas: form.reglas, calendario: [],
-      horarios: form.horarios || emp?.horario || '',
+      // El texto que armó la base con los días y horas elegidos («Sáb, Dom:
+      // 14:00 a 18:00»). Antes se mostraba el horario de todo el complejo.
+      horarios: g.torneo?.horarios || emp?.horario || '',
       grupos: null, equipos: [], partidos: [],
     }
     nuevo.creadoEl = new Date().toISOString()
@@ -983,9 +985,11 @@ export default function CrearTorneo() {
                   { label: 'Formato', value: form.formato.split('(')[0].trim() },
                   { label: 'Máx. equipos', value: `${form.maxEquipos} equipos` },
                   { label: 'Por equipo', value: `${form.titulares} titulares + ${form.suplentes} suplentes` },
-                  { label: 'Inicio', value: form.fechaInicio },
-                  { label: 'Fin', value: form.fechaFin },
-                  { label: 'Inscripciones hasta', value: form.inscripcionHasta },
+                  // Antes salían como «2026-12-19»
+                  { label: 'Inicio', value: fechaLegible(form.fechaInicio) },
+                  { label: 'Fin', value: fechaLegible(form.fechaFin) },
+                  { label: 'Inscripciones hasta', value: fechaLegible(form.inscripcionHasta) },
+                  { label: 'Se juega', value: `${form.dias.length ? form.dias.map(nombreDia).join(', ') : 'Todos los días'} · ${form.horaInicio} a ${form.horaFin}` },
                   { label: 'Reglas', value: `${form.reglas.length} reglas definidas` },
                 ].map(({ label, value }) => (
                   <div key={label}>

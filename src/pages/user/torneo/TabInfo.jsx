@@ -50,12 +50,15 @@ export default function TabInfo({ torneoData }) {
           <p style={{ fontSize: '0.88rem', color: '#bbb', marginBottom: 10 }}>{torneoData.jugadoresPorEquipo} titulares + {torneoData.suplentes} suplentes</p>
           <p style={{ fontSize: '0.8rem', color: '#00BCD4', fontWeight: 600, marginBottom: 4 }}>Formato</p>
           <p style={{ fontSize: '0.85rem', color: '#bbb', marginBottom: 14 }}>{torneoData.formato}</p>
+          {/* Sin premios cargados quedaba una medalla sola, sin texto */}
+          {(torneoData.premios?.primero || torneoData.premios?.segundo || torneoData.premios?.tercero) && (
           <div style={{ padding: '10px 12px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: 8, marginBottom: 10 }}>
             <p style={{ fontSize: '0.78rem', color: '#f59e0b', fontWeight: 600, marginBottom: 4 }}>🏅 Premios</p>
-            <p style={{ fontSize: '0.78rem', color: '#ccc' }}>🥇 {torneoData.premios.primero}</p>
+            {torneoData.premios.primero && <p style={{ fontSize: '0.78rem', color: '#ccc' }}>🥇 {torneoData.premios.primero}</p>}
             {torneoData.premios.segundo && <p style={{ fontSize: '0.78rem', color: '#999', marginTop: 2 }}>🥈 {torneoData.premios.segundo}</p>}
             {torneoData.premios.tercero && <p style={{ fontSize: '0.78rem', color: '#999', marginTop: 2 }}>🥉 {torneoData.premios.tercero}</p>}
           </div>
+          )}
           <div style={{ padding: '10px 12px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8 }}>
             <p style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: 600, marginBottom: 2 }}>⏰ Inscripciones hasta</p>
             <p style={{ fontSize: '0.92rem', color: '#ef4444', fontWeight: 700 }}>{torneoData.inscripcionHasta}</p>

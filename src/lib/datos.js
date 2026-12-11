@@ -618,6 +618,12 @@ const INSCRIPCIONES_CERRADAS = { label: 'Inscripciones cerradas', corto: 'Cerrad
 const SIN_CERRAR = { label: 'Terminó sin cerrarse', corto: 'Sin cerrar', color: '#888', bg: 'rgba(255,255,255,0.06)' }
 const NO_SE_JUGO = { label: 'No se jugó', corto: 'No se jugó', color: '#888', bg: 'rgba(255,255,255,0.06)' }
 
+// El torneo de un cliente espera que el complejo apruebe la cancha. Antes
+// decía «Inscripciones Abiertas» justo encima del aviso de que nadie podía
+// inscribirse todavía.
+const ESPERA_CANCHA = { label: 'Esperando la cancha', corto: 'Esperando cancha', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' }
+const CANCHA_RECHAZADA = { label: 'Cancha rechazada', corto: 'Rechazado', color: '#ef4444', bg: 'rgba(239,68,68,0.12)' }
+
 export const yaTermino = (t) => !!t.fechaFinISO && t.fechaFinISO < hoyLocal()
 
 /**
@@ -631,6 +637,11 @@ export const seJuegaAhora = (t) => t.estado === 'en_curso' && !yaTermino(t)
 export const estadoDeTorneo = (t) => {
   if (t.estado === 'en_curso' && yaTermino(t)) return SIN_CERRAR
   if (t.estado === 'inscripciones' && yaTermino(t)) return NO_SE_JUGO
+  if (t.estado === 'inscripciones' && t.creador_tipo === 'cliente') {
+    const s = solicitudDe(t).estado
+    if (s === 'pendiente') return ESPERA_CANCHA
+    if (s === 'rechazada') return CANCHA_RECHAZADA
+  }
   return inscripcionVencida(t) ? INSCRIPCIONES_CERRADAS : ESTADO_TORNEO[t.estado]
 }
 

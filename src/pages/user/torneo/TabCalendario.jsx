@@ -15,6 +15,8 @@
 // del panel de Administrar lo ve nada mas que quien organiza.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { conTildes } from '../../../lib/fecha'
+
 const RESULTADO = {
   // Dice «Jugado» y no «Final»: al lado de la ronda que se llama Final
   // quedaban dos cosas distintas con la misma palabra
@@ -71,13 +73,16 @@ export default function TabCalendario({ torneoData }) {
         <h3 style={{ color: '#f5f5f5', fontWeight: 700, marginBottom: 14 }}>📅 Cuándo se juega</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Dato etiqueta="Fechas" valor={[torneoData.fechaInicio, torneoData.fechaFin].filter(Boolean).join(" — ")} />
-          {torneoData.horarios && <Dato etiqueta="Días y horario" valor={torneoData.horarios} />}
+          {torneoData.horarios && <Dato etiqueta="Días y horario" valor={conTildes(torneoData.horarios)} />}
           <Dato etiqueta="Formato" valor={torneoData.formato} />
         </div>
         <p style={{ color: '#555', fontSize: '0.78rem', marginTop: 16, lineHeight: 1.6 }}>
-          El fixture se arma cuando se cierran las inscripciones y se sortean
-          los grupos. Cuando eso pase, aquí vas a ver todos los partidos con día
-          y hora.
+          {/* En eliminación directa no hay grupos: se sortea el cuadro */}
+          El fixture se arma cuando se cierran las inscripciones y se{' '}
+          {torneoData.formato === 'Eliminación directa' ? 'sortea el cuadro'
+            : torneoData.formato?.startsWith('Liga') ? 'sortea el orden de los partidos'
+            : 'sortean los grupos'}. Cuando eso pase, aquí vas a ver todos los
+          partidos con día y hora.
         </p>
       </div>
     )

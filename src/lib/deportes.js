@@ -96,7 +96,8 @@ export const DEPORTE_CONFIG = {
     duracionDefault: 21,
     formatos: ['Liga (todos contra todos)', 'Eliminación directa'],
     reglasBase: [
-      'Modalidad dobles',
+      // Antes decía «Modalidad dobles» con equipos de 4 en cancha
+      'Equipos de 4 jugadores en cancha',
       'Partidos al mejor de 3 sets',
       'Set ganado a 15 puntos con ventaja de 2',
     ],
@@ -119,7 +120,7 @@ export const DEPORTE_CONFIG = {
     duracionDefault: 6,
     formatos: ['Liga (todos contra todos)', 'Eliminación directa'],
     reglasBase: [
-      'Modalidad dobles mixtos',
+      'Modalidad dobles: parejas de 2 jugadores',
       'Partidos al mejor de 3 sets con tie-break',
       'Reglas oficiales de la FIP',
     ],
