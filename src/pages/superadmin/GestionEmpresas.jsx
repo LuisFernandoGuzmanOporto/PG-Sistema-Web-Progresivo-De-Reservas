@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import { EMPRESAS, canchasDeEmpresa, empresaPorId, todosLosUsuarios, empleadosDeEmpresa, mismo } from '../../lib/datos'
 import Avatar from '../../components/Avatar'
 import { cambiarEstadoEmpresa } from '../../lib/guardar'
 import { urlPublica } from '../../lib/archivos'
 import { MapaDeUbicacion } from '../../components/SelectorUbicacion'
+import Confirmar from '../../components/Confirmar'
 
 // ── Piezas del detalle de una solicitud ─────────────────────────────────────
 
@@ -75,56 +77,70 @@ export default function GestionEmpresas() {
    * Se guarda antes de tocar la pantalla, para no mostrar como aprobado algo
    * que la base rechazo.
    */
-  const cambiarEstado = async (id, estado) => {
-    const g = await cambiarEstadoEmpresa(id, estado)
+  const cambiarEstado = async (id, estado, motivo = null) => {
+    setTrabajando(true)
+    const g = await cambiarEstadoEmpresa(id, estado, motivo)
+    setTrabajando(false)
     if (g.error) { mostrarToast('No se guardó el cambio. ' + g.error, '#ef4444'); return false }
 
+    const motivoRechazo = estado === 'rechazado' ? (String(motivo || '').trim() || null) : null
     const real = empresaPorId(id)
-    if (real) real.estado = estado
-    setEmpresas(prev => prev.map(e => e.id === id ? { ...e, estado } : e))
+    if (real) { real.estado = estado; real.motivoRechazo = motivoRechazo }
+    setEmpresas(prev => prev.map(e => e.id === id ? { ...e, estado, motivoRechazo } : e))
     return true
   }
-  const [filtro, setFiltro]           = useState('todos')
-  const [detalle, setDetalle]         = useState(null)   // empresa en modal
+  // Desde el panel se llega con ?filtro=pendiente o ?ver=<id> (abre esa solicitud)
+  const [params] = useSearchParams()
+  const [filtro, setFiltro]           = useState(() => params.get('filtro') || 'todos')
+  const [detalle, setDetalle]         = useState(() => empresas.find(e => String(e.id) === params.get('ver')) || null)
   const [rechazando, setRechazando]   = useState(null)   // empresa a rechazar
   const [motivoRechazo, setMotivoRechazo] = useState('')
   const [toast, setToast]             = useState(null)
+  const [porSuspender, setPorSuspender] = useState(null) // empresa a suspender (pide confirmación)
+  const [trabajando, setTrabajando]   = useState(false)
 
   const mostrarToast = (msg, color = '#22c55e') => {
     setToast({ msg, color })
     setTimeout(() => setToast(null), 3000)
   }
 
-  const aprobar = (id) => {
-    cambiarEstado(id, 'activo')
+  // Cada acción espera a que la base confirme: si falla, queda el aviso del
+  // error y no uno de éxito encima
+  const aprobar = async (id) => {
+    if (!await cambiarEstado(id, 'activo')) return
     setDetalle(null)
-    mostrarToast('✅ Empresa aprobada correctamente')
+    mostrarToast('✅ Empresa aprobada: ya la ven los clientes')
   }
 
-  const rechazar = (id) => {
-    cambiarEstado(id, 'rechazado')
+  const rechazar = async (id) => {
+    if (!await cambiarEstado(id, 'rechazado', motivoRechazo)) return
     setRechazando(null)
     setMotivoRechazo('')
     setDetalle(null)
-    mostrarToast('Solicitud rechazada', '#ef4444')
+    mostrarToast('Solicitud rechazada. Se le avisó al solicitante.', '#ef4444')
   }
 
-  const suspender = (id) => {
-    cambiarEstado(id, 'suspendido')
+  const suspender = async (id) => {
+    if (!await cambiarEstado(id, 'suspendido')) return
+    setPorSuspender(null)
     setDetalle(null)
     mostrarToast('Empresa suspendida', '#f59e0b')
   }
 
-  const reactivar = (id) => {
-    cambiarEstado(id, 'activo')
+  const reactivar = async (id) => {
+    if (!await cambiarEstado(id, 'activo')) return
     mostrarToast('✅ Empresa reactivada')
   }
 
   const pendientes  = empresas.filter(e => e.estado === 'pendiente').length
   const activas     = empresas.filter(e => e.estado === 'activo').length
   const suspendidas = empresas.filter(e => e.estado === 'suspendido').length
+  const rechazadas  = empresas.filter(e => e.estado === 'rechazado').length
 
-  const filtradas = filtro === 'todos' ? empresas : empresas.filter(e => e.estado === filtro)
+  // Las que esperan respuesta van primero: son las que hay que atender
+  const ORDEN = { pendiente: 0, activo: 1, suspendido: 2, rechazado: 3 }
+  const filtradas = (filtro === 'todos' ? empresas : empresas.filter(e => e.estado === filtro))
+    .slice().sort((a, b) => (ORDEN[a.estado] ?? 9) - (ORDEN[b.estado] ?? 9) || a.nombre.localeCompare(b.nombre))
 
   return (
     <Layout role="superadmin">
@@ -158,6 +174,7 @@ export default function GestionEmpresas() {
           { key: 'activo',    label: `Activos (${activas})` },
           { key: 'pendiente', label: `Pendientes (${pendientes})` },
           { key: 'suspendido',label: `Suspendidos (${suspendidas})` },
+          { key: 'rechazado', label: `Rechazados (${rechazadas})` },
         ].map(f => (
           <button key={f.key} onClick={() => setFiltro(f.key)} style={{
             padding: '6px 16px', borderRadius: 20, border: '1px solid',
@@ -209,6 +226,7 @@ export default function GestionEmpresas() {
                       {e.estado === 'pendiente' && (
                         <>
                           <button
+                            disabled={trabajando}
                             onClick={() => aprobar(e.id)}
                             style={{ padding: '4px 10px', background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 6, cursor: 'pointer', fontFamily: 'Outfit', fontSize: '0.75rem', fontWeight: 700 }}
                           >✓ Aprobar</button>
@@ -220,7 +238,7 @@ export default function GestionEmpresas() {
                       )}
                       {e.estado === 'activo' && (
                         <button
-                          onClick={() => suspender(e.id)}
+                          onClick={() => setPorSuspender(e)}
                           style={{ padding: '4px 10px', background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 6, cursor: 'pointer', fontFamily: 'Outfit', fontSize: '0.75rem' }}
                         >Suspender</button>
                       )}
@@ -248,7 +266,7 @@ export default function GestionEmpresas() {
         <div className="modal-overlay" onClick={() => setDetalle(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
             <div className="modal-header">
-              <h2 className="modal-title">Solicitud — {detalle.nombre}</h2>
+              <h2 className="modal-title">{detalle.estado === 'pendiente' ? 'Solicitud — ' : ''}{detalle.nombre}</h2>
               <button className="btn btn-ghost btn-sm" onClick={() => setDetalle(null)}>✕</button>
             </div>
 
@@ -262,6 +280,14 @@ export default function GestionEmpresas() {
                 <span style={{ color: '#666', fontSize: '0.8rem' }}>· {detalle.canchas} cancha{detalle.canchas === 1 ? '' : 's'} publicada{detalle.canchas === 1 ? '' : 's'}</span>
               )}
             </div>
+
+            {detalle.estado === 'rechazado' && (
+              <Bloque titulo="Por qué se rechazó">
+                <p style={{ fontSize: '0.84rem', color: detalle.motivoRechazo ? '#ddd' : '#666', fontStyle: detalle.motivoRechazo ? 'normal' : 'italic' }}>
+                  {detalle.motivoRechazo || 'No se anotó un motivo'}
+                </p>
+              </Bloque>
+            )}
 
             {/* Las imágenes que subió. Si no subió alguna, se dice: así se ve
                 que falta y no parece que no cargó */}
@@ -337,15 +363,16 @@ export default function GestionEmpresas() {
                 <button
                   className="btn btn-primary w-full"
                   style={{ justifyContent: 'center' }}
+                  disabled={trabajando}
                   onClick={() => aprobar(detalle.id)}
-                >✓ Aprobar empresa</button>
+                >{trabajando ? 'Guardando…' : '✓ Aprobar empresa'}</button>
               </div>
             )}
             {detalle.estado === 'activo' && (
               <button
                 className="btn w-full"
                 style={{ justifyContent: 'center', background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}
-                onClick={() => suspender(detalle.id)}
+                onClick={() => setPorSuspender(detalle)}
               >Suspender empresa</button>
             )}
           </div>
@@ -361,7 +388,7 @@ export default function GestionEmpresas() {
               <button className="btn btn-ghost btn-sm" onClick={() => setRechazando(null)}>✕</button>
             </div>
             <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: 16 }}>
-              Vas a rechazar la solicitud de <strong style={{ color: '#f5f5f5' }}>{rechazando.nombre}</strong>. Puedes indicar el motivo para notificar al solicitante.
+              Vas a rechazar la solicitud de <strong style={{ color: '#f5f5f5' }}>{rechazando.nombre}</strong>. Se le avisa al solicitante y, si escribes el motivo, lo verá cuando intente iniciar sesión.
             </p>
             <div className="form-group" style={{ marginBottom: 20 }}>
               <label className="form-label">Motivo del rechazo (opcional)</label>
@@ -370,6 +397,7 @@ export default function GestionEmpresas() {
                 rows={3}
                 placeholder="Ej: La dirección indicada no corresponde a un local comercial..."
                 value={motivoRechazo}
+                maxLength={300}
                 onChange={e => setMotivoRechazo(e.target.value)}
                 style={{ resize: 'none' }}
               />
@@ -379,12 +407,23 @@ export default function GestionEmpresas() {
               <button
                 className="btn w-full"
                 style={{ justifyContent: 'center', background: 'rgba(239,68,68,0.15)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.35)' }}
+                disabled={trabajando}
                 onClick={() => rechazar(rechazando.id)}
-              >Confirmar rechazo</button>
+              >{trabajando ? 'Guardando…' : 'Confirmar rechazo'}</button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Suspender deja al complejo fuera de la vista de los clientes: se confirma */}
+      <Confirmar
+        abierto={!!porSuspender}
+        titulo={'¿Suspender ' + (porSuspender?.nombre || '') + '?'}
+        detalle="Los clientes dejan de verlo y no podrán reservar en él. Su administrador recibe un aviso. Sus datos se conservan y lo puedes reactivar cuando quieras."
+        textoSi="Sí, suspender"
+        trabajando={trabajando}
+        onSi={() => suspender(porSuspender.id)}
+        onNo={() => setPorSuspender(null)} />
 
       {/* Toast */}
       {toast && (

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import VisorComprobante from '../../components/VisorComprobante'
 import { RESERVAS_EMPRESA, ordenarReservas } from '../../lib/datos'
@@ -12,7 +13,9 @@ import { Titulo, FiltroComplejo, Tarjetas, EstadoReserva, estadoDeReserva, nombr
  */
 export default function ReservasGlobales() {
   const [complejo, setComplejo] = useState('')
-  const [estado, setEstado]     = useState('')
+  // El panel puede llegar con un estado ya elegido (?estado=pasada)
+  const [params] = useSearchParams()
+  const [estado, setEstado]     = useState(() => params.get('estado') || '')
   const [desde, setDesde]       = useState('')
   const [hasta, setHasta]       = useState('')
   const [busqueda, setBusqueda] = useState('')

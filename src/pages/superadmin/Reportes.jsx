@@ -110,7 +110,7 @@ function CompararComplejos({ onVer }) {
                       onClick={() => onVer(x.e.id)}>📄 Ver su reporte</button>
                   </td>
                   <td style={{ color: '#ccc' }}>{x.canchas}</td>
-                  <td style={{ color: '#ccc' }}>{x.est.totalReservas} <span style={{ color: '#555', fontSize: '0.72rem' }}>de {x.reservasTotales} en total</span></td>
+                  <td style={{ color: '#ccc' }}>{x.est.totalReservas} <span style={{ color: '#555', fontSize: '0.72rem' }}>· {x.reservasTotales} en total</span></td>
                   <td style={{ color: '#ccc' }}>{String(Math.round(x.est.horasVendidas * 10) / 10).replace('.', ',')}</td>
                   <td style={{ color: x.est.ocupacion >= 50 ? '#22c55e' : x.est.ocupacion >= 20 ? '#f59e0b' : '#888', fontWeight: 700 }}>
                     {String(x.est.ocupacion).replace('.', ',')}%

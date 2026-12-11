@@ -6,6 +6,11 @@ import { canchasDeEmpresa, reservasDeEmpresa, empleadosDeEmpresa, promedioEstrel
          calificacionesDeEmpresa } from '../../lib/datos'
 import { complejosOrdenados, Titulo, Vacio } from './comun'
 
+const ETIQUETA_ESTADO = { activo: 'Activo', pendiente: 'Pendiente', suspendido: 'Suspendido', rechazado: 'Rechazado' }
+
+/** 1 cancha / 2 canchas */
+const cuantos = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios)
+
 const COLOR_ESTADO = {
   activo: '#22c55e', pendiente: '#f59e0b', suspendido: '#ef4444', rechazado: '#666',
 }
@@ -51,16 +56,16 @@ export default function ElegirComplejo() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
                   <span style={{ fontSize: '1.6rem' }}>{e.emoji}</span>
                   <span className="badge" style={{ color: COLOR_ESTADO[e.estado] || '#888', background: 'rgba(255,255,255,0.05)' }}>
-                    {e.estado}
+                    {ETIQUETA_ESTADO[e.estado] || e.estado}
                   </span>
                 </div>
                 <p style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.98rem' }}>{e.nombre}</p>
                 <p style={{ color: '#666', fontSize: '0.78rem', marginBottom: 10 }}>{e.zona || 'Sin zona'} · {e.admin}</p>
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '0.76rem', color: '#888' }}>
-                  <span>🏟️ {canchasDeEmpresa(e.id).length} canchas</span>
-                  <span>📅 {reservasDeEmpresa(e.id).filter(r => r.origen !== 'torneo').length} reservas</span>
-                  <span>🧑‍💼 {empleadosDeEmpresa(e.id).length} empleados</span>
-                  <span>★ {cals.length ? promedioEstrellas(cals) : '—'}</span>
+                  <span>🏟️ {cuantos(canchasDeEmpresa(e.id).length, 'cancha', 'canchas')}</span>
+                  <span>📅 {cuantos(reservasDeEmpresa(e.id).filter(r => r.origen !== 'torneo').length, 'reserva', 'reservas')}</span>
+                  <span>🧑‍💼 {cuantos(empleadosDeEmpresa(e.id).length, 'empleado', 'empleados')}</span>
+                  <span>★ {cals.length ? String(Number(promedioEstrellas(cals))).replace('.', ',') : '—'}</span>
                 </div>
                 {elegido && <p style={{ color: '#f59e0b', fontSize: '0.74rem', marginTop: 10, fontWeight: 600 }}>Es el que estás viendo</p>}
               </button>

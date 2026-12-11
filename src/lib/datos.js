@@ -828,6 +828,9 @@ export const TIPO_BITACORA = {
   asistencia: { icon: '📍', color: '#22c55e' },
   torneo:     { icon: '⚙️', color: '#ef4444' },
   cuenta:     { icon: '🔑', color: '#888'    },
+  entrenador:    { icon: '🧑‍🏫', color: '#a855f7' },
+  entrenamiento: { icon: '🏃', color: '#22c55e' },
+  calificacion:  { icon: '⭐', color: '#f59e0b' },
 }
 
 // ── Reservas del complejo: lo que el empleado atiende en el mostrador ──────

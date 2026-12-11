@@ -109,12 +109,12 @@ export function calcularPanel(datos, hoy = hoyBolivia()) {
   }).filter(x => x.faltan.length)
 
   const alertas = []
-  if (pendientesAprobar.length) alertas.push({ nivel: 'aviso', icono: '⏳', clave: 'aprobar', path: '/superadmin/empresas',
+  if (pendientesAprobar.length) alertas.push({ nivel: 'aviso', icono: '⏳', clave: 'aprobar', path: '/superadmin/empresas?filtro=pendiente',
     texto: pendientesAprobar.length + (pendientesAprobar.length === 1 ? ' empresa espera' : ' empresas esperan') + ' tu aprobación' })
-  if (aDevolver.length) alertas.push({ nivel: 'grave', icono: '💸', clave: 'devolver', path: '/superadmin/reservas',
+  if (aDevolver.length) alertas.push({ nivel: 'grave', icono: '💸', clave: 'devolver', path: '/superadmin/reservas?estado=vencida',
     texto: aDevolver.length + ' pago' + (aDevolver.length === 1 ? '' : 's') + ' fuera de tiempo por devolver (Bs. ' +
       suma(aDevolver, r => r.monto) + ')' })
-  if (sinRevisar.length) alertas.push({ nivel: 'aviso', icono: '🕒', clave: 'sinRevisar', path: '/superadmin/reservas',
+  if (sinRevisar.length) alertas.push({ nivel: 'aviso', icono: '🕒', clave: 'sinRevisar', path: '/superadmin/reservas?estado=pasada',
     texto: sinRevisar.length + ' reserva' + (sinRevisar.length === 1 ? '' : 's') + ' que el complejo nunca revisó y ya pasaron' })
   if (malCalificados.length) alertas.push({ nivel: 'grave', icono: '⭐', clave: 'calificacion', path: '/superadmin/resenas',
     texto: malCalificados.length + ' complejo' + (malCalificados.length === 1 ? '' : 's') + ' con calificación menor a 3: ' +

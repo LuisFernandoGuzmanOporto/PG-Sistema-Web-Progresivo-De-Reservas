@@ -94,7 +94,7 @@ export function AuthProvider({ children }) {
 
     if (p.rol === 'admin_empresa') {
       const { data: e } = await supabase
-        .from('empresas').select('id, nombre, estado').eq('admin_id', userId).maybeSingle()
+        .from('empresas').select('id, nombre, estado, motivo_rechazo').eq('admin_id', userId).maybeSingle()
 
       // Un complejo que todavía no se aprobó (o que se rechazó) no entra: se
       // cierra la sesión y el login explica por qué. Cubre también la sesión
@@ -243,7 +243,7 @@ export function AuthProvider({ children }) {
     // Se pregunta por el complejo del que es dueño, sin mirar el rol de los
     // metadatos: así no depende de cómo se creó la cuenta.
     const { data: e } = await supabase
-      .from('empresas').select('nombre, estado').eq('admin_id', data.user.id).maybeSingle()
+      .from('empresas').select('nombre, estado, motivo_rechazo').eq('admin_id', data.user.id).maybeSingle()
     const negado = mensajeDeAcceso(e)
     if (negado) {
       await supabase.auth.signOut()
@@ -452,8 +452,11 @@ function mensajeDeAcceso(empresa) {
            'equipo de Sportika lo apruebe; te avisaremos por correo.'
   }
   if (empresa.estado === 'rechazado') {
-    return `La solicitud de tu complejo ${nombre} no fue aprobada. Si crees que es un error, ` +
-           'comunícate con Sportika.'
+    // El motivo lo escribe el Super Admin al rechazar (migración 058)
+    const motivo = String(empresa.motivo_rechazo || '').trim()
+    return `La solicitud de tu complejo ${nombre} no fue aprobada.` +
+           (motivo ? ` Motivo: ${motivo.replace(/[.\s]+$/, '')}.` : '') +
+           ' Si crees que es un error, comunícate con Sportika.'
   }
   return null
 }

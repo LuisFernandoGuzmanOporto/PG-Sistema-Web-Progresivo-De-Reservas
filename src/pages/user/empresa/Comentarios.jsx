@@ -23,8 +23,9 @@ const LARGO_MAXIMO = 500
 /** Caja de escribir. Se usa igual para un comentario nuevo y para responder. */
 function Caja({ valor, onCambiar, onEnviar, onCancelar, enviando, textoBoton, placeholder, autoFoco }) {
   const falta = !valor.trim()
+  // data-escribe: el Super Admin que mira un complejo no escribe en su nombre
   return (
-    <div style={{ marginTop: 8 }}>
+    <div data-escribe style={{ marginTop: 8 }}>
       <textarea
         className="input" rows={2} value={valor} placeholder={placeholder}
         autoFocus={autoFoco} maxLength={LARGO_MAXIMO}
@@ -118,7 +119,7 @@ function Comentario({ c, esAdmin, adminId, sangria, onResponder, onEditar, onBor
 
           {!editando && (
             // Con relleno, para que el dedo los acierte en el celular
-            <div style={{ display: 'flex', gap: 10, marginTop: 0 }}>
+            <div data-escribe style={{ display: 'flex', gap: 10, marginTop: 0 }}>
               <button onClick={() => setRespondiendo(r => !r)}
                 style={{ background: 'none', border: 'none', padding: '7px 4px', cursor: 'pointer',
                   fontFamily: 'Outfit', fontSize: '0.72rem', color: '#00BCD4', fontWeight: 600 }}>

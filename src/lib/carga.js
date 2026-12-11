@@ -257,6 +257,7 @@ async function traerYLlenar() {
         logo: e.logo_url || null, foto: e.foto_url || null,
         estado: e.estado,
         adminId: e.admin_id || null,
+        motivoRechazo: e.motivo_rechazo || null,
         admin: nombrePorPerfil.get(e.admin_id) || '—',
         adminEmail: correoPorPerfil.get(e.admin_id) || '',
         fechaSolicitud: fechaCorta(fechaDeBolivia(e.created_at)),
@@ -512,7 +513,8 @@ async function traerYLlenar() {
         id: t.id, empresa_id: t.empresa_id, creador_id: t.creador_id,
         creador_tipo: t.creador_tipo, creadoEl: t.created_at,
         creador: nombrePorPerfil.get(t.creador_id) || '—',
-        nombre: t.nombre, emoji: t.emoji || '🏆',
+        // El ícono sale del deporte: el que se guardó al crearlo variaba (🎾/🏓 para Pádel)
+        nombre: t.nombre, emoji: EMOJI_DEPORTE[t.deporte] || t.emoji || '🏆',
         deporte: t.deporte, deporteKey: t.deporte,
         empresa: (empresas.data || []).find(e => e.id === t.empresa_id)?.nombre || '',
         cancha: nombreDeCancha.get(solicitudPorTorneo.get(t.id)?.cancha_id) || '',
@@ -633,7 +635,8 @@ async function traerYLlenar() {
       // en la del equipo, y podía decir «30 Oct, 21:52» de algo del 29
       return {
         id: b.id, empresa_id: b.empresa_id, empleado_id: b.actor_id,
-        empleado: b.actor_nombre, tipo: b.tipo, accion: b.accion, detalle: b.detalle,
+        // Las anotadas antes de corregir el texto quedaron sin tilde («Registro una»)
+        empleado: b.actor_nombre, tipo: b.tipo, accion: String(b.accion || '').replace(/^Registro una/, 'Registró una'), detalle: b.detalle,
         fecha: fechaCorta(fechaDeBolivia(b.created_at)),
         hora: horaDeBolivia(b.created_at),
         // El día sin formatear, para buscar qué pasó en una fecha (Super Admin)

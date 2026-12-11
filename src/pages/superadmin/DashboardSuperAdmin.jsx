@@ -282,7 +282,7 @@ export default function DashboardSuperAdmin() {
                     <p style={{ color: '#f5f5f5', fontSize: '0.84rem', fontWeight: 600 }}>{e.nombre}</p>
                     <p style={{ color: '#666', fontSize: '0.72rem' }}>{e.admin} · pidió el {e.fechaSolicitud}</p>
                   </div>
-                  <button className="btn btn-sm" onClick={() => navigate('/superadmin/empresas')}
+                  <button className="btn btn-sm" onClick={() => navigate('/superadmin/empresas?ver=' + encodeURIComponent(e.id))}
                     style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }}>Revisar</button>
                 </div>
               ))}
@@ -322,7 +322,7 @@ export default function DashboardSuperAdmin() {
               </button>
             ))}
           </div>
-          <p style={{ color: '#666', fontSize: '0.74rem', marginTop: 10 }}>⚽ {P.torneos.partidosAbiertos} partidos abiertos por jugarse</p>
+          <p style={{ color: '#666', fontSize: '0.74rem', marginTop: 10 }}>⚽ {P.torneos.partidosAbiertos} {P.torneos.partidosAbiertos === 1 ? 'partido abierto' : 'partidos abiertos'} por jugarse</p>
         </Seccion>
       </div>
 

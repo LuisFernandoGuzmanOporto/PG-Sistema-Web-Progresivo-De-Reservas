@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { montoBs } from './dinero'
+import { diasLegibles } from './fecha'
 
 export const ETIQUETA_ESTADO = {
   pendiente: 'Pendiente', apartada: 'Apartada (pagando)', confirmada: 'Confirmada',
@@ -129,7 +130,7 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
   const ficha = [
     ['Período', fechaNumerica(rep.desde) + ' al ' + fechaNumerica(rep.hasta) + ' (' + r.dias + ' días)'],
     ['Canchas', rep.cancha ? 'Solo ' + rep.cancha : 'Todas (' + rep.porCancha.length + ')'],
-    ['Estado', e.estado || '—'],
+    ['Estado', { activo: 'Activo', pendiente: 'Pendiente', suspendido: 'Suspendido', rechazado: 'Rechazado' }[e.estado] || e.estado || '—'],
     ['Dirección', [e.direccion, e.zona].filter(Boolean).join(' · ') || '—'],
     ['Teléfono', e.telefono || '—'],
     ['Horario', e.horario || '—'],
@@ -281,7 +282,7 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
         t.cancha || '—', t.creador || '—', t.estado || '—']))
     subtitulo('Entrenamientos fijos')
     tabla(['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio'],
-      rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', (t.dias || []).join(', '),
+      rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
         t.horaInicio + '-' + t.horaFin, t.precio == null ? 'Gratis' : bs(t.precio)]))
     subtitulo('Partidos abiertos')
     tabla(['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores'],

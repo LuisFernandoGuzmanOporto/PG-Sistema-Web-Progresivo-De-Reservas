@@ -1049,9 +1049,12 @@ export async function registrarSolicitudEmpresa({ nombreEmpresa, zona, direccion
 // ── Super administrador ────────────────────────────────────────────────────
 
 /** Aprueba, suspende o reactiva un complejo. Solo el super administrador. */
-export async function cambiarEstadoEmpresa(empresaId, estado) {
+export async function cambiarEstadoEmpresa(empresaId, estado, motivo = null) {
+  // El motivo va con el rechazo: el aviso al dueño y su pantalla de inicio de
+  // sesión lo muestran. Al aprobar o reactivar se limpia.
+  const fila = { estado, motivo_rechazo: estado === 'rechazado' ? (String(motivo || '').trim() || null) : null }
   return cambio(await supabase.from('empresas')
-    .update({ estado }).eq('id', empresaId).select())
+    .update(fila).eq('id', empresaId).select())
 }
 
 /** Suspende o reactiva la cuenta de cualquier usuario de la plataforma. */

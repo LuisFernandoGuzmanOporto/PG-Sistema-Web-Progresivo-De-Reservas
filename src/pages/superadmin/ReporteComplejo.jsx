@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { canchasDeEmpresa, reservasDeEmpresa, USUARIO_ACTUAL } from '../../lib/datos'
-import { hoyBolivia } from '../../lib/fecha'
+import { hoyBolivia, diasLegibles } from '../../lib/fecha'
 import { PERIODOS, fechasDePeriodo, reporteDeComplejo } from '../../lib/reporteComplejo'
 import { descargarReportePDF, ETIQUETA_ESTADO, etiquetaAsistencia, fechaNumerica, fechaConDia, bs, num } from '../../lib/pdfReporte'
 import { FiltroComplejo, Vacio } from './comun'
@@ -190,7 +190,7 @@ function Hoja({ rep, ver }) {
           {[
             ['Período', fechaNumerica(rep.desde) + ' al ' + fechaNumerica(rep.hasta) + ' (' + r.dias + ' días)'],
             ['Canchas', rep.cancha ? 'Solo ' + rep.cancha : 'Todas (' + rep.porCancha.length + ')'],
-            ['Estado', e.estado || '—'],
+            ['Estado', { activo: 'Activo', pendiente: 'Pendiente', suspendido: 'Suspendido', rechazado: 'Rechazado' }[e.estado] || e.estado || '—'],
             ['Dirección', [e.direccion, e.zona].filter(Boolean).join(' · ') || '—'],
             ['Teléfono', e.telefono || '—'],
             ['Horario', e.horario || '—'],
@@ -348,7 +348,7 @@ function Hoja({ rep, ver }) {
               t.cancha || '—', t.creador || '—', t.estado || '—'])} />
           <h3>Entrenamientos fijos</h3>
           <Tabla head={['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio']}
-            filas={rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', (t.dias || []).join(', '),
+            filas={rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
               t.horaInicio + '-' + t.horaFin, t.precio == null ? 'Gratis' : bs(t.precio)])} />
           <h3>Partidos abiertos</h3>
           <Tabla head={['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores']}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
-import { TORNEOS, estadoDeTorneo, equiposAprobados, solicitudesPendientes, solicitudDe, torneoActivo, seJuegaAhora } from '../../lib/datos'
+import { TORNEOS, estadoDeTorneo, equiposAprobados, solicitudesPendientes, solicitudDe, torneoActivo, seJuegaAhora, yaTermino } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import { Titulo, FiltroComplejo, Tarjetas, nombreDeComplejo, Vacio } from './comun'
 
@@ -9,6 +9,8 @@ const SOLICITUD = {
   aprobada:  { label: 'Cancha aprobada',  color: '#22c55e' },
   pendiente: { label: 'Esperando al complejo', color: '#f59e0b' },
   rechazada: { label: 'Cancha rechazada', color: '#ef4444' },
+  // Pidió la cancha y el complejo nunca contestó: el torneo ya pasó
+  vencida:   { label: 'Venció sin respuesta', color: '#888' },
 }
 
 /** Los torneos de todos los complejos: los que arma el complejo y los que arma un cliente. */
@@ -58,7 +60,9 @@ export default function TorneosGlobales() {
               <tbody>
                 {visibles.map(t => {
                   const est = estadoDeTorneo(t) || { corto: t.estado, color: '#888', bg: 'transparent' }
-                  const sol = t.creador_tipo === 'complejo' ? null : SOLICITUD[solicitudDe(t).estado]
+                  const pedido = solicitudDe(t).estado
+                  const sol = t.creador_tipo === 'complejo' ? null
+                    : SOLICITUD[pedido === 'pendiente' && yaTermino(t) ? 'vencida' : pedido]
                   return (
                     <tr key={t.id}>
                       <td>
@@ -78,14 +82,16 @@ export default function TorneosGlobales() {
                           <p style={{ color: '#f59e0b', fontSize: '0.7rem' }}>{solicitudesPendientes(t).length} por aprobar</p>
                         )}
                       </td>
-                      <td style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.84rem' }}>Bs. {montoBs(t.precio)}</td>
+                      <td style={{ color: Number(t.precio) > 0 ? '#f59e0b' : '#22c55e', fontWeight: 700, fontSize: '0.84rem' }}>
+                        {Number(t.precio) > 0 ? 'Bs. ' + montoBs(t.precio) : 'Gratis'}
+                      </td>
                       <td><span className="badge" style={{ background: est.bg, color: est.color }}>{est.corto}</span></td>
                       <td>
                         <div style={{ display: 'flex', gap: 6 }}>
                           <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id)}>Ver</button>
-                          {t.estado === 'en_curso' && (
+                          {(t.estado === 'en_curso' || t.estado === 'finalizado') && (
                             <button className="btn btn-ghost btn-sm" onClick={() => navigate('/app/torneos/' + t.id + '/en-vivo')}>
-                              {seJuegaAhora(t) ? '🔴 En vivo' : '🏆 Resultados'}
+                              {t.estado === 'en_curso' && seJuegaAhora(t) ? '🔴 En vivo' : '🏆 Resultados'}
                             </button>
                           )}
                         </div>

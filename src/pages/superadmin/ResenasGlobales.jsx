@@ -37,7 +37,7 @@ export default function ResenasGlobales() {
       <Titulo icono="💬" texto="Reseñas y comentarios" sub="Lo que dicen los clientes de cada complejo. Sirve para enterarse de una queja a tiempo." />
 
       <Tarjetas items={[
-        { label: 'Calificaciones', value: calificaciones.length, icon: '★', sub: 'promedio ' + (calificaciones.length ? promedioEstrellas(calificaciones) : '—') },
+        { label: 'Calificaciones', value: calificaciones.length, icon: '★', sub: 'promedio ' + (calificaciones.length ? String(promedioEstrellas(calificaciones)).replace('.', ',') + ' ★' : '—') },
         { label: 'Con 1 o 2 estrellas', value: calificaciones.filter(c => c.estrellas <= 2).length, icon: '⚠️' },
         { label: 'Comentarios', value: comentarios.length, icon: '💬' },
         { label: 'Complejos con reseñas', value: ranking.length, icon: '🏟️' },
@@ -68,9 +68,9 @@ export default function ResenasGlobales() {
               <Avatar className="avatar" nombre={c.autor} foto={c.foto} tam={34} />
               <div style={{ flex: 1 }}>
                 <p style={{ fontSize: '0.8rem', color: '#888' }}>
-                  <strong style={{ color: '#f5f5f5' }}>{c.autor}</strong> sobre <strong style={{ color: '#ccc' }}>{nombreDeComplejo(c.empresa_id)}</strong>
+                  <strong style={{ color: '#f5f5f5' }}>{c.autor}</strong> {c.responde_a ? 'respondió en' : 'sobre'} <strong style={{ color: '#ccc' }}>{nombreDeComplejo(c.empresa_id)}</strong>
                   {' · '}{fechaCortaDeBolivia(c.creado)} {horaDeBolivia(c.creado)}
-                  {c.responde_a && ' · respuesta'}{c.editado && ' · editado'}
+                  {c.editado && ' · editado'}
                 </p>
                 <p style={{ color: '#ddd', fontSize: '0.88rem', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{c.texto}</p>
               </div>
