@@ -84,13 +84,19 @@ export default function TabCalificaciones({ calificaciones, promedio, distribuci
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
             <div style={{ display:'flex', gap:4 }} onMouseLeave={() => setHover(0)}>
               {[1,2,3,4,5].map(n => (
-                <span key={n}
+                // Botones de verdad: se llega con el teclado y el lector de
+                // pantalla dice cuántas estrellas da cada una
+                <button key={n} type="button"
+                  aria-label={'Dar ' + n + (n === 1 ? ' estrella' : ' estrellas')}
+                  aria-pressed={n === miVoto}
                   onMouseEnter={() => setHover(n)}
+                  onFocus={() => setHover(n)} onBlur={() => setHover(0)}
                   onClick={() => votar(n)}
                   style={{ fontSize:32, lineHeight:1, cursor: guardando ? 'wait' : 'pointer',
+                    background:'none', border:'none', padding:0, fontFamily:'inherit',
                     color: n <= (hover || miVoto) ? '#f59e0b' : '#2a2a2a',
                     transition:'color 0.1s, transform 0.1s',
-                    transform: n <= (hover || miVoto) ? 'scale(1.1)' : 'scale(1)' }}>★</span>
+                    transform: n <= (hover || miVoto) ? 'scale(1.1)' : 'scale(1)' }}>★</button>
               ))}
             </div>
             <span style={{ fontSize:'0.8rem', fontWeight:700, color:'#f59e0b', minWidth:64 }}>

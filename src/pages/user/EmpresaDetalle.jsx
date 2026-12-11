@@ -152,6 +152,9 @@ export default function EmpresaDetalle() {
       return lista
     })
     setErrorCal(null)
+    // El primer voto suma 5 puntos (lo hace la base): sin recargar, la
+    // cabecera y «Tus puntos disponibles» seguían mostrando los de antes
+    Promise.resolve(recargarPerfil?.()).then(() => setPuntos(USUARIO_ACTUAL.puntos))
     return true
   }
 
@@ -177,7 +180,9 @@ export default function EmpresaDetalle() {
     setPuntos(pu => pu - r.puntos)
     setErrorCanje(null)
     setCanjeHecho({ ...r, codigo: g.canje.codigo })
-    recargarPerfil?.()
+    // Los buenos son los de la base: si se ganaron puntos estando en esta
+    // pantalla (al calificar), la cuenta local quedaba atrasada
+    Promise.resolve(recargarPerfil?.()).then(() => setPuntos(USUARIO_ACTUAL.puntos))
   }
   const estaLogueado  = true
 
@@ -1180,7 +1185,7 @@ export default function EmpresaDetalle() {
                     return (
                       <>
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                          <p style={{ fontSize:'0.75rem', color:'#888' }}>{horas} hora(s) x Bs. {montoBs(showReservaModal.precio)}</p>
+                          <p style={{ fontSize:'0.75rem', color:'#888' }}>{horas} {horas === 1 ? 'hora' : 'horas'} × Bs. {montoBs(showReservaModal.precio)}</p>
                           <span style={{ fontSize:'0.9rem', color: desc > 0 ? '#666' : '#f59e0b',
                             textDecoration: desc > 0 ? 'line-through' : 'none' }}>
                             Bs. {montoBs(horas * showReservaModal.precio)}
