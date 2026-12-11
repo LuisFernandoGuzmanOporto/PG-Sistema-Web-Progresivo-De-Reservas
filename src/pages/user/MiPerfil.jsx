@@ -53,11 +53,6 @@ const INSCRIPCION_BADGE = {
 
 
 
-// Todo dato que entra en el HTML del comprobante se escapa: el nombre de la
-// cancha o del complejo lo escribe otra persona, y la ventana del comprobante
-// comparte el origen de la aplicación (y con él, la sesión).
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 export default function MiPerfil() {
   const navigate = useNavigate()
@@ -240,212 +235,19 @@ export default function MiPerfil() {
     .slice(0, 8)
     .map(a => ({ ...a, tiempo: cuandoFue(a.cuando) }))
 
-  const descargarComprobante = (r) => {
-    const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8"/>
-  <title>Comprobante ${esc(r.nro)} — Sportika</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap');
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: 'Outfit', 'Segoe UI', sans-serif;
-      background: #fff;
-      color: #111;
-      padding: 48px;
-      max-width: 600px;
-      margin: 0 auto;
+  // El comprobante se arma como PDF (jsPDF) y se descarga directo
+  const [descargando, setDescargando] = useState(false)
+  const descargarComprobante = async (r) => {
+    setDescargando(true)
+    try {
+      const { descargarComprobantePDF } = await import('../../lib/pdfComprobante')
+      await descargarComprobantePDF(r, usuario)
+    } catch (e) {
+      console.error('[comprobante]', e)
+      alert('No se pudo descargar el comprobante. Revisa tu conexión e inténtalo de nuevo.')
+    } finally {
+      setDescargando(false)
     }
-
-    /* ── Cabecera ── */
-    .header {
-      background: #8B0000;
-      border-radius: 12px 12px 0 0;
-      padding: 24px 28px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .logo { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: 2px; }
-    .logo span { color: #00BCD4; }
-    .logo-sub { font-size: 11px; color: rgba(255,255,255,0.55); margin-top: 2px; }
-    .badge-confirmada {
-      background: rgba(34,197,94,0.2);
-      border: 1px solid rgba(34,197,94,0.5);
-      border-radius: 20px;
-      padding: 5px 14px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #22c55e;
-    }
-
-    /* ── Cuerpo ── */
-    .body {
-      border: 1px solid #e5e5e5;
-      border-top: none;
-      border-radius: 0 0 12px 12px;
-      padding: 28px;
-    }
-
-    /* N° reserva */
-    .nro-box {
-      background: #f8f8f8;
-      border: 1px solid #e5e5e5;
-      border-radius: 8px;
-      padding: 14px 18px;
-      margin-bottom: 22px;
-    }
-    .nro-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #999; margin-bottom: 4px; }
-    .nro-value { font-size: 20px; font-weight: 700; color: #8B0000; letter-spacing: 2px; }
-
-    /* Secciones */
-    .section { margin-bottom: 20px; }
-    .section-title {
-      font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
-      color: #999; font-weight: 700; margin-bottom: 10px;
-      padding-bottom: 6px; border-bottom: 1px solid #f0f0f0;
-    }
-    .row {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 13.5px; padding: 5px 0;
-    }
-    .row-label { color: #777; }
-    .row-value { font-weight: 600; color: #111; text-align: right; }
-
-    /* Monto */
-    .monto-box {
-      background: #fffbf0;
-      border: 1px solid #f3d08a;
-      border-radius: 8px;
-      padding: 16px 18px;
-      display: flex; justify-content: space-between; align-items: center;
-      margin: 20px 0;
-    }
-    .monto-label { font-size: 13px; color: #999; }
-    .monto-value { font-size: 26px; font-weight: 700; color: #b45309; }
-
-    /* Footer */
-    .footer {
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid #f0f0f0;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .confirmado-label { font-size: 10px; color: #aaa; margin-bottom: 2px; }
-    .confirmado-value { font-size: 12px; color: #777; }
-    .footer-nota {
-      font-size: 10px; color: #bbb; text-align: right; max-width: 200px; line-height: 1.5;
-    }
-
-    /* Pie de página */
-    .pie {
-      margin-top: 32px;
-      text-align: center;
-      font-size: 10px;
-      color: #ccc;
-      letter-spacing: 0.03em;
-    }
-
-    @media print {
-      body { padding: 20px; }
-      @page { margin: 15mm; }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Cabecera -->
-  <div class="header">
-    <div>
-      <div class="logo">SPORT<span>IKA</span></div>
-      <div class="logo-sub">Plataforma Deportiva — Cochabamba</div>
-    </div>
-    <div class="badge-confirmada">✓ Confirmada</div>
-  </div>
-
-  <!-- Cuerpo -->
-  <div class="body">
-
-    <!-- N° Reserva -->
-    <div class="nro-box">
-      <div class="nro-label">N° de Reserva</div>
-      <div class="nro-value">${esc(r.nro)}</div>
-    </div>
-
-    <!-- Datos del usuario -->
-    <div class="section">
-      <div class="section-title">Datos del Usuario</div>
-      <div class="row">
-        <span class="row-label">Nombre</span>
-        <span class="row-value">${esc(usuario.nombre)}</span>
-      </div>
-      <div class="row">
-        <span class="row-label">Email</span>
-        <span class="row-value">${esc(usuario.email)}</span>
-      </div>
-    </div>
-
-    <!-- Detalle de la reserva -->
-    <div class="section">
-      <div class="section-title">Detalle de la Reserva</div>
-      <div class="row">
-        <span class="row-label">Empresa</span>
-        <span class="row-value">${esc(r.empresa)}</span>
-      </div>
-      <div class="row">
-        <span class="row-label">Cancha</span>
-        <span class="row-value">${esc(r.cancha)}</span>
-      </div>
-      <div class="row">
-        <span class="row-label">Deporte</span>
-        <span class="row-value">${esc(r.deporte)}</span>
-      </div>
-      <div class="row">
-        <span class="row-label">Fecha</span>
-        <span class="row-value">${esc(r.fecha)}</span>
-      </div>
-      <div class="row">
-        <span class="row-label">Horario</span>
-        <span class="row-value">${esc(r.horaInicio)} – ${esc(r.horaFin)}</span>
-      </div>
-    </div>
-
-    <!-- Monto -->
-    <div class="monto-box">
-      <span class="monto-label">Monto pagado</span>
-      <span class="monto-value">Bs. ${esc(montoBs(r.monto))}</span>
-    </div>
-
-    <!-- Footer del comprobante -->
-    <div class="footer">
-      <div>
-        <div class="confirmado-label">Confirmado por</div>
-        <div class="confirmado-value">${esc(r.confirmadoPor)} &nbsp;·&nbsp; ${esc(r.fechaConfirmacion)}</div>
-      </div>
-      <div class="footer-nota">
-        Este documento es un comprobante digital generado por la plataforma Sportika.
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Pie -->
-  <div class="pie">sportika.bo &nbsp;·&nbsp; Cochabamba, Bolivia &nbsp;·&nbsp; ${new Date().getFullYear()}</div>
-
-  <script>
-    window.onload = function() { window.print(); }
-  </script>
-</body>
-</html>`
-
-    const ventana = window.open('', '_blank', 'width=700,height=900')
-    ventana.document.write(html)
-    ventana.document.close()
   }
 
   return (
@@ -1003,8 +805,9 @@ export default function MiPerfil() {
                   className="btn btn-outline btn-sm"
                   style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px' }}
                   onClick={() => descargarComprobante(comprobante)}
+                  disabled={descargando}
                 >
-                  ⬇️ Descargar
+                  {descargando ? 'Preparando…' : '⬇️ Descargar'}
                 </button>
               </div>
 

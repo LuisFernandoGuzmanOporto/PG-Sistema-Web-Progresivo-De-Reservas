@@ -41,7 +41,7 @@ export const bs = (n) => 'Bs. ' + montoBs(n || 0)
 export const num = (n) => String(n ?? 0).replace('.', ',')
 
 // Solo lo que las fuentes estándar del PDF pueden escribir (Latin-1)
-const limpio = (s) => String(s ?? '')
+export const limpio = (s) => String(s ?? '')
   .replace(/[–—]/g, '-').replace(/[•]/g, '·').replace(/[‘’]/g, "'")
   .replace(/[“”]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF]/g, '').trim()
 
