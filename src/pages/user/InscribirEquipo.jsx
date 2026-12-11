@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { digitosDe, errorEnTelefono, errorEnNombre, errorEnNombreDeAlgo } from '../../lib/validaciones'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import { useAuth } from '../../lib/auth'
 import NoEncontrado from '../../components/NoEncontrado'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
@@ -39,6 +40,8 @@ const gridJugador = (config) =>
 export default function InscribirEquipo() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // Inscribir suma puntos en la base; sin recargar, la cabecera seguía igual
+  const { recargarPerfil } = useAuth()
 
   const torneo = torneoPorId(id)
 
@@ -296,6 +299,7 @@ export default function InscribirEquipo() {
     })
     setEquipoId(e.id)
     setSubmitted(true)
+    recargarPerfil?.()
   }
 
   /**
