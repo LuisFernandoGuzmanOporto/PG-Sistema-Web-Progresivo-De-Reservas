@@ -6,7 +6,8 @@ import { hayBase, entrarComo, CUENTAS, SPORT_CENTER } from './conexion.js'
 //
 // El administrador crea un torneo cuyas inscripciones cerraron ayer. Un
 // cliente ya no puede inscribir su equipo; el organizador sí puede anotar uno
-// tarde. El torneo de prueba se borra al final, con sus equipos.
+// tarde. El torneo de prueba se borra al final, con sus equipos y el aviso
+// que generó.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const dia = (desplazamiento) => {
@@ -30,6 +31,10 @@ describe.skipIf(!hayBase)('Fecha límite de inscripción', () => {
 
   afterAll(async () => {
     if (torneo) await pedro.sb.from('torneos').delete().eq('id', torneo.id)
+    // Al anotar el equipo, la base le avisa al complejo «Un equipo se
+    // inscribió». Sin borrarlo, cada corrida le dejaba al administrador de
+    // Sport Center un aviso de un torneo que ya no existe.
+    await pedro.sb.from('notificaciones').delete().like('detalle', '%Torneo de prueba PI-33%')
   })
 
   it('PI-33 · pasada la fecha límite, un cliente ya no inscribe su equipo; el organizador sí puede anotar uno', async () => {
