@@ -27,8 +27,8 @@ function formatHorario(e) {
 const iconDeporte = (d) => {
   const map = {
     'Futbol': '⚽', 'Futbol 5': '⚽', 'Wally': '🎾',
-    'Basquetbol': '🏀', 'Voleibol': '🏐', 'Padel': '🏸',
-    'Fútbol': '⚽', 'Básquetbol': '🏀', 'Pádel': '🏸',
+    'Basquetbol': '🏀', 'Voleibol': '🏐', 'Padel': '🏓',
+    'Fútbol': '⚽', 'Básquetbol': '🏀', 'Pádel': '🏓',
   }
   return map[d] || '🏃'
 }

@@ -36,7 +36,7 @@ const FEATURES = [
 
 // Los deportes que el sistema maneja hoy. Si se agrega uno nuevo,
 // se agrega aqui y en las canchas de datos.js.
-const SPORTS = ['⚽ Fútbol', '🏸 Wally', '🎯 Pádel', '🏀 Básquetbol', '🏐 Voleibol', '🎾 Tenis']
+const SPORTS = ['⚽ Fútbol', '🎾 Wally', '🏓 Pádel', '🏀 Básquetbol', '🏐 Voleibol', '🎾 Tenis']
 
 export default function LandingPage() {
   const navigate = useNavigate()

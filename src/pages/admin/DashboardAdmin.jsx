@@ -64,7 +64,7 @@ export default function DashboardAdmin() {
       up: null, icon: '📅' },
     { label: 'Ingresos del mes', value: 'Bs. ' + montoBs(EST.ingresoMes),
       change: cuantas(EST.totalReservas, 'reserva') + (EST.totalReservas === 1 ? ' confirmada' : ' confirmadas')
-        + (EST.horasDeTorneo ? ' · ' + EST.horasDeTorneo + ' jornadas de torneo' : ''),
+        + (EST.horasDeTorneo ? ' · ' + EST.horasDeTorneo + (EST.horasDeTorneo === 1 ? ' jornada de torneo' : ' jornadas de torneo') : ''),
       up: null, icon: '💰' },
     { label: 'Canchas publicadas', value: String(canchas.length),
       change: canchas.filter(c => c.disponible).length + ' disponibles',

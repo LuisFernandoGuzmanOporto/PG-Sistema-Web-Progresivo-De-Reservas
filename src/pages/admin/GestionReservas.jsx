@@ -49,6 +49,10 @@ export function GestionReservas() {
 
     setReservas(prev => prev.map(x => x.id === r.id
       ? { ...x, estado: nuevoEstado, atendidoPor: USUARIO_ACTUAL.nombre } : x))
+    // También en la lista compartida: el Dashboard seguía diciendo «1 pago
+    // pendiente» hasta recargar la página
+    const compartida = reservasDeEmpresa(SESION.empresaId).find(x => x.id === r.id)
+    if (compartida) Object.assign(compartida, { estado: nuevoEstado, atendidoPor: USUARIO_ACTUAL.nombre })
     setComprob(null)
 
     const accion = nuevoEstado === 'confirmada' ? 'Confirmó una reserva' : 'Rechazó una reserva'
@@ -137,7 +141,7 @@ export function GestionReservas() {
       <div className="stats-grid" style={{ marginBottom: 20 }}>
         {[
           { label: 'Por revisar',       value: pendientes.length,          icon: '⏳' },
-          { label: 'Confirmadas hoy',   value: confirmadasHoy.length,      icon: '✅' },
+          { label: 'Confirmadas para hoy',   value: confirmadasHoy.length,      icon: '✅' },
           { label: 'Rechazadas',        value: rechazadas.length,          icon: '✕'  },
           { label: 'Ingreso de hoy',    value: 'Bs. ' + montoBs(ingresoConfirmado), icon: '💰' },
         ].map(s => (
@@ -291,7 +295,8 @@ export function GestionReservas() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               {[
                 ['Cancha', comprobante.cancha],
-                ['Precio de lista', 'Bs. ' + montoBs(canchas.find(c => c.nombre === comprobante.cancha)?.precio)],
+                // Es el precio de UNA hora: «Precio de lista Bs. 90» en una reserva de 2 h confundía
+                ['Precio por hora', 'Bs. ' + montoBs(canchas.find(c => c.nombre === comprobante.cancha)?.precio)],
                 ['Fecha', comprobante.fecha],
                 ['Horario', comprobante.horaInicio + ' - ' + comprobante.horaFin],
               ].map(([k, v]) => (

@@ -254,6 +254,7 @@ export default function MiCuenta() {
     <Layout role={LAYOUT_DE[rol] || 'user'}>
       {acomodando && (
         <AcomodarFoto archivo={acomodando.archivo} forma={acomodando.campo === 'logo' ? 'logo' : 'portada'}
+          nombre={comp.nombre} zona={comp.zona}
           onCancelar={() => setAcomodando(null)}
           onListo={(f) => { const { campo } = acomodando; setAcomodando(null); elegirImagen(campo, f) }} />
       )}
@@ -461,7 +462,7 @@ export default function MiCuenta() {
                 <p style={{ color: '#888', fontSize: '0.78rem', marginBottom: 10 }}>
                   Va en la cabecera de tu ficha.
                 </p>
-                <Imagen ruta={comp.logo} texto="el logo" fondoBlanco limite="hasta 20 MB; al elegirlo podrás acomodarlo."
+                <Imagen ruta={comp.logo} texto="el logo" fondoBlanco ayuda="Cuadrado, 512 × 512 px." limite="hasta 20 MB; al elegirlo podrás acomodarlo."
                   cargando={subiendo === 'logo'} bloqueado={Boolean(subiendo)}
                   onElegir={a => paraAcomodar('logo', a)} />
               </div>
@@ -470,7 +471,7 @@ export default function MiCuenta() {
                 <p style={{ color: '#888', fontSize: '0.78rem', marginBottom: 10 }}>
                   Es la portada que ven en la lista de complejos.
                 </p>
-                <Imagen ruta={comp.foto} texto="una foto" ancha limite="hasta 20 MB; al elegirla podrás acomodarla."
+                <Imagen ruta={comp.foto} texto="una foto" ancha ayuda="Horizontal, 1200 × 600 px." limite="hasta 20 MB; al elegirla podrás acomodarla."
                   cargando={subiendo === 'foto'} bloqueado={Boolean(subiendo)}
                   onElegir={a => paraAcomodar('foto', a)} />
               </div>

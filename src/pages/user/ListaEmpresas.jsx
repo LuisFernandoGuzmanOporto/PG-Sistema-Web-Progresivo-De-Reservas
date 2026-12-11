@@ -25,7 +25,7 @@ const DEPORTE_COLORES = {
 }
 
 /**
- * La portada de la tarjeta. Siempre mide lo mismo (160 px de alto), haya foto
+ * La portada de la tarjeta. Siempre tiene la misma forma (2 × 1), haya foto
  * o no, así ninguna tarjeta se descuadra:
  *  · con foto: la foto llena todo el recuadro y se recorta al centro
  *    (object-fit: cover), sea vertical, horizontal o chica;
@@ -41,7 +41,10 @@ function Portada({ empresa }) {
 
   return (
     <div style={{
-      height: 160, flexShrink: 0, position: 'relative', overflow: 'hidden',
+      // La misma forma (2 de ancho por 1 de alto) con que el dueño la recortó
+      // en AcomodarFoto: se ve exactamente la parte que eligió. Antes medía
+      // 160 px de alto fijo y en pantallas anchas se perdía arriba y abajo.
+      aspectRatio: '2 / 1', flexShrink: 0, position: 'relative', overflow: 'hidden',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: `radial-gradient(circle at 50% 40%, ${color}33 0%, #1f1f1f 70%)`,
       borderBottom: '1px solid #2a2a2a',

@@ -527,10 +527,13 @@ export default function EmpresaDetalle() {
       <div className="card" style={{ marginBottom:24, overflow:'hidden' }}>
         {/* Info superior */}
         <div className="ficha-cabecera" style={{ display:'flex', gap:0 }}>
-          <div className="ficha-imagen" style={{ width:160, minHeight:150, background:'#222', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, borderRight:'1px solid #2a2a2a', overflow:'hidden' }}>
+          {/* El logo va entero y sobre blanco, como lo acomodó el dueño
+              (AcomodarFoto): antes se recortaba para llenar el recuadro y en
+              el celular, que es ancho, se perdían los costados del logo */}
+          <div className="ficha-imagen" style={{ width:160, minHeight:150, background: empresa.logo ? '#fff' : '#222', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, borderRight:'1px solid #2a2a2a', overflow:'hidden' }}>
             {empresa.logo || empresa.foto
               ? <img src={urlPublica(empresa.logo || empresa.foto)} alt={empresa.nombre}
-                  style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                  style={{ width:'100%', height:'100%', objectFit: empresa.logo ? 'contain' : 'cover' }} />
               : <span style={{ fontSize:'3.5rem' }}>{empresa.emoji}</span>}
           </div>
           <div style={{ padding:'18px 22px', flex:1, minWidth:0 }}>

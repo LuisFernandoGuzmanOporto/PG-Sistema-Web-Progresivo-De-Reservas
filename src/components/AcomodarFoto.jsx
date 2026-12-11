@@ -13,6 +13,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 // 3 a 5 MB queda en unos 150 KB, y la lista de complejos carga más rápido.
 //
 // No usa ninguna librería: arrastrar, acercar y recortar son pocas cuentas.
+//
+// Debajo del recuadro va una vista previa de cómo lo verán los clientes (la
+// tarjeta de la lista para la foto; la cabecera de la ficha para el logo) y la
+// medida final en píxeles, por si el dueño prefiere preparar la imagen antes
+// (pedido de Fernando, diciembre 2026).
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Las dos formas que se usan hoy. */
@@ -24,6 +29,7 @@ export const FORMAS = {
     entera: false, boton: 'Usar esta foto',
     titulo: 'Acomoda la foto del complejo',
     ayuda: 'Así se verá en la lista de complejos. Arrastra la foto para elegir qué parte se ve: las canchas, la entrada o la fachada.',
+    medida: 'Medida final: 1200 × 600 px, horizontal (el doble de ancho que de alto). Sirve cualquier foto desde 800 × 400 px: aquí eliges qué parte se ve.',
   },
   // El logo, cuadrado, adentro de la ficha del complejo
   logo: {
@@ -33,12 +39,22 @@ export const FORMAS = {
     entera: true, boton: 'Usar este logo',
     titulo: 'Acomoda el logo',
     ayuda: 'Así se verá en la ficha de tu complejo. Deja el logo entero y centrado.',
+    medida: 'Medida final: 512 × 512 px, cuadrado. Sirve cualquier imagen desde 256 × 256 px; si tu logo no es cuadrado, queda entero con bordes blancos.',
   },
 }
 
 const ZOOM_MAX = 4
 
-export default function AcomodarFoto({ archivo, forma = 'portada', onListo, onCancelar }) {
+/** La misma imagen del recuadro, achicada para la vista previa. */
+function Reflejo({ img, pos, anchoFoto, altoFoto, k }) {
+  return (
+    <img src={img.src} alt="" draggable={false}
+      style={{ position: 'absolute', left: pos.x * k, top: pos.y * k, width: anchoFoto * k, height: altoFoto * k,
+        maxWidth: 'none', pointerEvents: 'none' }} />
+  )
+}
+
+export default function AcomodarFoto({ archivo, forma = 'portada', nombre, zona, onListo, onCancelar }) {
   const f = FORMAS[forma] || FORMAS.portada
   const marco = useRef(null)
   const arrastre = useRef(null)
@@ -218,6 +234,49 @@ export default function AcomodarFoto({ archivo, forma = 'portada', onListo, onCa
         <p style={{ color: '#555', fontSize: '0.72rem', marginTop: 6 }}>
           Arrastra la foto con el dedo o el mouse · acerca o aleja con la barra
         </p>
+
+        {/* La medida, para quien prefiere preparar la imagen antes */}
+        <p style={{ color: '#888', fontSize: '0.75rem', lineHeight: 1.5, marginTop: 10, padding: '8px 12px',
+          background: 'rgba(255,255,255,0.03)', border: '1px solid #2a2a2a', borderRadius: 8 }}>
+          📐 {f.medida}
+          {img && <> Tu imagen mide {img.naturalWidth} × {img.naturalHeight} px.</>}
+        </p>
+
+        {/* Vista previa: lo mismo que verán los clientes */}
+        {img && (
+          <div style={{ marginTop: 14 }}>
+            <p style={{ color: '#666', fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase',
+              letterSpacing: '0.05em', marginBottom: 8 }}>
+              {forma === 'logo' ? 'Así se verá en la ficha de tu complejo' : 'Así se verá en la lista de complejos'}
+            </p>
+            {forma === 'logo' ? (
+              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #2a2a2a', borderRadius: 12,
+                overflow: 'hidden', background: '#1a1a1a', maxWidth: 360 }}>
+                <div style={{ width: 96, height: 96, flexShrink: 0, position: 'relative', overflow: 'hidden',
+                  background: '#fff', borderRight: '1px solid #2a2a2a' }}>
+                  <Reflejo img={img} pos={pos} anchoFoto={anchoFoto} altoFoto={altoFoto} k={96 / anchoMarco} />
+                </div>
+                <div style={{ padding: '10px 14px', minWidth: 0 }}>
+                  <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.2rem', color: '#f5f5f5', lineHeight: 1.1,
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre || 'Tu complejo'}</p>
+                  <p style={{ color: '#555', fontSize: '0.72rem' }}>{zona || 'Tu zona'}</p>
+                </div>
+              </div>
+            ) : (
+              <div style={{ width: Math.min(anchoMarco, 280), border: '1px solid #2a2a2a', borderRadius: 12,
+                overflow: 'hidden', background: '#1a1a1a' }}>
+                <div style={{ width: '100%', aspectRatio: '2 / 1', position: 'relative', overflow: 'hidden', background: '#111' }}>
+                  <Reflejo img={img} pos={pos} anchoFoto={anchoFoto} altoFoto={altoFoto} k={Math.min(anchoMarco, 280) / anchoMarco} />
+                </div>
+                <div style={{ padding: '8px 12px' }}>
+                  <p style={{ fontSize: '0.85rem', fontWeight: 700, color: '#f5f5f5',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nombre || 'Tu complejo'}</p>
+                  <p style={{ color: '#555', fontSize: '0.7rem' }}>{zona || 'Tu zona'}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {pequena && (
           <p role="status" style={{ color: '#f59e0b', fontSize: '0.78rem', lineHeight: 1.5, marginTop: 10 }}>

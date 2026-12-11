@@ -40,6 +40,8 @@ export default function GestionCalificaciones() {
   const sinResponder = hilo.filter(c => !mismo(c.autor_id, SESION.usuarioId) && !respondidos.has(String(c.id))).length
 
   const promedio = promedioEstrellas(calificaciones)
+  // Con coma, como en la ficha que ve el cliente
+  const promedioTexto = String(promedio).replace('.', ',')
   const distribucion = [5,4,3,2,1].map(e => ({
     estrella: e,
     cantidad: calificaciones.filter(c => c.estrellas === e).length,
@@ -55,7 +57,7 @@ export default function GestionCalificaciones() {
       {/* Estrellas */}
       <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 24, marginBottom: 24, background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 14, padding: 24 }}>
         <div style={{ textAlign: 'center', paddingRight: 28, borderRight: '1px solid #2a2a2a' }}>
-          <p style={{ fontFamily: 'Bebas Neue', fontSize: '4.5rem', color: '#f59e0b', lineHeight: 1, marginBottom: 6 }}>{promedio}</p>
+          <p style={{ fontFamily: 'Bebas Neue', fontSize: '4.5rem', color: '#f59e0b', lineHeight: 1, marginBottom: 6 }}>{promedioTexto}</p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 3, marginBottom: 8 }}>
             {[1,2,3,4,5].map(n => (
               <span key={n} style={{ fontSize: 22, color: n <= Math.round(promedio) ? '#f59e0b' : '#2a2a2a' }}>★</span>
@@ -85,7 +87,7 @@ export default function GestionCalificaciones() {
       {/* De a cuatro en la computadora; en el celular, de a dos */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 14, marginBottom: 24 }}>
         {[
-          { label: 'Promedio',           valor: promedio + ' ★',                                    color: '#f59e0b', emoji: '⭐' },
+          { label: 'Promedio',           valor: promedioTexto + ' ★',                                    color: '#f59e0b', emoji: '⭐' },
           { label: 'Votos de 4 y 5',     valor: calificaciones.filter(c => c.estrellas >= 4).length, color: '#22c55e', emoji: '👍' },
           { label: 'Votos de 1 y 2',     valor: calificaciones.filter(c => c.estrellas <= 2).length, color: '#ef4444', emoji: '👎' },
           { label: 'Comentarios sin responder', valor: sinResponder,                               color: '#00BCD4', emoji: '💬' },

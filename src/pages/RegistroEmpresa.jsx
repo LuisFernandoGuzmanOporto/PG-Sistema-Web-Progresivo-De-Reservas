@@ -184,6 +184,7 @@ export default function RegistroEmpresa() {
 
       {acomodando && (
         <AcomodarFoto archivo={acomodando.archivo} forma={acomodando.tipo === 'logo' ? 'logo' : 'portada'}
+          nombre={nombre.trim()} zona={zona}
           onListo={imagenAcomodada} onCancelar={() => setAcomodando(null)} />
       )}
 
@@ -268,7 +269,7 @@ export default function RegistroEmpresa() {
                       ) : (
                         <>
                           <span style={{ fontSize: '1.8rem', marginBottom: 4 }}>🏢</span>
-                          <span style={{ fontSize: '0.72rem', color: '#555', textAlign: 'center', padding: '0 8px' }}>Subir logo<br/>(cuadrado)</span>
+                          <span style={{ fontSize: '0.72rem', color: '#555', textAlign: 'center', padding: '0 8px' }}>Subir logo<br/>(cuadrado, 512 × 512 px)</span>
                         </>
                       )}
                     </div>
@@ -294,7 +295,7 @@ export default function RegistroEmpresa() {
                       ) : (
                         <>
                           <span style={{ fontSize: '1.8rem', marginBottom: 4 }}>📸</span>
-                          <span style={{ fontSize: '0.72rem', color: '#555', textAlign: 'center', padding: '0 8px' }}>Foto del lugar<br/>(opcional)</span>
+                          <span style={{ fontSize: '0.72rem', color: '#555', textAlign: 'center', padding: '0 8px' }}>Foto del lugar<br/>(horizontal, 1200 × 600 px · opcional)</span>
                         </>
                       )}
                     </div>
