@@ -23,7 +23,9 @@ export default function Torneos() {
   // ni de ver como habia quedado.
   const enJuego = TORNEOS
     .filter(t => t.estado === 'en_curso' || t.estado === 'finalizado')
-    .sort((a, b) => (a.estado === b.estado ? 0 : a.estado === 'en_curso' ? -1 : 1))
+    // Los que se juegan primero; después, los terminados del más reciente al más viejo
+    .sort((a, b) => (a.estado === b.estado ? 0 : a.estado === 'en_curso' ? -1 : 1)
+      || (b.fechaInicioISO || '').localeCompare(a.fechaInicioISO || ''))
   const misTorneos    = torneosCreadosPor()
   const participacion = torneosDondeParticipa()
   const [tab, setTab] = useState('disponibles')
@@ -63,6 +65,20 @@ export default function Torneos() {
           <div style={{ padding: '10px 14px', background: 'rgba(0,188,212,0.06)', border: '1px solid rgba(0,188,212,0.15)', borderRadius: 10, marginBottom: 20 }}>
             <p style={{ color: '#00BCD4', fontSize: '0.82rem' }}>🏅 Únete a la Competencia — Estos son los torneos donde puedes inscribir tu equipo y competir.</p>
           </div>
+          {/* Sin torneos abiertos la pestaña quedaba en blanco debajo del aviso */}
+          {disponibles.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-state-icon">🏅</div>
+              <h3>Ahora no hay torneos con inscripciones abiertas</h3>
+              <p>Puedes ver cómo van o cómo terminaron los demás, u organizar el tuyo.</p>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 16 }}>
+                {enJuego.length > 0 && (
+                  <button className="btn btn-outline" onClick={() => setTab('enjuego')}>Ver en juego y terminados</button>
+                )}
+                <button className="btn btn-primary" onClick={() => setShowCrear(true)}>+ Crear un torneo</button>
+              </div>
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
             {disponibles.map(t => (
               <div key={t.id} className="card">

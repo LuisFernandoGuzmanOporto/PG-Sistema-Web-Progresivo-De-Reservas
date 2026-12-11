@@ -41,7 +41,7 @@ export default function TabCalificaciones({ calificaciones, promedio, distribuci
       <div style={{ display:'grid', gridTemplateColumns:'auto 1fr', gap:24, marginBottom:16, background:'#1a1a1a', border:'1px solid #2a2a2a', borderRadius:14, padding:24 }}>
 
         <div style={{ textAlign:'center', paddingRight:24, borderRight:'1px solid #2a2a2a' }}>
-          <p style={{ fontFamily:'Bebas Neue', fontSize:'4rem', color:'#f59e0b', lineHeight:1, marginBottom:4 }}>{promedio}</p>
+          <p style={{ fontFamily:'Bebas Neue', fontSize:'4rem', color:'#f59e0b', lineHeight:1, marginBottom:4 }}>{String(promedio).replace('.', ',')}</p>
           <div style={{ display:'flex', justifyContent:'center', gap:3, marginBottom:6 }}>
             {[1,2,3,4,5].map(n => (
               <span key={n} style={{ fontSize:20, color: n <= Math.round(promedio) ? '#f59e0b' : '#333' }}>★</span>

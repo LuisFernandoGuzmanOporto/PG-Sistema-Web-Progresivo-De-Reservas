@@ -119,6 +119,8 @@ export default function EmpresaDetalle() {
   const soyDelComplejo = mismo(SESION.empresaId, id)
 
   const promedio = calcPromedio(calificaciones)
+  // Con coma decimal, como el resto de la aplicación («3,5»)
+  const promedioTexto = String(promedio).replace('.', ',')
   const distribucion = [5,4,3,2,1].map(e => ({
     estrella: e,
     cantidad: calificaciones.filter(c => c.estrellas === e).length,
@@ -543,7 +545,7 @@ export default function EmpresaDetalle() {
                   <span key={n} style={{ fontSize:15, color: n <= Math.round(promedio) ? '#f59e0b' : '#2a2a2a', lineHeight:1 }}>★</span>
                 ))}
               </div>
-              <span style={{ fontFamily:'Bebas Neue', fontSize:'1rem', color:'#f59e0b' }}>{promedio}</span>
+              <span style={{ fontFamily:'Bebas Neue', fontSize:'1rem', color:'#f59e0b' }}>{promedioTexto}</span>
               <span style={{ fontSize:'0.72rem', color:'#555' }}>({calificaciones.length} calificaci{calificaciones.length !== 1 ? 'ones' : 'ón'})</span>
             </div>
 
@@ -638,7 +640,7 @@ export default function EmpresaDetalle() {
           { key:'entrenamientos',  label:'Entrenamientos (' + entrenamientosBase.length + ')' },
           { key:'partidos',        label:'Partidos (' + partidosState.length + ')' },
           { key:'recompensas',     label:'Recompensas (' + recompensas.length + ')' },
-          { key:'calificaciones',  label:'★ ' + promedio + ' (' + calificaciones.length + ')' },
+          { key:'calificaciones',  label:'★ ' + promedioTexto + ' (' + calificaciones.length + ')' },
         ].map(t => (
           <button key={t.key} onClick={() => setTab(t.key)} style={{
             padding:'12px 20px', background:tab===t.key?'rgba(139,0,0,0.2)':'transparent',
