@@ -8,7 +8,9 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
-         tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo } from '../../lib/torneo'
+         tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo,
+         instanteBolivia } from '../../lib/torneo'
+import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
          cerrarTorneo } from '../../lib/guardar'
@@ -284,9 +286,14 @@ export default function TorneoMesa() {
     if (idsDeLlave[p.llave]) return idsDeLlave[p.llave]
     if (!p.equipo1_id || !p.equipo2_id) return null
 
+    // Con calendario por rondas, la llave nace con el día y la hora que le
+    // tocan («Cuartos de final 3» → el tercer turno de los cuartos)
+    const turno = horarioDeLlave(TORNEO.calendarioRondas, p.llave, TORNEO.horasPorPartido)
     const r = await asegurarPartidoDeLlave({
       torneoId: TORNEO.id, llave: p.llave, fase: p.fase,
       equipoAId: p.equipo1_id, equipoBId: p.equipo2_id,
+      canchaId: turno ? (TORNEO.solicitud?.cancha_id || null) : null,
+      fechaHora: turno ? instanteBolivia(turno.fecha, turno.hora) : null,
     })
     if (r.error) { registrarAccion('No se guardó el cambio. ' + r.error); return null }
 

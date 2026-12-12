@@ -13,6 +13,20 @@ import { recargarPartidosDeTorneo } from '../../lib/carga'
 import NoEncontrado from '../../components/NoEncontrado'
 import EventosPartido from './torneo/EventosPartido'
 import { MarcaEnJuego, AvisoProvisional } from './torneo/MarcaEnJuego'
+import { horarioDeLlave } from '../../lib/calendario'
+import { diaConFecha } from '../../lib/fecha'
+
+/** «sáb 19 dic · 10:00»: cuándo se juega una llave que todavía no empezó. */
+function CuandoSeJuega({ torneo, llave, estado }) {
+  if (estado === 'finalizado' || estado === 'en_vivo' || estado === 'suspendido') return null
+  // Si el partido ya existe con su hora (la primera ronda se programa al
+  // sortear), esa manda; si no, la que le toca según el calendario
+  const guardado = (torneo?.partidos || []).find(p => p.llave === llave && p.fecha && p.hora)
+  const t = guardado ? { fecha: guardado.fecha, hora: guardado.hora }
+    : horarioDeLlave(torneo?.calendarioRondas, llave, torneo?.horasPorPartido)
+  if (!t) return null
+  return <p style={{ fontSize: '0.68rem', color: '#9be7f0', marginTop: 4 }}>🕐 {diaConFecha(t.fecha)} · {t.hora}</p>
+}
 
 /**
  * Una linea del cuadro: un equipo de una llave.
@@ -500,6 +514,7 @@ export default function TorneoEnVivo() {
                             </p>
                             <FilaLlave llave={l} lado={1} />
                             <FilaLlave llave={l} lado={2} />
+                            <CuandoSeJuega torneo={TORNEO} llave={l.llave} estado={l.estado} />
                           </div>
                         )
                       })}
@@ -520,6 +535,7 @@ export default function TorneoEnVivo() {
                     <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderLeft: '3px solid #cd7f32', borderRadius: 10, padding: '10px 12px' }}>
                       <FilaLlave llave={tercerPuesto} lado={1} />
                       <FilaLlave llave={tercerPuesto} lado={2} />
+                      <CuandoSeJuega torneo={TORNEO} llave="Tercer puesto" estado={tercerPuesto.estado} />
                     </div>
                   </div>
                 </div>

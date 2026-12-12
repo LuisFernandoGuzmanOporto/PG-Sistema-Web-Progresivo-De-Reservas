@@ -13,7 +13,8 @@ import {
 } from '../../lib/datos'
 import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
          guardarQRTorneo } from '../../lib/guardar'
-import { jornadasDelTorneo, DIAS_SEMANA, costoDelTorneo, diasEnElRango, horarioDeJuego } from '../../lib/jornadas'
+import { jornadasDelTorneo, horarioDeJuego } from '../../lib/jornadas'
+import CalendarioPorRondas, { problemasDelCalendario, VerCalendario } from '../../components/CalendarioPorRondas'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
@@ -127,7 +128,7 @@ export default function GestionTorneos() {
   const FORM_VACIO = {
     nombre: '', deporte: primerDeporte, cancha: canchas.find(c => c.deporte === primerDeporte)?.nombre || '',
     formato: cfgPrimero?.formatos?.[0] || 'Grupos + Eliminación',
-    inicio: '', fin: '', limite: '',
+    inicio: '', limite: '',
     maxEquipos: '8',
     jugadores: String(jugPrimero.titulares),
     // Cuantos hay que anotar para que la inscripcion valga, y cuantos como
@@ -138,9 +139,10 @@ export default function GestionTorneos() {
     setsParaGanar: String(cfgPrimero?.setsParaGanar ?? ''),
     precio: '', descripcion: '',
     premio1: '', premio2: '', premio3: '',
-    // Que dias y a que hora se juega. Sin esto la cancha no queda tomada y
-    // alguien podria reservarla justo encima de una jornada del torneo.
-    dias: [], horaInicio: '', horaFin: '',
+    // Calendario por rondas (src/lib/calendario.js): qué días de la semana,
+    // a qué hora empiezan y cuánto dura cada partido. Las fechas de cada
+    // etapa y la de fin salen del calendario.
+    dias: [], horaInicio: '09:00', horasPorPartido: 1,
   }
   const [form, setForm]       = useState(FORM_VACIO)
   const [errores, setErrores] = useState({})
@@ -165,31 +167,19 @@ export default function GestionTorneos() {
     setErrores(er => ({ ...er, [campo]: null }))
   }
 
-  // Al cambiar las fechas, el dia marcado que ya no cae en el rango se
-  // desmarca solo y se dice cual.
-  const [avisoDias, setAvisoDias] = useState(null)
-  const cambiarFecha = (campo) => (e) => {
-    const nuevo = { ...form, [campo]: e.target.value }
-    const caen = diasEnElRango(nuevo.inicio, nuevo.fin)
-    const fuera = form.dias.filter(d => !caen.includes(d))
-    setAvisoDias(fuera.length
-      ? `Se desmarcó ${fuera.map(nombreDia).join(', ')}: no cae${fuera.length > 1 ? 'n' : ''} entre esas fechas.`
-      : null)
-    setForm({ ...nuevo, dias: form.dias.filter(d => caen.includes(d)) })
-    setErrores(er => ({ ...er, [campo]: null }))
+  // Los días de juego de cada etapa con sus horas (CalendarioPorRondas)
+  const [calendario, setCalendario] = useState([])
+  const cambiarCampo = (campo, valor) => {
+    setForm(f => ({ ...f, [campo]: valor }))
+    setErrores(er => ({ ...er, [campo]: null, calendario: null }))
   }
-  const diasDisponibles = diasEnElRango(form.inicio, form.fin)
   const atiende = horarioDeJuego(empresa, canchas.find(c => c.nombre === form.cancha))
-  const ddmm = (iso) => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''
 
   const abrirCrear = () => {
     setForm(FORM_VACIO); setErrores({}); setQr(null)
     setErrorQR(null); setErrorCrear(null); setShowModal(true)
   }
 
-  const alternarDia = (d) => setForm(f => ({
-    ...f, dias: f.dias.includes(d) ? f.dias.filter(x => x !== d) : [...f.dias, d],
-  }))
 
   const elegirQR = (archivo) => {
     if (!archivo) return
@@ -219,8 +209,6 @@ export default function GestionTorneos() {
     else if (form.inicio && form.limite > form.inicio) e.limite = 'La inscripción debe cerrar antes de que empiece el torneo.'
     if (!form.inicio) e.inicio = 'Elige la fecha en que empieza el torneo.'
     else if (form.inicio < hoy) e.inicio = 'La fecha de inicio ya pasó. Elige una fecha desde hoy.'
-    if (!form.fin) e.fin = 'Elige la fecha en que termina el torneo.'
-    else if (form.inicio && form.fin < form.inicio) e.fin = 'La fecha de fin no puede ser anterior a la de inicio.'
 
     const max = Number(form.maxEquipos)
     if (!form.maxEquipos) e.maxEquipos = 'Escribe cuántos equipos pueden participar.'
@@ -240,12 +228,14 @@ export default function GestionTorneos() {
     if (!form.jugadoresMax || maxJ < 1) e.jugadoresMax = 'Escribe el máximo de jugadores que puede inscribir cada equipo.'
     else if (minJ && maxJ < minJ)       e.jugadoresMax = `El máximo no puede ser menor que el mínimo (${minJ}).`
 
-    if (!form.dias.length) e.dias = 'Elige al menos un día de la semana en que se jugará.'
-    else if (form.dias.some(d => !diasDisponibles.includes(d)))
-      e.dias = `${form.dias.filter(d => !diasDisponibles.includes(d)).map(nombreDia).join(', ')} no cae entre el ${ddmm(form.inicio)} y el ${ddmm(form.fin)}. Desmárcalo o cambia las fechas.`
-    if (!form.horaInicio || !form.horaFin) e.horaInicio = 'Elige el horario de juego: desde qué hora y hasta qué hora.'
-    else if (form.horaFin <= form.horaInicio) e.horaInicio = `La hora de fin debe ser posterior a la de inicio (${form.horaInicio}).`
-    else if (atiende?.revisar(form.horaInicio, form.horaFin)) e.horaInicio = atiende.revisar(form.horaInicio, form.horaFin).texto
+    if (form.inicio && !e.inicio) {
+      if (!calendario.length) e.calendario = 'Con ese horario no se pudo armar el calendario. Elige una hora de inicio más temprana.'
+      else {
+        const { primero } = problemasDelCalendario({ filas: calendario, empresaId: SESION.empresaId,
+          cancha: canchas.find(c => c.nombre === form.cancha), atiende, inscripcionHasta: form.limite })
+        if (primero) e.calendario = 'Revisa el calendario: ' + primero
+      }
+    }
     if (!form.premio1.trim()) e.premio1 = 'Escribe al menos el premio del primer lugar, por ejemplo «Trofeo + Bs. 500».'
     return e
   }
@@ -276,9 +266,10 @@ export default function GestionTorneos() {
       suplentes: 2, precio: form.precio,
       premios: { primero: form.premio1.trim(), segundo: form.premio2.trim(), tercero: form.premio3.trim() },
       reglas: [],
-      dias: form.dias, horaInicio: form.horaInicio, horaFin: form.horaFin,
+      dias: form.dias, horaInicio: form.horaInicio,
       precioHora: cancha?.precio,
-      fechaInicio: form.inicio, fechaFin: form.fin, inscripcionHasta: form.limite,
+      calendario, horasPorPartido: form.horasPorPartido,
+      fechaInicio: form.inicio, inscripcionHasta: form.limite,
     })
     if (g.error) { setCreando(false); setErrorCrear(g.error); return }
 
@@ -307,7 +298,11 @@ export default function GestionTorneos() {
       nombre: form.nombre.trim(), emoji: EMOJI[form.deporte] || '🏆',
       deporte: form.deporte, deporteKey: form.deporte,
       empresa_id: SESION.empresaId, empresa: empresa.nombre, cancha: form.cancha,
-      fechaInicio: fechaLegible(form.inicio), fechaFin: fechaLegible(form.fin),
+      fechaInicio: fechaLegible(calendario[0]?.fecha || form.inicio),
+      fechaFin: fechaLegible(calendario[calendario.length - 1]?.fecha || form.inicio),
+      fechaInicioISO: calendario[0]?.fecha || form.inicio,
+      fechaFinISO: calendario[calendario.length - 1]?.fecha || form.inicio,
+      calendarioRondas: calendario, horasPorPartido: form.horasPorPartido,
       inscripcionHasta: fechaLegible(form.limite),
       precio: Number(form.precio) || 0, estado: 'inscripciones',
       premios: { primero: form.premio1.trim(), segundo: form.premio2.trim(), tercero: form.premio3.trim() },
@@ -320,13 +315,14 @@ export default function GestionTorneos() {
       tieneAmarillas: form.deporte === 'Fútbol', tieneRojas: form.deporte === 'Fútbol',
       tieneGoles: form.deporte === 'Fútbol',
       reglas: [], calendario: [],
-      horarios: diasLegibles(form.dias) + ': ' + form.horaInicio + ' a ' + form.horaFin,
+      horarios: g.torneo?.horarios || '',
       // Lo organiza el complejo, asi que no hay a quien pedirle la cancha:
       // la solicitud nace aprobada y las jornadas ya quedan ocupadas
       solicitud: { estado: 'aprobada', fecha: fechaLegible(hoyBolivia()),
                    resueltaPor: USUARIO_ACTUAL.nombre, motivo: null,
-                   cancha: form.cancha, dias: form.dias,
-                   horaInicio: form.horaInicio, horaFin: form.horaFin,
+                   cancha: form.cancha, cancha_id: cancha?.id, dias: form.dias,
+                   horaInicio: form.horaInicio,
+                   horaFin: calendario.reduce((m, f) => f.horaFin > m ? f.horaFin : m, form.horaInicio),
                    costoTotal: g.costo?.total ?? 0 },
       grupos: null, equipos: [], partidos: [],
     }
@@ -458,13 +454,18 @@ export default function GestionTorneos() {
                       {[
                         ['Cancha pedida', sol.cancha || t.cancha || '—'],
                         ['Fechas', t.fechaInicio + ' — ' + t.fechaFin],
-                        ['Días que se juega', sol.dias?.length ? diasLegibles(sol.dias) : 'Todos los del rango'],
-                        ['Horario', sol.horaInicio ? sol.horaInicio + ' a ' + sol.horaFin : '—'],
-                        ['Jornadas', jornadasDelTorneo({
-                          fechaInicio: t.fechaInicioISO || t.fechaInicio,
-                          fechaFin: t.fechaFinISO || t.fechaFin,
-                          dias: sol.dias,
-                        }).length || '—'],
+                        ...(t.calendarioRondas ? [
+                          ['Días de juego', t.calendarioRondas.filter(f => f.partidos > 0).length + ' (por rondas)'],
+                          ['Horas de cancha', t.calendarioRondas.reduce((s, f) => s + (Number(f.horaFin.slice(0, 2)) - Number(f.horaInicio.slice(0, 2))), 0) + ' h'],
+                        ] : [
+                          ['Días que se juega', sol.dias?.length ? diasLegibles(sol.dias) : 'Todos los del rango'],
+                          ['Horario', sol.horaInicio ? sol.horaInicio + ' a ' + sol.horaFin : '—'],
+                          ['Jornadas', jornadasDelTorneo({
+                            fechaInicio: t.fechaInicioISO || t.fechaInicio,
+                            fechaFin: t.fechaFinISO || t.fechaFin,
+                            dias: sol.dias,
+                          }).length || '—'],
+                        ]),
                         ['Costo de la cancha', sol.costoTotal != null ? 'Bs. ' + montoBs(sol.costoTotal) : '—'],
                         ['Equipos', t.maxEquipos + ' máximo'],
                       ].map(([k, v]) => (
@@ -474,6 +475,14 @@ export default function GestionTorneos() {
                         </div>
                       ))}
                     </div>
+
+                    {/* Qué días y horas pide, etapa por etapa */}
+                    {t.calendarioRondas && (
+                      <div style={{ padding: '10px 12px', background: 'rgba(0,188,212,0.05)', border: '1px solid rgba(0,188,212,0.18)', borderRadius: 8, marginBottom: 14 }}>
+                        <p style={{ fontSize: '0.74rem', color: '#00BCD4', fontWeight: 600, marginBottom: 4 }}>📅 Calendario por rondas</p>
+                        <VerCalendario filas={t.calendarioRondas} compacto />
+                      </div>
+                    )}
 
                     {/* El pago de la cancha: el cliente sube el comprobante
                         al pedirla, y se revisa antes de aprobar */}
@@ -655,13 +664,12 @@ export default function GestionTorneos() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 {[
                   ['limite', 'Límite de inscripciones *'],
-                  ['inicio', 'Fecha de inicio *'],
-                  ['fin',    'Fecha de fin *'],
+                  ['inicio', 'Empieza el *'],
                 ].map(([campo, label]) => (
                   <div className="form-group" key={campo}>
                     <label className="form-label">{label}</label>
                     <input className="input" type="date" value={form[campo]}
-                      onChange={campo === 'limite' ? set(campo) : cambiarFecha(campo)}
+                      onChange={set(campo)}
                       {...propsCampo(campo, errores[campo])} />
                     <MensajeCampo nombre={campo} error={errores[campo]} />
                   </div>
@@ -755,102 +763,19 @@ export default function GestionTorneos() {
                 </div>
               )}
 
-              {/* Que dias y a que hora se juega: con esto la cancha queda
-                  tomada y nadie puede reservarla encima del torneo */}
-              <div className="form-group">
-                <label className="form-label">Días de juego *</label>
-                <div id="campo-dias" tabIndex={-1} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                  {DIAS_SEMANA.map(d => {
-                    const on = form.dias.includes(d)
-                    const cae = diasDisponibles.includes(d)
-                    return (
-                      <button key={d} type="button" onClick={() => cae && alternarDia(d)}
-                        disabled={!cae}
-                        title={cae ? '' : `${nombreDia(d)} no cae entre el ${ddmm(form.inicio)} y el ${ddmm(form.fin)}`}
-                        style={{ padding: '8px 14px', borderRadius: 9, cursor: cae ? 'pointer' : 'not-allowed',
-                          fontFamily: 'Outfit', fontWeight: 600, fontSize: '0.8rem',
-                          background: on ? 'rgba(0,188,212,0.15)' : '#1a1a1a',
-                          border: '1px solid ' + (on ? '#00BCD4' : '#2a2a2a'),
-                          color: on ? '#00BCD4' : '#888',
-                          opacity: cae ? 1 : 0.35, textDecoration: cae ? 'none' : 'line-through' }}>
-                        {nombreDia(d)}
-                      </button>
-                    )
-                  })}
-                </div>
-                {diasDisponibles.length < 7 && (
-                  <p style={{ fontSize: '0.74rem', color: '#888', marginTop: 6 }}>
-                    Entre el {ddmm(form.inicio)} y el {ddmm(form.fin)} solo
-                    cae{diasDisponibles.length > 1 ? 'n' : ''}: {diasDisponibles.map(nombreDia).join(', ')}.
-                    Los demás días están apagados.
-                  </p>
-                )}
-                {avisoDias && (
-                  <p style={{ fontSize: '0.74rem', color: '#f59e0b', marginTop: 6 }}>⚠ {avisoDias}</p>
-                )}
-                <MensajeCampo nombre="dias" error={errores.dias} />
+              {/* Calendario por rondas: cada etapa en un día, con las horas
+                  justas de sus partidos. Con esto la cancha queda tomada y
+                  nadie puede reservarla encima del torneo. */}
+              <div style={{ marginBottom: 14 }}>
+                <CalendarioPorRondas
+                  empresaId={SESION.empresaId} cancha={canchas.find(c => c.nombre === form.cancha)} atiende={atiende}
+                  formato={form.formato} equipos={Number(form.maxEquipos) || 0}
+                  fechaInicio={form.inicio} inscripcionHasta={form.limite}
+                  dias={form.dias} horaInicio={form.horaInicio} horasPorPartido={form.horasPorPartido}
+                  onCambiar={cambiarCampo} filas={calendario} onFilas={setCalendario}
+                  mostrarErrores={!!errores.calendario} delComplejo />
+                <MensajeCampo nombre="calendario" error={errores.calendario} />
               </div>
-
-              {atiende && (
-                <p style={{ fontSize: '0.76rem', color: '#888', marginBottom: 8 }}>
-                  🕐 {atiende.texto} El torneo tiene que jugarse dentro de ese horario.
-                </p>
-              )}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div className="form-group">
-                  <label className="form-label">Desde las *</label>
-                  <input className="input" type="time" step="3600" value={form.horaInicio}
-                    min={atiende?.desde}
-                    onChange={set('horaInicio')}
-                    {...propsCampo('horaInicio', errores.horaInicio)} />
-                  <MensajeCampo nombre="horaInicio" error={errores.horaInicio} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Hasta las *</label>
-                  <input className="input" type="time" step="3600" value={form.horaFin}
-                    max={atiende && atiende.hasta !== '00:00' ? atiende.hasta : undefined}
-                    onChange={set('horaFin')} />
-                </div>
-              </div>
-              {errores.horaInicio && (
-                <p style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: -6, marginBottom: 10 }}>{errores.horaInicio}</p>
-              )}
-
-              {/* Cuanto vale tener la cancha ocupada todas esas jornadas */}
-              {form.dias.length > 0 && form.inicio && form.fin && form.horaInicio && form.horaFin && (
-                <div style={{ padding: '12px 14px', background: 'rgba(0,188,212,0.06)',
-                  border: '1px solid rgba(0,188,212,0.22)', borderRadius: 10, marginBottom: 14 }}>
-                  {(() => {
-                    const cancha = canchas.find(c => c.nombre === form.cancha)
-                    const costo = costoDelTorneo({ fechaInicio: form.inicio, fechaFin: form.fin,
-                      dias: form.dias, horaInicio: form.horaInicio, horaFin: form.horaFin,
-                      precioHora: cancha?.precio })
-                    // Si las fechas estan al reves no hay ninguna jornada. Antes
-                    // el aviso decia «Son 0 jornadas», que parecia un error del
-                    // sistema y no lo que era: la fecha de fin puesta antes que
-                    // la de inicio.
-                    if (costo.jornadas === 0) {
-                      return (
-                        <p style={{ color: '#f59e0b', fontSize: '0.8rem', lineHeight: 1.6 }}>
-                          Con esas fechas y esos días no queda ninguna jornada.
-                          {form.fin < form.inicio
-                            ? ' La fecha de fin es anterior a la de inicio.'
-                            : ' Fíjate si los días que elegiste caen dentro del rango.'}
-                        </p>
-                      )
-                    }
-                    return (
-                      <p style={{ color: '#888', fontSize: '0.8rem', lineHeight: 1.6 }}>
-                        Son <strong style={{ color: '#f5f5f5' }}>{costo.jornadas} jornadas</strong> de{' '}
-                        {costo.horasPorJornada} h en {form.cancha}. Como el torneo es tuyo no se
-                        te cobra, pero la cancha te queda ocupada{' '}
-                        <strong style={{ color: '#f5f5f5' }}>{costo.jornadas * costo.horasPorJornada} horas</strong>{' '}
-                        (equivalen a Bs. {montoBs(costo.total)} que no vas a poder alquilar).
-                      </p>
-                    )
-                  })()}
-                </div>
-              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                 <div className="form-group">

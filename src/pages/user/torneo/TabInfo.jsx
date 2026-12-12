@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { conTildes } from '../../../lib/fecha'
+import { VerCalendario } from '../../../components/CalendarioPorRondas'
 
 export default function TabInfo({ torneoData }) {
   return (
@@ -42,6 +43,14 @@ export default function TabInfo({ torneoData }) {
             <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #222' }}>
               <p style={{ fontSize: '0.78rem', color: '#00BCD4', fontWeight: 600, marginBottom: 4 }}>🗓️ Se juega</p>
               <p style={{ fontSize: '0.85rem', color: '#bbb' }}>{conTildes(torneoData.horarios)}</p>
+            </div>
+          )}
+          {/* Calendario por rondas: cada equipo sabe qué día y a qué hora se
+              juega cada etapa, también la final, desde que se inscribe */}
+          {torneoData.calendarioRondas && (
+            <div style={{ marginTop: 14 }}>
+              <p style={{ fontSize: '0.78rem', color: '#00BCD4', fontWeight: 600, marginBottom: 6 }}>📅 Calendario por rondas</p>
+              <VerCalendario filas={torneoData.calendarioRondas} />
             </div>
           )}
         </div>

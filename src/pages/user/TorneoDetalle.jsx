@@ -10,7 +10,8 @@ import TabEquipos from './torneo/TabEquipos'
 import TabPosiciones from './torneo/TabPosiciones'
 import TabEnVivo from './torneo/TabEnVivo'
 import TabCalendario from './torneo/TabCalendario'
-import { resolverEquipo, guardarSorteo, deshacerSorteo, guardarPartidoTorneo } from '../../lib/guardar'
+import { resolverEquipo, guardarSorteo, deshacerSorteo, guardarPartidoTorneo, ajustarJornadasDelTorneo } from '../../lib/guardar'
+import { etapasDelTorneo, ajustarCalendario, turnosDelCalendario } from '../../lib/calendario'
 import { programarPartidos, instanteBolivia, FORMATOS } from '../../lib/torneo'
 import { jornadasDelTorneo } from '../../lib/jornadas'
 import { diaConFecha } from '../../lib/fecha'
@@ -120,6 +121,29 @@ export default function TorneoDetalle() {
     }))
   }
 
+  /**
+   * Después del sorteo, con los equipos y grupos reales: la cancha queda
+   * reservada solo para lo que de verdad se juega (migraciones/067). Si se
+   * eligieron más grupos que los calculados, lo que no entró se avisa.
+   */
+  const [avisoCalendario, setAvisoCalendario] = useState(null)
+  const soltarLoQueSobra = async (ajuste) => {
+    if (!ajuste) return
+    const r = await ajustarJornadasDelTorneo(torneoData.id, ajuste.filas)
+    const partes = []
+    if (r.error) partes.push('No se pudieron soltar las horas que sobran: ' + r.error)
+    else if (r.horasSueltas > 0) partes.push(`Se soltaron ${r.horasSueltas} hora${r.horasSueltas === 1 ? '' : 's'} de cancha que ya no se van a usar.`)
+    if (ajuste.sinLugar.length) partes.push('No tienen horario en el calendario: ' +
+      ajuste.sinLugar.map(x => `${x.nombre} (${x.partidos} partido${x.partidos === 1 ? '' : 's'})`).join(', ') +
+      '. Coordina con el complejo un día para jugarlos.')
+    setAvisoCalendario(partes.join(' ') || null)
+    if (!r.error) {
+      const real = TORNEOS.find(x => mismo(x.id, torneoData.id))
+      if (real) real.calendarioRondas = ajuste.filas
+      setTorneoData(t => ({ ...t, calendarioRondas: ajuste.filas }))
+    }
+  }
+
   const realizarSorteo = async () => {
     if (sorteando) return
     if (esDirecta) return sortearEliminacion()
@@ -129,12 +153,21 @@ export default function TorneoDetalle() {
     // El fixture de la fase de grupos se genera junto con el sorteo, en las
     // fechas, el horario y la cancha que el torneo tiene reservados
     const sol = torneoData.solicitud || {}
-    const programa = programarPartidos(generarFixture(nuevos), {
-      fechas: jornadasDelTorneo({
-        fechaInicio: torneoData.fechaInicioISO, fechaFin: torneoData.fechaFinISO, dias: sol.dias,
-      }),
-      horaInicio: sol.horaInicio, horaFin: sol.horaFin, cancha: torneoData.cancha,
-    })
+    // Con calendario por rondas: se ajusta a los equipos y grupos reales, y
+    // los partidos de grupos (o de la liga) toman las horas de sus fechas
+    const ajuste = torneoData.calendarioRondas
+      ? ajustarCalendario(torneoData.calendarioRondas,
+          etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length, grupos: esLiga ? 1 : gruposElegidos }),
+          torneoData.horasPorPartido)
+      : null
+    const programa = programarPartidos(generarFixture(nuevos), ajuste
+      ? { turnos: turnosDelCalendario(ajuste.filas.filter(f => f.fase === 'grupos'), torneoData.horasPorPartido), cancha: torneoData.cancha }
+      : {
+          fechas: jornadasDelTorneo({
+            fechaInicio: torneoData.fechaInicioISO, fechaFin: torneoData.fechaFinISO, dias: sol.dias,
+          }),
+          horaInicio: sol.horaInicio, horaFin: sol.horaFin, cancha: torneoData.cancha,
+        })
     const nuevoFixture = programa.partidos
 
     // El sorteo no se puede repetir: se guarda antes de mostrarlo, para que
@@ -155,6 +188,7 @@ export default function TorneoDetalle() {
       setErrorTorneo('No se guardó el sorteo. ' + g.error)
       return
     }
+    await soltarLoQueSobra(ajuste)
     setSorteando(false)
 
     setGrupos(nuevos)
@@ -188,18 +222,26 @@ export default function TorneoDetalle() {
   const sortearEliminacion = async () => {
     setSorteando(true)
     const sol = torneoData.solicitud || {}
-    const programa = programarPartidos(sortearCuadro(equiposAprobados), {
-      fechas: jornadasDelTorneo({
-        fechaInicio: torneoData.fechaInicioISO, fechaFin: torneoData.fechaFinISO, dias: sol.dias,
-      }),
-      horaInicio: sol.horaInicio, horaFin: sol.horaFin, cancha: torneoData.cancha,
-    })
+    // Con calendario por rondas: la primera ronda real (con menos equipos
+    // puede ser cuartos en vez de octavos) toma las horas de sus días
+    const reales = torneoData.calendarioRondas
+      ? etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length }) : null
+    const ajuste = reales ? ajustarCalendario(torneoData.calendarioRondas, reales, torneoData.horasPorPartido) : null
+    const programa = programarPartidos(sortearCuadro(equiposAprobados), ajuste
+      ? { turnos: turnosDelCalendario(ajuste.filas.filter(f => f.etapa === reales[0]?.etapa), torneoData.horasPorPartido), cancha: torneoData.cancha }
+      : {
+          fechas: jornadasDelTorneo({
+            fechaInicio: torneoData.fechaInicioISO, fechaFin: torneoData.fechaFinISO, dias: sol.dias,
+          }),
+          horaInicio: sol.horaInicio, horaFin: sol.horaFin, cancha: torneoData.cancha,
+        })
     const g = await guardarSorteo(torneoData.id, [], programa.partidos.map(p => ({
       equipoA: p.equipo1_id, equipoB: p.equipo2_id, fase: 'eliminatoria', ronda: p.llave,
       canchaId: sol.cancha_id || null, fechaHora: instanteBolivia(p.fecha, p.hora),
     })))
+    if (g.error) { setSorteando(false); setErrorTorneo('No se guardó el sorteo. ' + g.error); return }
+    await soltarLoQueSobra(ajuste)
     setSorteando(false)
-    if (g.error) { setErrorTorneo('No se guardó el sorteo. ' + g.error); return }
 
     const conId = programa.partidos.map(p => ({ ...p, ronda: p.llave, id: (g.partidos || []).find(x =>
       x.equipo_a_id === p.equipo1_id && x.equipo_b_id === p.equipo2_id)?.id ?? p.llave }))
@@ -308,6 +350,11 @@ export default function TorneoDetalle() {
       {errorTorneo && (
         <div style={{ padding: '10px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, marginBottom: 14 }}>
           <p style={{ color: '#ef4444', fontSize: '0.82rem' }}>{errorTorneo}</p>
+        </div>
+      )}
+      {avisoCalendario && (
+        <div role="status" style={{ padding: '10px 14px', background: 'rgba(0,188,212,0.08)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 10, marginBottom: 14 }}>
+          <p style={{ color: '#9be7f0', fontSize: '0.82rem' }}>📅 {avisoCalendario}</p>
         </div>
       )}
 
@@ -624,7 +671,7 @@ export default function TorneoDetalle() {
                         <p style={{ color: '#f59e0b', fontSize: '0.78rem', lineHeight: 1.5, marginBottom: 12, padding: '10px 12px',
                           background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8 }}>
                           ⚠ {sinHorarioVista === 1 ? 'Un partido quedó' : sinHorarioVista + ' partidos quedaron'} sin día ni hora:
-                          las horas reservadas para el torneo no alcanzan (cada partido ocupa una hora).
+                          las horas reservadas para el torneo no alcanzan (cada partido ocupa {torneoData.horasPorPartido > 1 ? torneoData.horasPorPartido + ' horas' : 'una hora'}).
                           {' '}Habla con el complejo para sumar horas, o juégalos al final de una jornada.
                         </p>
                       )}

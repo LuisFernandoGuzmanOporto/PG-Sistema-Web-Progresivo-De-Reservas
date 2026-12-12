@@ -737,10 +737,12 @@ export const iconoEvento = (tipo, deporte) =>
  * Cada partido ocupa una hora. Se llenan las horas en orden, jornada tras
  * jornada; si no alcanzan, los que sobran quedan sin horario y se avisa.
  */
-export function programarPartidos(partidos, { fechas = [], horaInicio, horaFin, cancha } = {}) {
+export function programarPartidos(partidos, { fechas = [], horaInicio, horaFin, cancha, turnos: dados } = {}) {
   const h = (t) => Number(String(t || '').slice(0, 2))
-  const turnos = []
-  if (horaInicio && horaFin) {
+  // Con calendario por rondas (src/lib/calendario.js) los turnos ya vienen
+  // armados, partido por partido; si no, salen de las jornadas y el horario
+  const turnos = dados ? [...dados] : []
+  if (!dados && horaInicio && horaFin) {
     for (const fecha of fechas) {
       for (let x = h(horaInicio); x + 1 <= (horaFin === '00:00' ? 24 : h(horaFin)); x++) {
         turnos.push({ fecha, hora: String(x).padStart(2, '0') + ':00' })

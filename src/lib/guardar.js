@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import * as D from './datos'
 import { jornadasDelTorneo, costoDelTorneo } from './jornadas'
+import { costoDelCalendario } from './calendario'
 import { traducirError } from './errores'
 import { diasLegibles } from './fecha'
 
@@ -391,7 +392,17 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
                                       puntosPorSet, setsParaGanar,
                                       suplentes, precio, premios, reglas,
                                       fechaInicio, fechaFin, inscripcionHasta,
-                                      dias, horaInicio, horaFin, precioHora }) {
+                                      dias, horaInicio, horaFin, precioHora,
+                                      calendario, horasPorPartido }) {
+  // Con calendario por rondas (src/lib/calendario.js) las fechas y el horario
+  // salen de sus filas: del primer día de juego al último
+  const porRondas = Array.isArray(calendario) && calendario.length > 0
+  if (porRondas) {
+    fechaInicio = calendario[0].fecha
+    fechaFin = calendario[calendario.length - 1].fecha
+    horaInicio = calendario.reduce((m, f) => f.horaInicio < m ? f.horaInicio : m, calendario[0].horaInicio)
+    horaFin = calendario.reduce((m, f) => f.horaFin > m ? f.horaFin : m, calendario[0].horaFin)
+  }
   const { data: torneo, error } = await supabase.from('torneos').insert({
     empresa_id: empresaId,
     creador_id: D.SESION.usuarioId,
@@ -415,9 +426,13 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
     premio_segundo: premios?.segundo || null,
     premio_tercero: premios?.tercero || null,
     reglas: reglas || [],
-    horarios: dias?.length && horaInicio
-      ? diasLegibles(dias) + ': ' + horaInicio + ' a ' + horaFin
-      : null,
+    horarios: porRondas
+      ? calendario.length + (calendario.length === 1 ? ' día' : ' días') + ' de juego, por rondas, desde las ' + horaInicio
+      : dias?.length && horaInicio
+        ? diasLegibles(dias) + ': ' + horaInicio + ' a ' + horaFin
+        : null,
+    calendario: porRondas ? calendario : null,
+    horas_por_partido: Number(horasPorPartido) || 1,
     fecha_inicio: fechaInicio || null,
     fecha_fin: fechaFin || null,
     inscripcion_hasta: inscripcionHasta || null,
@@ -428,7 +443,9 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
 
   // Si lo organiza el propio complejo no hay a quien pedirle permiso
   const loCreaElComplejo = creadorTipo === 'complejo'
-  const costo = costoDelTorneo({ fechaInicio, fechaFin, dias, horaInicio, horaFin, precioHora })
+  const costo = porRondas
+    ? costoDelCalendario(calendario, precioHora)
+    : costoDelTorneo({ fechaInicio, fechaFin, dias, horaInicio, horaFin, precioHora })
 
   const { error: errorSolicitud } = await supabase.from('solicitudes_cancha').insert({
     torneo_id: torneo.id, empresa_id: empresaId,
@@ -446,11 +463,14 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
 
   // Y la cancha queda tomada esos dias. Son reservas comunes: por eso la
   // agenda del cliente y el control de choques las respetan sin logica aparte.
-  const r = await reservarJornadas({
-    torneoId: torneo.id, empresaId, canchaId,
-    fechaInicio, fechaFin, dias, horaInicio, horaFin, precioHora,
-    confirmadas: loCreaElComplejo,
-  })
+  const r = porRondas
+    ? await reservarCalendario({ torneoId: torneo.id, empresaId, canchaId, calendario, precioHora,
+                                 confirmadas: loCreaElComplejo })
+    : await reservarJornadas({
+        torneoId: torneo.id, empresaId, canchaId,
+        fechaInicio, fechaFin, dias, horaInicio, horaFin, precioHora,
+        confirmadas: loCreaElComplejo,
+      })
   if (r.error) {
     await supabase.from('torneos').delete().eq('id', torneo.id)
     return { error: r.error }
@@ -489,6 +509,42 @@ export async function reservarJornadas({ torneoId, empresaId, canchaId,
 
   const { error } = await supabase.from('reservas').insert(filas)
   return error ? fallo(error) : { jornadas: fechas }
+}
+
+/**
+ * Las reservas de un torneo por rondas: una por día de juego, con exactamente
+ * las horas de los partidos de esa etapa (y no el mismo bloque todos los días).
+ */
+export async function reservarCalendario({ torneoId, empresaId, canchaId, calendario, precioHora, confirmadas }) {
+  if (!canchaId || !calendario?.length) return { jornadas: [] }
+  const filas = calendario.filter(f => f.partidos > 0).map(f => {
+    const horas = Math.max(1, Number(String(f.horaFin).slice(0, 2)) - Number(String(f.horaInicio).slice(0, 2)))
+    return {
+      torneo_id: torneoId, empresa_id: empresaId, cancha_id: canchaId,
+      cliente_id: null, cliente_nombre: null,
+      fecha: f.fecha, hora_inicio: f.horaInicio,
+      // Medianoche se guarda como 00:00 (la base la entiende como fin del día)
+      hora_fin: f.horaFin === '24:00' ? '00:00' : f.horaFin,
+      monto_total: horas * (Number(precioHora) || 0),
+      estado: confirmadas ? 'confirmada' : 'pendiente',
+      origen: 'torneo',
+      confirmado_por: confirmadas ? D.SESION.usuarioId : null,
+      fecha_confirmacion: confirmadas ? new Date().toISOString() : null,
+    }
+  })
+  const { error } = await supabase.from('reservas').insert(filas)
+  return error ? fallo(error) : { jornadas: filas.map(f => f.fecha) }
+}
+
+/**
+ * Al sortear: deja reservadas solo las horas que de verdad se van a jugar
+ * (migraciones/067). Nunca agrega horas. Devuelve cuántas se soltaron.
+ */
+export async function ajustarJornadasDelTorneo(torneoId, calendario) {
+  const { data, error } = await supabase.rpc('ajustar_jornadas_torneo', {
+    p_torneo: torneoId, p_calendario: calendario,
+  })
+  return error ? fallo(error) : { horasSueltas: Number(data) || 0 }
 }
 
 /**
@@ -642,7 +698,8 @@ export async function deshacerSorteo(torneoId) {
  * unico por torneo: si dos personas de la mesa la abren a la vez, la segunda
  * recibe la fila que creo la primera en vez de duplicarla.
  */
-export async function asegurarPartidoDeLlave({ torneoId, llave, fase, equipoAId, equipoBId }) {
+export async function asegurarPartidoDeLlave({ torneoId, llave, fase, equipoAId, equipoBId,
+                                               canchaId = null, fechaHora = null }) {
   const buscar = () => supabase.from('partidos_torneo')
     .select('*').eq('torneo_id', torneoId).eq('ronda', llave).maybeSingle()
 
@@ -653,6 +710,8 @@ export async function asegurarPartidoDeLlave({ torneoId, llave, fase, equipoAId,
     torneo_id: torneoId,
     equipo_a_id: equipoAId, equipo_b_id: equipoBId,
     fase: fase || 'eliminatoria', ronda: llave, estado: 'programado',
+    // Con calendario por rondas, la llave nace con su día y su hora
+    cancha_id: canchaId, fecha_hora: fechaHora,
   }).select().single()
 
   if (error) {

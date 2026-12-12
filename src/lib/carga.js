@@ -546,6 +546,10 @@ async function traerYLlenar() {
         tieneAmarillas: t.deporte === 'Fútbol', tieneRojas: t.deporte === 'Fútbol',
         tieneGoles: t.deporte === 'Fútbol',
         reglas: t.reglas || [], horarios: t.horarios,
+        // Calendario por rondas (migraciones/067): los días de cada etapa con
+        // sus horas. Los torneos anteriores no lo tienen y usan días + horario.
+        calendarioRondas: Array.isArray(t.calendario) && t.calendario.length ? t.calendario : null,
+        horasPorPartido: t.horas_por_partido || 1,
         qrPago: t.qr_pago_url || null,
         sorteadoEl: t.sorteado_at || null,
         solicitud: solicitudPorTorneo.get(t.id)
