@@ -30,7 +30,11 @@ const Dorsal = ({ n, color = '#8B0000' }) => (
 const DEPORTE_CONFIG = {
   'Futbol':     { metricaLabel: 'Goles',  metricaIcon: 'GOL', tieneMinuto: true,  tieneAmarillas: true,  tieneRojas: true  },
   'Basquetbol': { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
-  'Voleibol':   { metricaLabel: 'Sets',   metricaIcon: 'SET', tieneMinuto: false, tieneAmarillas: true,  tieneRojas: false },
+  // Cada «+» es un punto: los sets se cuentan solos a partir de los puntos
+  // (antes decía «Sets» y en la mesa parecía que se cargaba el set entero).
+  // Sin tarjetas: en vóley la amarilla es solo una advertencia dentro del
+  // partido (FIVB) y no se acumula para suspender, como sí en fútbol.
+  'Voleibol':   { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Wally':      { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Tenis':      { metricaLabel: 'Juegos', metricaIcon: 'JUE', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Padel':      { metricaLabel: 'Juegos', metricaIcon: 'JUE', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
@@ -1010,7 +1014,7 @@ export default function TorneoMesa() {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
             <div className="modal-header">
               <h2 className="modal-title">
-                {modalJugador.tipo === 'gol' ? '¿Quién marcó?' : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
+                {modalJugador.tipo === 'gol' ? (config.metricaLabel === 'Goles' ? '¿Quién marcó?' : config.metricaLabel === 'Juegos' ? '¿Quién ganó el juego?' : '¿Quién anotó el punto?') : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
               </h2>
               <button className="btn btn-ghost btn-sm" onClick={() => setModalJugador(null)}>X</button>
             </div>
@@ -1095,10 +1099,14 @@ export default function TorneoMesa() {
           <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 16, padding: 28, maxWidth: requierePenales ? 440 : 360, width: '100%', textAlign: 'center' }}>
             <p style={{ fontSize: '2.5rem', marginBottom: 12 }}>{eligiendo ? '⏱' : requierePenales ? '⚽' : '!'}</p>
             <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5', marginBottom: 8 }}>
-              {eligiendo ? 'Terminó empatado' : requierePenales ? 'Tanda de penales' : 'Finalizar partido?'}
+              {eligiendo ? 'Terminó empatado' : requierePenales ? 'Tanda de penales' : '¿Finalizar partido?'}
             </h3>
             <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: 20 }}>
               {partido.equipo1} {partido.g1} - {partido.g2} {partido.equipo2}
+              {/* Por sets, lo que decide es cuántos sets ganó cada uno */}
+              {setsDelPartido?.ganador && (
+                <><br />Sets {setsDelPartido.ganados1} - {setsDelPartido.ganados2}</>
+              )}
             </p>
 
             {/* Empate en la llave: lo que diga el reglamento del torneo */}

@@ -63,7 +63,7 @@ export const DEPORTE_CONFIG = {
     jugadoresTitulares: 6,
     suplentes: 2,
     tieneMinutos: false,
-    tieneAmarillas: true,
+    tieneAmarillas: false,   // la amarilla del vóley no suspende: sin tarjetas
     tieneRojas: false,
     tieneGoles: false,
     tienePuntos: true,

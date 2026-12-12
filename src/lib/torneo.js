@@ -72,8 +72,13 @@ export function calcularTabla(equipos, partidos, deporte = 'Futbol', { enVivo = 
     const gana1 = porSets ? porSets === 1 : g1 > g2
     const gana2 = porSets ? porSets === 2 : g2 > g1
     a.pj++; b.pj++
-    a.gf += g1; a.gc += g2
-    b.gf += g2; b.gc += g1
+    // En vóley las columnas son SF y SC: se cuentan los sets, que salen de los
+    // puntos anotados. Antes sumaba los puntos (160 «sets» en tres partidos).
+    const enSets = etiquetasDeTabla(deporte).cuenta === 'sets' ? setsGanados(p) : null
+    const f1 = enSets ? enSets[0] : g1
+    const f2 = enSets ? enSets[1] : g2
+    a.gf += f1; a.gc += f2
+    b.gf += f2; b.gc += f1
     if (gana1)      { a.pg++; b.pp++; a.pts += pt.victoria; b.pts += pt.derrota }
     else if (gana2) { b.pg++; a.pp++; b.pts += pt.victoria; a.pts += pt.derrota }
     // En los deportes sin empate, un partido igualado todavia se esta
@@ -713,7 +718,9 @@ export const etiquetaJugador = (j) =>
 const PRESENTACION = {
   'Futbol':     { icono: '⚽', anotacion: 'Gol',   anotaciones: 'Goles',  ranking: 'Goleadores', tieneMinuto: true,  tieneAmarillas: true,  tieneRojas: true  },
   'Basquetbol': { icono: '🏀', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Anotadores', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
-  'Voleibol':   { icono: '🏐', anotacion: 'Set',   anotaciones: 'Sets',   ranking: 'Destacados', tieneMinuto: false, tieneAmarillas: true,  tieneRojas: false },
+  // Cada anotación de la mesa es un punto (los sets salen de los puntos), y
+  // sin tarjetas: la amarilla del vóley no suspende. Decía «Set» en cada punto.
+  'Voleibol':   { icono: '🏐', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Destacados', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Wally':      { icono: '🏐', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Anotadores', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Tenis':      { icono: '🎾', anotacion: 'Juego', anotaciones: 'Juegos', ranking: 'Destacados', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
   'Padel':      { icono: '🎾', anotacion: 'Juego', anotaciones: 'Juegos', ranking: 'Destacados', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
@@ -847,6 +854,18 @@ export function ganadorPorSets(p) {
     equipo_id: (uno != null ? String(ev.equipo_id) === String(uno) : ev.equipo === p.equipo1) ? 1 : 2,
   }))
   return marcadorPorSets(eventos, 1, p.sets)?.ganador ?? null
+}
+
+/** Cuántos sets ganó cada uno ([del 1, del 2]), o null si no se juega por sets. */
+export function setsGanados(p) {
+  if (!p?.sets) return null
+  const uno = p.equipo1_id
+  const eventos = (p.eventos || []).map(ev => ({
+    ...ev,
+    equipo_id: (uno != null ? String(ev.equipo_id) === String(uno) : ev.equipo === p.equipo1) ? 1 : 2,
+  }))
+  const ms = marcadorPorSets(eventos, 1, p.sets)
+  return ms ? [ms.ganados1, ms.ganados2] : null
 }
 
 // ── Tiempo extra ───────────────────────────────────────────────────────────

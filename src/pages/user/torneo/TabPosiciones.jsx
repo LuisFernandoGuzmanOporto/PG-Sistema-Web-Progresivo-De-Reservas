@@ -15,6 +15,9 @@ export default function TabPosiciones({ tablas, clasifican, goleadores, deporte 
   // Las columnas se llaman distinto en cada deporte, y donde no hay empates
   // la columna PE sobra: siempre diria cero.
   const etq = etiquetasDeTabla(deporte)
+  // Lo que anota cada jugador: en vóley la tabla cuenta sets, pero cada
+  // jugadora suma puntos (decía «Más sets» con «29 goles»)
+  const anota = etq.cuenta === 'sets' ? 'puntos' : etq.cuenta
   const hayEmpates = puntajePorDeporte(deporte).admiteEmpate
 
   return (
@@ -63,10 +66,10 @@ export default function TabPosiciones({ tablas, clasifican, goleadores, deporte 
         {/* Goleadores */}
         <div className="card" style={{ padding: 20 }}>
           <h3 style={{ color: '#f5f5f5', fontWeight: 700, marginBottom: 16 }}>
-            {etq.cuenta === 'goles' ? '⚽ Goleadores' : '🎯 Más ' + etq.cuenta}
+            {anota === 'goles' ? '⚽ Goleadores' : '🎯 Más ' + anota}
           </h3>
           {goleadores.length === 0 ? (
-            <p style={{ color: '#555', fontSize: '0.82rem' }}>Sin {etq.cuenta} registrados</p>
+            <p style={{ color: '#555', fontSize: '0.82rem' }}>Sin {anota} registrados</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {goleadores.map((g, i) => (
@@ -77,7 +80,10 @@ export default function TabPosiciones({ tablas, clasifican, goleadores, deporte 
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: i === 0 ? '#8B0000' : '#f5f5f5' }}>{g.goles}</span>
-                    <span style={{ fontSize: '0.78rem', color: '#555' }}>gol{g.goles !== 1 ? 'es' : ''}</span>
+                    {/* En vóley, básquet o tenis no son goles: puntos o juegos */}
+                    <span style={{ fontSize: '0.78rem', color: '#555' }}>
+                      {g.goles === 1 ? anota.replace(/e?s$/, '') : anota}
+                    </span>
                   </div>
                 </div>
               ))}

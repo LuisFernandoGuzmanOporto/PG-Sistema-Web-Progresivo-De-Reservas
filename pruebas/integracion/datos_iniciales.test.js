@@ -23,7 +23,7 @@ const CONSULTAS = {
 const ids = (filas) => (filas || []).map(f => f.id).sort()
 
 describe.skipIf(!hayBase)('Carga inicial en una sola petición', () => {
-  it('PI-26 · para el cliente y el administrador, la carga en una sola consulta trae las mismas filas que las 24 consultas', async () => {
+  it('PI-26 · para el cliente y el administrador, la carga en una sola consulta trae las mismas filas que las 24 consultas', { timeout: 120000 }, async () => {
     for (const correo of [CUENTAS.cliente, CUENTAS.admin]) {
       // Arrange
       const { sb } = await entrarComo(correo)
@@ -32,7 +32,14 @@ describe.skipIf(!hayBase)('Carga inicial en una sola petición', () => {
       const { data: junto, error } = await sb.rpc('datos_iniciales')
       const separado = {}
       for (const [clave, [tabla, columnas]] of Object.entries(CONSULTAS)) {
-        separado[clave] = (await sb.from(tabla).select(columnas || '*')).data
+        // De a 1000: el servidor no devuelve más filas por consulta, y con los
+        // torneos de muestra ya hay más de 2000 jugadores (12/12/2026)
+        separado[clave] = []
+        for (let desde = 0; ; desde += 1000) {
+          const { data } = await sb.from(tabla).select(columnas || '*').range(desde, desde + 999)
+          separado[clave].push(...(data || []))
+          if (!data || data.length < 1000) break
+        }
       }
 
       // Assert
