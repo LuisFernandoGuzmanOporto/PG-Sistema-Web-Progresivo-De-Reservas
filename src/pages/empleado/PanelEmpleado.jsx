@@ -142,6 +142,10 @@ export default function PanelEmpleado() {
   const sinHorasLibres = Boolean(canchaPresencial) &&
     agendaPresencial.length > 0 &&
     !agendaPresencial.some(f => f.estado === 'libre')
+  // Si no queda ninguna porque ya pasaron (y no porque estén reservadas), no
+  // está «completo»: decía «Ese día está completo» a las 21:00 con todo vacío
+  const soloPasaron = sinHorasLibres &&
+    !agendaPresencial.some(f => f.estado !== 'pasada' && f.estado !== 'libre')
 
   /** El primer dia con lugar, para no dejar al cliente sin respuesta. */
   const proximoDiaLibre = (() => {
@@ -560,7 +564,7 @@ export default function PanelEmpleado() {
                   {sinHorasLibres && (
                     <div style={{ padding: '12px 14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 10, marginBottom: 14 }}>
                       <p style={{ color: '#f59e0b', fontSize: '0.83rem', fontWeight: 600, marginBottom: 4 }}>
-                        Ese día está completo
+                        {soloPasaron ? 'Ya no quedan horas por jugar hoy' : 'Ese día está completo'}
                       </p>
                       <p style={{ color: '#888', fontSize: '0.78rem' }}>
                         {proximoDiaLibre

@@ -103,13 +103,15 @@ export function franjaDeCancha(empresaId, canchaId, fechaISO, slot) {
 
 /** La agenda completa de una cancha en un día: una entrada por hora. */
 export function agendaDelDia(empresaId, canchaId, fechaISO, ahora = new Date()) {
-  // Hoy, una hora libre que ya empezó no se puede tomar: el mostrador seguía
-  // ofreciendo las 07:00 a las 10:30. Mismo criterio que la ficha del cliente.
+  // Hoy, una hora libre que ya terminó no se puede tomar: el mostrador seguía
+  // ofreciendo las 07:00 a las 10:30. La hora en curso sí: quien llega a las
+  // 21:10 juega hasta las 22:00, y la base deja al personal anotarlo (antes
+  // salía «Ya pasó» y no había cómo registrarlo).
   const esHoy = fechaISO === hoyBolivia()
   const horaActual = parseInt(horaDeBolivia(ahora), 10)
   return franjasDelComplejo(empresaId).map(slot => {
     const f = { slot, fin: finDeFranja(slot), ...franjaDeCancha(empresaId, canchaId, fechaISO, slot) }
-    if (esHoy && f.estado === 'libre' && parseInt(slot, 10) <= horaActual) {
+    if (esHoy && f.estado === 'libre' && parseInt(slot, 10) < horaActual) {
       return { ...f, estado: 'pasada', titulo: 'Ya pasó', detalle: null }
     }
     return f
