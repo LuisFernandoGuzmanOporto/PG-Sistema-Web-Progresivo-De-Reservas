@@ -46,6 +46,7 @@ export default function CrearTorneo() {
     // qué días y a qué hora; la fecha de fin y las horas salen del calendario
     dias: [],
     horaInicio: '09:00',
+    horaFin: '13:00',
     horasPorPartido: 1,
     precio: '',
     premioPrimero: '',
@@ -158,7 +159,7 @@ export default function CrearTorneo() {
       else if (form.fechaInicio && form.inscripcionHasta > form.fechaInicio)
         e.inscripcionHasta = 'Las inscripciones deben cerrar antes de que empiece el torneo (o el mismo día).'
       if (!e.fechaInicio && form.fechaInicio) {
-        if (!calendario.length) e.calendario = 'Con ese horario no se pudo armar el calendario. Elige una hora de inicio más temprana.'
+        if (!calendario.length) e.calendario = 'Con ese horario no entra ningún partido. Amplía el horario de juego (desde y hasta).'
         else {
           const { primero } = problemasDelCalendario({ filas: calendario, empresaId: id, cancha: canchaElegida, atiende, inscripcionHasta: form.inscripcionHasta })
           if (primero) e.calendario = 'Revisa el calendario: ' + primero
@@ -215,7 +216,8 @@ export default function CrearTorneo() {
   // Cuántos días, horas y cuánto suma la cancha, según el calendario
   const plan = costoDelCalendario(calendario, canchaElegida?.precio)
   const fechaFin = calendario[calendario.length - 1]?.fecha || ''
-  const horaFin = calendario.reduce((m, f) => f.horaFin > m ? f.horaFin : m, form.horaInicio)
+  // Hasta qué hora se usa la cancha de verdad (la más tarde del calendario)
+  const horaFinCal = calendario.reduce((m, f) => f.horaFin > m ? f.horaFin : m, form.horaInicio)
 
   const errPaso = paso < 4 ? erroresDelPaso() : {}
   const faltaEnEstePaso = () => intentoPaso
@@ -267,7 +269,7 @@ export default function CrearTorneo() {
       puntosPorSet: form.puntosPorSet, setsParaGanar: form.setsParaGanar,
       premios: { primero: form.premioPrimero, segundo: form.premioSegundo, tercero: form.premioTercero },
       reglas: form.reglas,
-      dias: form.dias, horaInicio: form.horaInicio, horaFin,
+      dias: form.dias, horaInicio: form.horaInicio, horaFin: horaFinCal,
       precioHora: canchaElegida?.precio,
       calendario, horasPorPartido: form.horasPorPartido,
       fechaInicio: form.fechaInicio, fechaFin,
@@ -306,7 +308,7 @@ export default function CrearTorneo() {
       creador_id: USUARIO_ACTUAL.id, creador: USUARIO_ACTUAL.nombre, creador_tipo: 'cliente',
       solicitud: { estado: 'pendiente', fecha: fechaLegible(hoyBolivia()), resueltaPor: null, motivo: null,
                    cancha: form.cancha, cancha_id: canchaElegida?.id, dias: form.dias,
-                   horaInicio: form.horaInicio, horaFin,
+                   horaInicio: form.horaInicio, horaFin: horaFinCal,
                    costoTotal: plan.total, comprobante: rutaPago },
       calendarioRondas: calendario, horasPorPartido: form.horasPorPartido,
       fechaInicioISO: calendario[0]?.fecha || form.fechaInicio, fechaFinISO: fechaFin,
@@ -591,7 +593,7 @@ export default function CrearTorneo() {
               empresaId={id} cancha={canchaElegida} atiende={atiende}
               formato={form.formato} equipos={form.maxEquipos}
               fechaInicio={form.fechaInicio} inscripcionHasta={form.inscripcionHasta}
-              dias={form.dias} horaInicio={form.horaInicio} horasPorPartido={form.horasPorPartido}
+              dias={form.dias} horaInicio={form.horaInicio} horaFin={form.horaFin} horasPorPartido={form.horasPorPartido}
               onCambiar={set} filas={calendario} onFilas={setCalendario}
               mostrarErrores={intentoPaso} />
             {mc('calendario')}

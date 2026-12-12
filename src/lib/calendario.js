@@ -9,8 +9,10 @@
 //
 // Ahora el torneo se divide en etapas (fechas de la liga, fechas de grupos y
 // rondas de la eliminatoria). Cada etapa se juega en un día y reserva solo las
-// horas de sus partidos. Si una etapa no entra en un día (16 partidos en un
-// complejo que atiende 15 horas), sigue el día de juego siguiente.
+// horas de sus partidos, dentro del horario que elige el organizador (por
+// ejemplo de 09:00 a 13:00). Si una etapa no entra en un día, se reparte en
+// partes iguales entre los días que hagan falta: 16 partidos en dos días son
+// 8 y 8, no 13 y 3 (revisión de Fernando, 12/12/2026).
 //
 // Cada fila del calendario es un día de juego de una etapa:
 //   { etapa, nombre, fase, ronda, fecha, horaInicio, horaFin, partidos }
@@ -87,17 +89,19 @@ const horaDeCierre = (cierre) => !cierre ? 24 : cierre === '00:00' ? 24 : h(cier
 
 /**
  * Arma el calendario: cada etapa empieza en un día de juego nuevo y sus
- * partidos van de corrido desde la hora de inicio. Si no entran hasta el
- * cierre, siguen el próximo día de juego.
+ * partidos van de corrido desde la hora de inicio, sin pasar la hora de fin
+ * (ni el cierre del complejo). Si no entran en un día, se reparten parejo
+ * entre los días de juego que hagan falta.
  *
  * dias: los días de la semana en que se juega (['Sab', 'Dom']); vacío = todos.
  */
-export function armarCalendario({ etapas, fechaInicio, dias = [], horaInicio, horasPorPartido = 1, cierre }) {
+export function armarCalendario({ etapas, fechaInicio, dias = [], horaInicio, horaFin, horasPorPartido = 1, cierre }) {
   if (!fechaInicio || !horaInicio || !etapas?.length) return { filas: [], error: null }
   const hpp = Math.max(1, Number(horasPorPartido) || 1)
-  const porDia = Math.floor((horaDeCierre(cierre) - h(horaInicio)) / hpp)
+  const fin = Math.min(horaFin ? horaDeCierre(horaFin) : 24, horaDeCierre(cierre))
+  const porDia = Math.floor((fin - h(horaInicio)) / hpp)
   if (porDia < 1) {
-    return { filas: [], error: `Desde las ${horaInicio} no entra ni un partido antes del cierre (${cierre}). Elige una hora de inicio más temprana.` }
+    return { filas: [], error: `De ${horaInicio} a ${horaFin || cierre} no entra ni un partido de ${hpp === 1 ? 'una hora' : hpp + ' horas'}. Amplía el horario de juego.` }
   }
   const permitidos = dias.length ? new Set(dias.map(d => DIA_INDICE[d])) : null
   const siguiente = (iso) => {
@@ -109,14 +113,16 @@ export function armarCalendario({ etapas, fechaInicio, dias = [], horaInicio, ho
   const filas = []
   let fecha = siguiente(fechaInicio)
   for (const e of etapas) {
-    let quedan = e.partidos
-    while (quedan > 0) {
-      const n = Math.min(quedan, porDia)
+    // Cuántos días hacen falta y cuántos partidos van en cada uno, parejo
+    const nDias = Math.ceil(e.partidos / porDia)
+    const base = Math.floor(e.partidos / nDias)
+    const sobran = e.partidos % nDias
+    for (let k = 0; k < nDias; k++) {
+      const n = base + (k < sobran ? 1 : 0)
       filas.push({
         etapa: e.etapa, nombre: e.nombre, fase: e.fase, ronda: e.ronda,
         fecha, horaInicio, horaFin: hhmm(h(horaInicio) + n * hpp), partidos: n,
       })
-      quedan -= n
       fecha = siguiente(sumarDia(fecha))
     }
   }

@@ -427,7 +427,7 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
     premio_tercero: premios?.tercero || null,
     reglas: reglas || [],
     horarios: porRondas
-      ? calendario.length + (calendario.length === 1 ? ' día' : ' días') + ' de juego, por rondas, desde las ' + horaInicio
+      ? calendario.length + (calendario.length === 1 ? ' día' : ' días') + ' de juego, por rondas, de ' + horaInicio + ' a ' + horaFin
       : dias?.length && horaInicio
         ? diasLegibles(dias) + ': ' + horaInicio + ' a ' + horaFin
         : null,

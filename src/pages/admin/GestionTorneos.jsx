@@ -142,7 +142,7 @@ export default function GestionTorneos() {
     // Calendario por rondas (src/lib/calendario.js): qué días de la semana,
     // a qué hora empiezan y cuánto dura cada partido. Las fechas de cada
     // etapa y la de fin salen del calendario.
-    dias: [], horaInicio: '09:00', horasPorPartido: 1,
+    dias: [], horaInicio: '09:00', horaFin: '13:00', horasPorPartido: 1,
   }
   const [form, setForm]       = useState(FORM_VACIO)
   const [errores, setErrores] = useState({})
@@ -229,7 +229,7 @@ export default function GestionTorneos() {
     else if (minJ && maxJ < minJ)       e.jugadoresMax = `El máximo no puede ser menor que el mínimo (${minJ}).`
 
     if (form.inicio && !e.inicio) {
-      if (!calendario.length) e.calendario = 'Con ese horario no se pudo armar el calendario. Elige una hora de inicio más temprana.'
+      if (!calendario.length) e.calendario = 'Con ese horario no entra ningún partido. Amplía el horario de juego (desde y hasta).'
       else {
         const { primero } = problemasDelCalendario({ filas: calendario, empresaId: SESION.empresaId,
           cancha: canchas.find(c => c.nombre === form.cancha), atiende, inscripcionHasta: form.limite })
@@ -771,7 +771,7 @@ export default function GestionTorneos() {
                   empresaId={SESION.empresaId} cancha={canchas.find(c => c.nombre === form.cancha)} atiende={atiende}
                   formato={form.formato} equipos={Number(form.maxEquipos) || 0}
                   fechaInicio={form.inicio} inscripcionHasta={form.limite}
-                  dias={form.dias} horaInicio={form.horaInicio} horasPorPartido={form.horasPorPartido}
+                  dias={form.dias} horaInicio={form.horaInicio} horaFin={form.horaFin} horasPorPartido={form.horasPorPartido}
                   onCambiar={cambiarCampo} filas={calendario} onFilas={setCalendario}
                   mostrarErrores={!!errores.calendario} delComplejo />
                 <MensajeCampo nombre="calendario" error={errores.calendario} />

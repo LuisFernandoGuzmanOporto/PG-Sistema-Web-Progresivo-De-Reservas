@@ -53,7 +53,7 @@ export function problemasDelCalendario({ filas, empresaId, cancha, atiende, insc
 
 export default function CalendarioPorRondas({
   empresaId, cancha, atiende, formato, equipos, fechaInicio, inscripcionHasta,
-  dias, horaInicio, horasPorPartido, onCambiar, filas, onFilas, mostrarErrores, delComplejo,
+  dias, horaInicio, horaFin, horasPorPartido, onCambiar, filas, onFilas, mostrarErrores, delComplejo,
 }) {
   const [errorArmar, setErrorArmar] = useState(null)
 
@@ -63,12 +63,12 @@ export default function CalendarioPorRondas({
     if (!formato || !fechaInicio || !horaInicio) { onFilas([]); setErrorArmar(null); return }
     const r = armarCalendario({
       etapas: etapasDelTorneo({ formato, equipos }),
-      fechaInicio, dias, horaInicio, horasPorPartido, cierre: atiende?.hasta,
+      fechaInicio, dias, horaInicio, horaFin, horasPorPartido, cierre: atiende?.hasta,
     })
     onFilas(r.filas)
     setErrorArmar(r.error)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formato, equipos, fechaInicio, (dias || []).join(','), horaInicio, horasPorPartido, atiende?.hasta])
+  }, [formato, equipos, fechaInicio, (dias || []).join(','), horaInicio, horaFin, horasPorPartido, atiende?.hasta])
 
   const { errores } = problemasDelCalendario({ filas, empresaId, cancha, atiende, inscripcionHasta })
   const costo = costoDelCalendario(filas, cancha?.precio)
@@ -79,6 +79,16 @@ export default function CalendarioPorRondas({
   const desde = Number((atiende?.desde || '06:00').slice(0, 2))
   const hasta = atiende?.hasta && atiende.hasta !== '00:00' ? Number(atiende.hasta.slice(0, 2)) : 24
   for (let x = desde; x < hasta; x++) horasDelDia.push(String(x).padStart(2, '0') + ':00')
+  // Hasta: de una hora después del inicio al cierre (medianoche se escribe 00:00)
+  const horasDeFin = []
+  for (let x = Number(String(horaInicio || '00').slice(0, 2)) + 1; x <= hasta; x++) horasDeFin.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
+  const cambiarDesde = (v) => {
+    onCambiar('horaInicio', v)
+    // Si el fin queda antes del nuevo inicio, se corre: al menos un partido
+    const fin = horaFin === '00:00' ? 24 : Number(String(horaFin || '00').slice(0, 2))
+    const ini = Number(v.slice(0, 2))
+    if (fin <= ini) onCambiar('horaFin', String(Math.min(ini + (Number(horasPorPartido) || 1), hasta)).padStart(2, '0') + ':00')
+  }
 
   const toggleDia = (d) => onCambiar('dias', dias.includes(d) ? dias.filter(x => x !== d) : [...dias, d])
   const etiqueta = { fontSize: '0.74rem', color: '#888', fontWeight: 600, display: 'block', marginBottom: 4 }
@@ -111,13 +121,26 @@ export default function CalendarioPorRondas({
         {dias.length ? 'Las etapas van en esos días, una tras otra.' : 'Sin marcar ninguno, se usa un día tras otro.'}
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+      <span style={etiqueta}>Horario de juego de cada día</span>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 6 }}>
         <label>
-          <span style={etiqueta}>Empiezan a las</span>
-          <select className="input" value={horaInicio} onChange={e => onCambiar('horaInicio', e.target.value)} style={{ marginBottom: 0 }}>
+          <span style={{ ...etiqueta, fontWeight: 400 }}>Desde</span>
+          <select className="input" value={horaInicio} onChange={e => cambiarDesde(e.target.value)} style={{ marginBottom: 0 }}>
             {horasDelDia.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
         </label>
+        <label>
+          <span style={{ ...etiqueta, fontWeight: 400 }}>Hasta</span>
+          <select className="input" value={horaFin} onChange={e => onCambiar('horaFin', e.target.value)} style={{ marginBottom: 0 }}>
+            {horasDeFin.map(x => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+      </div>
+      <p style={{ fontSize: '0.72rem', color: '#666', marginBottom: 12 }}>
+        Los partidos de cada día se juegan entre esas horas. Si una etapa no entra en un día,
+        se reparte en partes iguales entre los días que hagan falta.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, marginBottom: 12 }}>
         <label>
           <span style={etiqueta}>Cada partido ocupa</span>
           <select className="input" value={horasPorPartido} onChange={e => onCambiar('horasPorPartido', Number(e.target.value))} style={{ marginBottom: 0 }}>
@@ -199,7 +222,7 @@ export default function CalendarioPorRondas({
               )}
               <p style={{ fontSize: '0.72rem', color: '#666', marginTop: 6 }}>
                 Puedes mover cada día y su hora de inicio. Si cambias el formato, los equipos, la fecha de inicio,
-                los días, la hora o la duración, el calendario se vuelve a armar.
+                los días, el horario o la duración, el calendario se vuelve a armar.
               </p>
             </div>
           )}
