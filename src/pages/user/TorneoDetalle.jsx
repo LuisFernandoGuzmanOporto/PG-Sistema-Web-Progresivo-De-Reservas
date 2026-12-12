@@ -576,7 +576,8 @@ export default function TorneoDetalle() {
                       {' '}· {nombreRonda(tamanoCuadro(equiposAprobados.length) / 2)}
                       {tamanoCuadro(equiposAprobados.length) > equiposAprobados.length &&
                         <> · {tamanoCuadro(equiposAprobados.length) - equiposAprobados.length} pasan libres a la segunda ronda</>}
-                      . Son <strong style={{ color: '#00BCD4' }}>{equiposAprobados.length - 1} partidos</strong> en total.
+                      {/* El tercer puesto también es un partido, si se juega */}
+                      . Son <strong style={{ color: '#00BCD4' }}>{equiposAprobados.length - 1 + (torneoData.tercerPuesto !== false && equiposAprobados.length >= 4 ? 1 : 0)} partidos</strong> en total.
                     </p>
                   ) : esLiga ? (
                     <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: 18 }}>
@@ -590,6 +591,22 @@ export default function TorneoDetalle() {
                   </p>
                   )}
 
+                  {/* Con calendario por rondas: avisar ANTES de sortear si esa
+                      cantidad de grupos agrega una ronda que no está reservada
+                      (por ejemplo cuartos, si se calculó con semifinales) */}
+                  {!esLiga && !esDirecta && torneoData.calendarioRondas && (() => {
+                    const a = ajustarCalendario(torneoData.calendarioRondas,
+                      etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length, grupos: gruposElegidos,
+                                        tercerPuesto: torneoData.tercerPuesto }), torneoData.horasPorPartido)
+                    return a.sinLugar.length ? (
+                      <p role="alert" style={{ color: '#f59e0b', fontSize: '0.78rem', lineHeight: 1.5, marginBottom: 12, padding: '10px 12px',
+                        background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 8 }}>
+                        ⚠ Con {gruposElegidos} grupo{gruposElegidos > 1 ? 's' : ''} quedarían sin horario en el calendario:{' '}
+                        {a.sinLugar.map(x => `${x.nombre} (${x.partidos} partido${x.partidos === 1 ? '' : 's'})`).join(', ')}.
+                        Elige otra cantidad de grupos o coordina con el complejo un día más.
+                      </p>
+                    ) : null
+                  })()}
                   {!esLiga && !esDirecta && <div style={{ display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '0.8rem', color: '#666' }}>Cantidad de grupos:</span>
                     {[1, 2, 4, 8].filter(n => equiposAprobados.length >= n * 2).map(n => (
@@ -610,7 +627,9 @@ export default function TorneoDetalle() {
                   </button>
                   <p style={{ color: '#555', fontSize: '0.73rem', marginTop: 12 }}>
                     {esLiga ? 'No hay fase eliminatoria: el campeón es el primero de la tabla.'
-                      : esDirecta ? 'El ganador de la final es el campeón; los perdedores de las semifinales juegan el tercer puesto.'
+                      : esDirecta ? (torneoData.tercerPuesto !== false
+                          ? 'El ganador de la final es el campeón; los perdedores de las semifinales juegan el tercer puesto.'
+                          : 'El ganador de la final es el campeón. No se juega el tercer puesto: lo comparten los perdedores de las semifinales.')
                       : 'Clasifican los 2 primeros de cada grupo a la fase eliminatoria.'}
                   </p>
                 </div>

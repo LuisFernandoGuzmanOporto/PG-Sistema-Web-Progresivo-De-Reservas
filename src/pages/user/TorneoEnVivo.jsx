@@ -557,12 +557,22 @@ export default function TorneoEnVivo() {
                 <p style={{ fontSize: '0.72rem', color: '#555', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
                   Cómo se armó el cuadro
                 </p>
+                {/* En eliminación directa no hay grupos: antes decía «Con 0 grupos
+                    clasifican 0 equipos» */}
+                {esDirecta ? (
+                  <p style={{ fontSize: '0.78rem', color: '#888', lineHeight: 1.6 }}>
+                    Es eliminación directa: el sorteo ubicó a los equipos en el cuadro y el que pierde queda
+                    afuera. Si los equipos no llenaban el cuadro, algunos pasaron libres a la segunda ronda,
+                    sin dos pases libres en la misma llave.
+                  </p>
+                ) : (
                 <p style={{ fontSize: '0.78rem', color: '#888', lineHeight: 1.6 }}>
                   Con {Object.keys(tablas).length} grupos clasifican {Object.keys(tablas).length * TORNEO.clasificanPorGrupo} equipos,
                   por eso la eliminatoria empieza en {cuadro[0]?.[0]?.ronda?.toLowerCase()}. El primero de cada
                   grupo enfrenta al segundo del grupo emparejado, y los dos punteros quedan en lados
                   opuestos del cuadro: solo pueden encontrarse en la final.
                 </p>
+                )}
               </div>
             </>
           )}
