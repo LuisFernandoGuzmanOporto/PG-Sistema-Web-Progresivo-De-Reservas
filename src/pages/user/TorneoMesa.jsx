@@ -768,7 +768,10 @@ export default function TorneoMesa() {
                             ganador a la derecha parecía un error */}
                         {sinJugar(p) ? 'vs' : (() => {
                           const s = reglaSets && setsGanados({ ...p, sets: reglaSets })
-                          return s ? s[0] + ' - ' + s[1] + ' sets' : p.g1 + ' - ' + p.g2
+                          if (s) return s[0] + ' - ' + s[1] + ' sets'
+                          // Empate definido por penales: decía solo «1 - 1»
+                          const pen = p.pen1 != null && p.pen2 != null ? ' (' + p.pen1 + '-' + p.pen2 + ' pen.)' : ''
+                          return p.g1 + ' - ' + p.g2 + pen
                         })()}
                       </span>
                       <span style={{ fontSize: '0.82rem', color: '#f5f5f5', fontWeight: 600, flex: 1, textAlign: 'right' }}>{p.equipo2}</span>
@@ -1015,6 +1018,8 @@ export default function TorneoMesa() {
                   <p style={{ fontWeight: 700, color: '#22c55e', marginBottom: 4 }}>Partido Finalizado</p>
                   <p style={{ fontSize: '0.82rem', color: '#666', marginBottom: 16 }}>
                     {partido.equipo1} {partido.g1} - {partido.g2} {partido.equipo2}
+                    {partido.pen1 != null && partido.pen2 != null && ` (${partido.pen1}-${partido.pen2} pen.)`}
+                    {setsDelPartido?.ganador && ` · sets ${setsDelPartido.ganados1}-${setsDelPartido.ganados2}`}
                   </p>
                   <button onClick={compartirWhatsApp} style={{ padding: '10px 20px', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.3)', borderRadius: 10, color: '#25d366', fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                     Compartir resultado
