@@ -35,16 +35,27 @@ const fechasDeGrupo = (n) => n < 2 ? [] : Array(n % 2 ? n : n - 1).fill(Math.flo
 const tamanosDeGrupos = (equipos, grupos) =>
   Array.from({ length: grupos }, (_, i) => Math.floor(equipos / grupos) + (i < equipos % grupos ? 1 : 0))
 
-/** Las rondas de una eliminatoria a partir de cuántas llaves tiene la primera. */
+/**
+ * Las rondas de una eliminatoria a partir de cuántas llaves tiene la primera.
+ *
+ * La final es UN partido: el de los dos ganadores de las semifinales. Los dos
+ * que pierden las semifinales juegan aparte el partido por el tercer puesto
+ * (el sistema lo arma solo y el torneo tiene premio al tercero). Antes los dos
+ * iban juntos como «Final · 2 partidos» y parecía que la final tenía dos
+ * partidos (revisión de Fernando, 12/12/2026). Ahora son dos etapas: primero
+ * el tercer puesto y, ese mismo día a continuación, la final.
+ */
 function rondasEliminatorias(llavesPrimera, partidosPrimera = llavesPrimera) {
   const etapas = []
   for (let llaves = llavesPrimera, i = 0; llaves >= 1; llaves /= 2, i++) {
     const nombre = nombreRonda(llaves)
-    // La primera puede tener menos partidos (pases libres). En la última, la
-    // final y, si hubo semifinales, el partido por el tercer puesto.
-    let partidos = i === 0 ? partidosPrimera : llaves
-    if (llaves === 1 && llavesPrimera >= 2) partidos += 1
-    etapas.push({ etapa: 'r:' + nombre, nombre, fase: 'eliminatoria', ronda: nombre, partidos })
+    const partidos = i === 0 ? partidosPrimera : llaves
+    if (llaves === 1 && llavesPrimera >= 2) {
+      etapas.push({ etapa: 'r:Tercer puesto', nombre: 'Tercer puesto', fase: 'eliminatoria', ronda: 'Tercer puesto', partidos: 1 })
+      etapas.push({ etapa: 'r:Final', nombre: 'Final', fase: 'eliminatoria', ronda: 'Final', partidos: 1, mismoDia: true })
+    } else {
+      etapas.push({ etapa: 'r:' + nombre, nombre, fase: 'eliminatoria', ronda: nombre, partidos })
+    }
   }
   return etapas
 }
@@ -113,6 +124,19 @@ export function armarCalendario({ etapas, fechaInicio, dias = [], horaInicio, ho
   const filas = []
   let fecha = siguiente(fechaInicio)
   for (const e of etapas) {
+    // La final va el mismo día que el tercer puesto, a continuación, si entra
+    // en el horario; si no, al día de juego siguiente
+    const antes = filas[filas.length - 1]
+    if (e.mismoDia && antes) {
+      const ini = h(antes.horaFin)
+      if (ini + e.partidos * hpp <= fin) {
+        filas.push({
+          etapa: e.etapa, nombre: e.nombre, fase: e.fase, ronda: e.ronda,
+          fecha: antes.fecha, horaInicio: hhmm(ini), horaFin: hhmm(ini + e.partidos * hpp), partidos: e.partidos,
+        })
+        continue
+      }
+    }
     // Cuántos días hacen falta y cuántos partidos van en cada uno, parejo
     const nDias = Math.ceil(e.partidos / porDia)
     const base = Math.floor(e.partidos / nDias)
@@ -179,20 +203,17 @@ export function turnosDelCalendario(filas = [], horasPorPartido = 1) {
 
 /**
  * Cuándo se juega una llave de la eliminatoria ('Cuartos de final 3',
- * 'Final', 'Tercer puesto'), según el calendario. El tercer puesto va antes
- * de la final. null si el calendario no la tiene.
+ * 'Final', 'Tercer puesto'), según el calendario. null si no la tiene.
  */
 export function horarioDeLlave(filas = [], llave, horasPorPartido = 1) {
   if (!filas?.length || !llave) return null
-  const ronda = llave === 'Tercer puesto' ? 'Final' : String(llave).replace(/ \d+$/, '')
+  const ronda = String(llave).replace(/ \d+$/, '')
   const deLaRonda = filas.filter(f => f.fase === 'eliminatoria' && f.ronda === ronda)
   const turnos = turnosDelCalendario(deLaRonda, horasPorPartido)
   if (!turnos.length) return null
-  let i
-  if (llave === 'Tercer puesto') i = turnos.length > 1 ? 0 : -1
-  else if (llave === 'Final') i = turnos.length - 1
-  else i = (Number(String(llave).match(/ (\d+)$/)?.[1]) || 1) - 1
-  return turnos[i] || null
+  // La final es un partido (el tercer puesto tiene su propia etapa)
+  if (llave === 'Final' || llave === 'Tercer puesto') return turnos[turnos.length - 1]
+  return turnos[(Number(String(llave).match(/ (\d+)$/)?.[1]) || 1) - 1] || null
 }
 
 /**

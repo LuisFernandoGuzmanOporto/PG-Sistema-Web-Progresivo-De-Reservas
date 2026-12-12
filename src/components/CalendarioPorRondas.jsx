@@ -18,6 +18,13 @@ import { montoBs } from '../lib/dinero'
 // Lo usan el cliente (CrearTorneo) y el administrador (GestionTorneos).
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Quién juega las últimas dos etapas, para que no se confundan
+const DETALLE_RONDA = {
+  'Tercer puesto': 'Los dos que pierden las semifinales',
+  'Final': 'Los dos que ganan las semifinales',
+}
+const iconoDeFila = (f) => f.ronda === 'Tercer puesto' ? '🥉 ' : f.ronda === 'Final' ? '🏆 ' : f.fase === 'eliminatoria' ? '🏅 ' : '⚽ '
+
 const quitarTilde = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
 const DIA_DE_INDICE = Object.fromEntries(Object.entries(DIA_INDICE).map(([k, v]) => [v, k]))
 const diaDe = (iso) => { const [a, m, d] = iso.split('-').map(Number); return DIA_DE_INDICE[new Date(Date.UTC(a, m - 1, d)).getUTCDay()] }
@@ -174,7 +181,10 @@ export default function CalendarioPorRondas({
                   border: '1px solid ' + (err && mostrarErrores ? 'rgba(239,68,68,0.5)' : err ? 'rgba(245,158,11,0.4)' : '#2a2a2a') }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                     <span style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.84rem' }}>
-                      {f.fase === 'eliminatoria' ? '🏆 ' : '⚽ '}{f.nombre}{parte}
+                      {iconoDeFila(f)}{f.nombre}{parte}
+                      {DETALLE_RONDA[f.ronda] && (
+                        <span style={{ display: 'block', color: '#666', fontWeight: 400, fontSize: '0.72rem' }}>{DETALLE_RONDA[f.ronda]}</span>
+                      )}
                     </span>
                     <span style={{ color: '#888', fontSize: '0.76rem' }}>
                       {f.partidos} partido{f.partidos > 1 ? 's' : ''} · {horas} h · Bs. {montoBs(horas * (cancha?.precio || 0))}
@@ -250,7 +260,7 @@ export function VerCalendario({ filas, compacto }) {
           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
             fontSize: compacto ? '0.76rem' : '0.8rem', padding: '5px 0', borderTop: i ? '1px solid #1e1e1e' : 'none' }}>
             <span style={{ color: '#ddd', fontWeight: 600 }}>
-              {f.fase === 'eliminatoria' ? '🏆 ' : '⚽ '}{f.nombre}{parte}
+              {iconoDeFila(f)}{f.nombre}{parte}
               <span style={{ color: '#666', fontWeight: 400 }}> · {f.partidos} partido{f.partidos > 1 ? 's' : ''}</span>
             </span>
             <span style={{ color: '#9be7f0', whiteSpace: 'nowrap' }}>{diaConFecha(f.fecha)} · {f.horaInicio} a {f.horaFin}</span>
