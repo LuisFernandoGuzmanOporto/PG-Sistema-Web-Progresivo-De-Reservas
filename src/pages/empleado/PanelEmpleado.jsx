@@ -1024,7 +1024,7 @@ export default function PanelEmpleado() {
               detalle={'Tiene ' + (quedan.length === 1 ? 'una reserva' : quedan.length + ' reservas') +
                 ' por jugarse; la próxima es ' + (p.origen === 'torneo' ? 'una jornada de ' + (p.torneo || 'torneo') : 'la ' + p.nro) +
                 ' (' + (p.fecha || p.fechaISO) + ', ' + p.horaInicio + '). Primero el encargado tiene que hablar con ' +
-                (quedan.length === 1 ? 'ese cliente' : 'esos clientes') + ' y resolverlas; después la puedes sacar de servicio.'}
+                (quedan.length === 1 ? 'ese cliente y resolverla' : 'esos clientes y resolverlas') + '; después la puedes sacar de servicio.'}
               textoNo="Entendido"
               onNo={() => setPorSacar(null)} />
           )
