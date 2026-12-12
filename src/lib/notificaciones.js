@@ -60,4 +60,5 @@ export const ICONO_NOTIFICACION = {
   equipo:  '👥',
   empresa: '🏢',
   comentario: '💬',
+  cancha:  '🛠️',
 }

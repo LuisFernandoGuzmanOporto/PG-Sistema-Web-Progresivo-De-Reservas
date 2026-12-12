@@ -1,7 +1,7 @@
-import { hoyBolivia, horaDeBolivia } from './fecha.js'
+import { hoyBolivia, horaDeBolivia, fechaCorta } from './fecha.js'
 import {
   CANCHAS_POR_EMPRESA, ENTRENAMIENTOS_POR_EMPRESA, RESERVAS_EMPRESA,
-  empresaPorId, mismo, ocupaLaCancha,
+  empresaPorId, mismo, ocupaLaCancha, mantenimientoDe,
 } from './datos'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -55,6 +55,10 @@ export function franjaDeCancha(empresaId, canchaId, fechaISO, slot) {
   const cancha = (CANCHAS_POR_EMPRESA[empresaId] || []).find(c => mismo(c.id, canchaId))
   if (!cancha) return { estado: 'libre' }
 
+  // Ese día la cancha está en mantenimiento: no se juega a ninguna hora
+  const m = mantenimientoDe(canchaId, fechaISO)
+  if (m) return detalleDeMantenimiento(m)
+
   // Un entrenamiento se repite todas las semanas en los días que le tocan
   const ent = entrenamientosDeFecha(empresaId, fechaISO).find(e =>
     mismo(e.cancha_id, canchaId) && e.horaInicio <= slot && slot < e.horaFin)
@@ -100,6 +104,13 @@ export function franjaDeCancha(empresaId, canchaId, fechaISO, slot) {
     : { estado: 'ocupada', titulo: 'Reservado', nro: r.nro,
         detalle: r.cliente ? 'A nombre de ' + r.cliente + tel : 'Esta hora ya está tomada' }
 }
+
+/** Lo que se muestra en una hora de una cancha en mantenimiento. */
+export const detalleDeMantenimiento = (m) => ({
+  estado: 'mantenimiento',
+  titulo: 'En mantenimiento',
+  detalle: m.motivo + (m.desde === m.hasta ? '' : ' · hasta el ' + fechaCorta(m.hasta)),
+})
 
 /** La agenda completa de una cancha en un día: una entrada por hora. */
 export function agendaDelDia(empresaId, canchaId, fechaISO, ahora = new Date()) {

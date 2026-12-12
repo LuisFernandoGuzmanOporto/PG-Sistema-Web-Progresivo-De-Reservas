@@ -55,7 +55,8 @@ let yaCargado = false
 // Las listas de datos.js que llena esta carga. Son las que se guardan en el
 // teléfono y las que se vacían si no hay ni base ni copia.
 const LISTAS = ['EMPRESAS', 'TORNEOS', 'PARTIDOS_ESPONTANEOS', 'EMPLEADOS', 'BITACORA',
-                'RESERVAS_EMPRESA', 'USUARIOS', 'ENTRENADORES', 'PUNTOS_HISTORIAL', 'CANJES']
+                'RESERVAS_EMPRESA', 'USUARIOS', 'ENTRENADORES', 'PUNTOS_HISTORIAL', 'CANJES',
+                'MANTENIMIENTOS']
 const POR_EMPRESA = ['CANCHAS_POR_EMPRESA', 'ENTRENAMIENTOS_POR_EMPRESA', 'RECOMPENSAS_POR_EMPRESA',
                      'CALIFICACIONES_POR_EMPRESA', 'COMENTARIOS_POR_EMPRESA']
 
@@ -215,9 +216,12 @@ async function traerYLlenar() {
       entrenamientos, recompensas, calificaciones, reservas, canjes,
       torneos, solicitudes, equipos, jugadores, partidos, eventos,
       espontaneos, unidos, bitacora, puntos, usuarios, comentarios, ocupados,
-    ], contactos] = await Promise.all([
+    ], contactos, mantenimientos] = await Promise.all([
       traerTodo(),
       supabase.from('equipo_contactos').select('equipo_id, telefono'),
+      // Los días en que una cancha está en mantenimiento (migraciones/066).
+      // Se ven aunque se hayan suspendido: así queda el historial.
+      supabase.from('mantenimientos_cancha').select('*').order('desde'),
     ])
 
     const fallo = [empresas, canchas, torneos].find(r => r.error)
@@ -629,6 +633,13 @@ async function traerYLlenar() {
       creadorId: p.creador_id,
       creador: nombrePorPerfil.get(p.creador_id) || '—',
       jugadoresUnidos: (unidosPorPartido[p.id] || []).map(j => j.nombre),
+    })))
+
+    // ── Mantenimientos de canchas ─────────────────────────────────────────
+    reemplazar(D.MANTENIMIENTOS, (mantenimientos?.data || []).map(m => ({
+      id: m.id, cancha_id: m.cancha_id, empresa_id: m.empresa_id,
+      desde: m.desde, hasta: m.hasta, motivo: m.motivo,
+      creadoPor: m.creado_por_nombre || '', canceladoEl: m.cancelado_el || null,
     })))
 
     // ── Bitacora ─────────────────────────────────────────────────────────

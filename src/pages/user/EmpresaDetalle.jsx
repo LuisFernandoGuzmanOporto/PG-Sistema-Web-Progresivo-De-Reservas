@@ -9,7 +9,10 @@ import { empresasActivas, USUARIO_ACTUAL, torneosDeEmpresa, partidosDeEmpresa,
          CALIFICACIONES_POR_EMPRESA, promedioEstrellas,
          aceptaInscripciones, reservasDeEmpresa, reservaEnFranja, mismo,
          registrarReserva, registrarCanje, PARTIDOS_ESPONTANEOS, RESERVAS_EMPRESA,
-         hiloDeComentarios, SESION, ocupaLaCancha, pts, deportesConCancha } from '../../lib/datos'
+         hiloDeComentarios, SESION, ocupaLaCancha, pts, deportesConCancha,
+         mantenimientoDe, mantenimientosPorVenir } from '../../lib/datos'
+import { detalleDeMantenimiento } from '../../lib/agenda'
+import { rangoLegible } from '../../components/MantenimientoCancha'
 import { apartarHora, enviarComprobanteReserva, soltarApartado,
          revisarCodigoCanje, descuentoDeCanje, guardarCanje, guardarCalificacion,
          guardarPartidoEspontaneo, unirseAPartido, salirDePartido, cancelarPartido } from '../../lib/guardar'
@@ -289,6 +292,10 @@ export default function EmpresaDetalle() {
   const franjaDelDia = (canchaId, fecha, slot) => {
     const cancha = canchasBase.find(c => c.id === canchaId)
     if (!cancha) return { estado: 'libre' }
+
+    // Ese día la cancha está en mantenimiento (migraciones/066): ninguna hora se juega
+    const m = mantenimientoDe(canchaId, fecha)
+    if (m) return detalleDeMantenimiento(m)
 
     // Un entrenamiento se repite todas las semanas en los dias que le tocan
     const ent = entrenamientosDelDia.find(e =>
@@ -822,6 +829,24 @@ export default function EmpresaDetalle() {
               </p>
             </div>
           ) : (
+            <>
+            {/* Mantenimiento: el de ese día, o el próximo para que no se lleve la sorpresa */}
+            {(() => {
+              const hoyM = mantenimientoDe(canchaVista.id, selectedFecha)
+              const prox = hoyM || mantenimientosPorVenir(canchaVista.id)[0]
+              if (!prox) return null
+              return (
+                <div role="status" style={{ padding:'10px 14px', borderRadius:10, marginBottom:10,
+                  background:'rgba(148,163,184,0.08)', border:'1px solid rgba(148,163,184,0.35)' }}>
+                  <p style={{ color:'#cbd5e1', fontSize:'0.82rem', fontWeight:600 }}>
+                    🛠️ {hoyM ? 'Ese día la cancha está en mantenimiento' : 'Mantenimiento programado'} {rangoLegible(prox.desde, prox.hasta)}
+                  </p>
+                  <p style={{ color:'#888', fontSize:'0.76rem' }}>
+                    {prox.motivo}. {hoyM ? 'Elige otro día u otra cancha.' : 'Esos días no se podrá reservar.'}
+                  </p>
+                </div>
+              )
+            })()}
             <div className="card" style={{ padding:0, overflow:'hidden' }}>
               {slotsEmpresa.map(slot => {
                 const f      = franjaDelDia(canchaVista.id, selectedFecha, slot)
@@ -838,6 +863,7 @@ export default function EmpresaDetalle() {
                   : f.estado === 'apartada'      ? { linea:'#fb923c', fondo:'rgba(251,146,60,0.07)', texto:'#fb923c' }
                   : f.estado === 'pendiente'     ? { linea:'#f59e0b', fondo:'rgba(245,158,11,0.06)', texto:'#f59e0b' }
                   : f.estado === 'ocupada'       ? { linea:'#ef4444', fondo:'rgba(239,68,68,0.05)',  texto:'#ef4444' }
+                  : f.estado === 'mantenimiento' ? { linea:'#94a3b8', fondo:'rgba(148,163,184,0.06)', texto:'#94a3b8' }
                   :                                { linea:'#2a2a2a', fondo:'transparent',           texto:'#f5f5f5' }
 
                 const sePuede = libre && !pasado
@@ -885,11 +911,15 @@ export default function EmpresaDetalle() {
                       {(f.estado === 'torneo' || f.estado === 'torneo_pendiente') && (
                         <span style={{ fontSize:'1rem' }}>🏆</span>
                       )}
+                      {f.estado === 'mantenimiento' && (
+                        <span style={{ fontSize:'1rem' }}>🛠️</span>
+                      )}
                     </span>
                   </button>
                 )
               })}
             </div>
+            </>
           )}
 
           {/* Referencia de colores */}
@@ -902,6 +932,7 @@ export default function EmpresaDetalle() {
               { c:'#f59e0b', t:'Por confirmar' },
               { c:'#8b5cf6', t:'Entrenamiento' },
               { c:'#8B0000', t:'Torneo' },
+              { c:'#94a3b8', t:'Mantenimiento' },
             ].map(l => (
               <span key={l.t} style={{ display:'flex', alignItems:'center', gap:6, fontSize:'0.74rem', color:'#888' }}>
                 <span style={{ width:9, height:9, borderRadius:3, background:l.c }} />

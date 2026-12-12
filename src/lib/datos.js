@@ -1320,6 +1320,22 @@ export const generarCodigoCanje = () => {
 // (canjes, reservas cumplidas); aqui solo se muestra.
 export const PUNTOS_HISTORIAL = []
 
+// ── Mantenimiento de canchas por fechas (migraciones/066) ─────────────────
+// Días enteros en que una cancha no se puede reservar. Uno suspendido queda
+// en la lista con canceladoEl: es historial, ya no bloquea.
+export const MANTENIMIENTOS = []
+
+/** El mantenimiento vigente de esa cancha ese día, o null. */
+export const mantenimientoDe = (canchaId, fechaISO) =>
+  MANTENIMIENTOS.find(m => mismo(m.cancha_id, canchaId) && !m.canceladoEl &&
+    m.desde <= fechaISO && fechaISO <= m.hasta) || null
+
+/** Los mantenimientos de una cancha que todavía no terminaron, del más próximo al más lejano. */
+export const mantenimientosPorVenir = (canchaId, hoy = hoyBolivia()) =>
+  MANTENIMIENTOS
+    .filter(m => mismo(m.cancha_id, canchaId) && !m.canceladoEl && m.hasta >= hoy)
+    .sort((a, b) => a.desde.localeCompare(b.desde))
+
 export const CANJES = [
   { id: 1, empresa_id: 1, cliente_id: 8,  cliente: 'Ana López',     recompensa: 'Refresco gratis',          tipo: 'fisico',            puntos: 150, codigo: 'CNJ-4821', estado: 'disponible', fecha: 'Hoy'         },
   { id: 2, empresa_id: 1, cliente_id: 12, cliente: 'Diego Ramos',   recompensa: '1 hora de cancha gratis',  tipo: 'descuento_reserva', puntos: 500, codigo: 'CNJ-4822', estado: 'disponible', fecha: 'Hoy'         },

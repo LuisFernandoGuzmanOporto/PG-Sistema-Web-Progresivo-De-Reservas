@@ -6,13 +6,14 @@ import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import Confirmar from '../../components/Confirmar'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
+import { ProgramarMantenimiento, MantenimientosDeCancha, rangoLegible } from '../../components/MantenimientoCancha'
 import { CANCHAS_POR_EMPRESA, canchasDeEmpresa, reservasDeEmpresa,
-         EMPRESAS, SESION, DEPORTES, ocupaLaCancha, reservaTerminada,
+         EMPRESAS, SESION, DEPORTES, ocupaLaCancha, reservaTerminada, mantenimientoDe,
 } from '../../lib/datos'
 import { guardarCancha, cambiarEstadoCancha, registrarEnBitacora } from '../../lib/guardar'
 import { urlPublica } from '../../lib/archivos'
 import { montoBs } from '../../lib/dinero'
-import { diaConFecha } from '../../lib/fecha'
+import { diaConFecha, hoyBolivia } from '../../lib/fecha'
 
 
 const EMOJI_DEPORTE = {
@@ -110,6 +111,11 @@ export function GestionCanchas() {
   const [errores, setErrores] = useState({})
   const [avisoError, setAvisoError] = useState(null)
   const [aviso, setAviso]     = useState(null)
+  // Mantenimiento por fechas (migraciones/066): la cancha no se desactiva,
+  // se bloquean esos días y vuelve sola
+  const [porMantener, setPorMantener] = useState(null)
+  const [, setVersion] = useState(0)
+  const avisar = (texto) => { setAviso(texto); setTimeout(() => setAviso(null), 3500) }
 
   const set = (campo) => (e) => {
     setForm(f => ({ ...f, [campo]: e.target.value }))
@@ -205,7 +211,10 @@ export function GestionCanchas() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f5f5f5' }}>{c.nombre}</h3>
-              <span className={`badge ${c.disponible ? 'badge-success' : 'badge-error'}`}>{c.disponible ? 'Activa' : 'Inactiva'}</span>
+              {!c.disponible ? <span className="badge badge-error">Inactiva</span>
+                : mantenimientoDe(c.id, hoyBolivia())
+                  ? <span className="badge" style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b' }}>En mantenimiento</span>
+                  : <span className="badge badge-success">Activa</span>}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: '0.82rem', color: '#666' }}>{c.deporte}</span>
@@ -220,6 +229,19 @@ export function GestionCanchas() {
                 {c.disponible ? 'Desactivar' : 'Activar'}
               </button>
             </div>
+            {c.disponible && (
+              <button data-escribe className="btn btn-outline btn-sm w-full" style={{ justifyContent: 'center', marginTop: 8 }}
+                onClick={() => setPorMantener(c)}>
+                🛠️ Programar mantenimiento
+              </button>
+            )}
+            <MantenimientosDeCancha cancha={c} onSuspendido={m => {
+              setVersion(v => v + 1)
+              registrarEnBitacora({ tipo: 'cancha',
+                accion: m.desde <= hoyBolivia() ? 'Terminó un mantenimiento antes de tiempo' : 'Suspendió un mantenimiento',
+                detalle: `${c.nombre} · ${rangoLegible(m.desde, m.hasta)} · ${m.motivo}` })
+              avisar(c.nombre + ' vuelve a estar disponible para reservar.')
+            }} />
           </div>
         ))}
 
@@ -229,6 +251,18 @@ export function GestionCanchas() {
           <p style={{ color: '#555', fontSize: '0.9rem' }}>Agregar Cancha</p>
         </div>
       </div>
+
+      {porMantener && (
+        <ProgramarMantenimiento cancha={porMantener} empresaId={SESION.empresaId}
+          onCerrar={() => setPorMantener(null)}
+          onListo={m => {
+            const c = porMantener
+            setPorMantener(null)
+            registrarEnBitacora({ tipo: 'cancha', accion: 'Programó un mantenimiento',
+              detalle: `${c.nombre} · ${rangoLegible(m.desde, m.hasta)} · ${m.motivo}` })
+            avisar('Mantenimiento de «' + c.nombre + '» programado ' + rangoLegible(m.desde, m.hasta) + '.')
+          }} />
+      )}
 
       {porDesactivar && (porDesactivar.pendientes.length ? (
         <Confirmar abierto titulo={'No se puede desactivar ' + porDesactivar.cancha.nombre}

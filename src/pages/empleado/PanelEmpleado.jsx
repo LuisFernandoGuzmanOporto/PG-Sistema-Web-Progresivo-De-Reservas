@@ -7,10 +7,12 @@ import { seccionesDelEmpleado } from '../../lib/seccionesEmpleado'
 import VisorComprobante from '../../components/VisorComprobante'
 import { CalendarioMostrador, ResumenDelDia } from './AgendaMostrador'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
+import { ProgramarMantenimiento, MantenimientosDeCancha, rangoLegible } from '../../components/MantenimientoCancha'
 import {
   EMPLEADO_ACTUAL, empresaPorId, BITACORA,
   reservasDeEmpresa, canjesDeEmpresa, canchasDeEmpresa, CANJES, RESERVAS_EMPRESA,
-  entrenamientosDeEmpresa, torneosDeEmpresa, pts, porRevisar, ocupaLaCancha, reservaTerminada,
+  entrenamientosDeEmpresa, torneosDeEmpresa, pts, porRevisar,
+  mantenimientoDe,
 } from '../../lib/datos'
 import { agendaDelDia, franjaDeCancha, horasLibres, hoyISO, fechaLegible,
          finDeFranja } from '../../lib/agenda'
@@ -146,6 +148,8 @@ export default function PanelEmpleado() {
   // está «completo»: decía «Ese día está completo» a las 21:00 con todo vacío
   const soloPasaron = sinHorasLibres &&
     !agendaPresencial.some(f => f.estado !== 'pasada' && f.estado !== 'libre')
+  // Ese día la cancha está en mantenimiento: no es que esté llena
+  const enMantenimiento = canchaPresencial ? mantenimientoDe(canchaPresencial.id, fechaPresencial) : null
 
   /** El primer dia con lugar, para no dejar al cliente sin respuesta. */
   const proximoDiaLibre = (() => {
@@ -221,15 +225,12 @@ export default function PanelEmpleado() {
     registrar('recompensa', 'Entregó una recompensa', `${c.codigo} · ${c.recompensa} (${pts(c.puntos)}) · ${c.cliente}`)
   }
 
-  // Sacar una cancha de servicio pide confirmación y avisa qué reservas
-  // quedan colgadas. Antes se hacía con un clic, sin decir nada.
-  const [porSacar, setPorSacar] = useState(null)
+  // La cancha a la que se le programa mantenimiento (por fechas, migraciones/066).
+  // Antes «Sacar de servicio» la sacaba desde ya y sin fecha de vuelta.
+  const [porMantener, setPorMantener] = useState(null)
   // Entregar un premio no se deshace: se confirma, mostrando a quién y con
   // qué código. Antes era un clic en la lista y un error lo daba a otro.
   const [porEntregar, setPorEntregar] = useState(null)
-  const reservasQueQuedan = (cancha) => reservasDeEmpresa(empleado.empresa_id)
-    .filter(r => r.cancha === cancha.nombre && ocupaLaCancha(r) && !reservaTerminada(r))
-    .sort((a, b) => ((a.fechaISO || '') + a.horaInicio).localeCompare((b.fechaISO || '') + b.horaInicio))
 
   const alternarCancha = async (cancha, motivo) => {
     const g = await cambiarEstadoCancha(cancha.id, !cancha.disponible)
@@ -535,6 +536,7 @@ export default function PanelEmpleado() {
                         : f.estado === 'pendiente'             ? { linea: '#f59e0b', fondo: 'rgba(245,158,11,0.06)', texto: '#f59e0b' }
                         : f.estado === 'ocupada'               ? { linea: '#ef4444', fondo: 'rgba(239,68,68,0.05)',  texto: '#ef4444' }
                         : f.estado === 'pasada'                ? { linea: '#2a2a2a', fondo: 'transparent',           texto: '#555' }
+                        : f.estado === 'mantenimiento'         ? { linea: '#94a3b8', fondo: 'rgba(148,163,184,0.06)', texto: '#94a3b8' }
                         :                                        { linea: '#2a2a2a', fondo: 'transparent',           texto: '#f5f5f5' }
 
                       return (
@@ -572,7 +574,8 @@ export default function PanelEmpleado() {
                   {sinHorasLibres && (
                     <div style={{ padding: '12px 14px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 10, marginBottom: 14 }}>
                       <p style={{ color: '#f59e0b', fontSize: '0.83rem', fontWeight: 600, marginBottom: 4 }}>
-                        {soloPasaron ? 'Ya no quedan horas por jugar hoy' : 'Ese día está completo'}
+                        {enMantenimiento ? '🛠️ Ese día la cancha está en mantenimiento (' + enMantenimiento.motivo + ')'
+                          : soloPasaron ? 'Ya no quedan horas por jugar hoy' : 'Ese día está completo'}
                       </p>
                       <p style={{ color: '#888', fontSize: '0.78rem' }}>
                         {proximoDiaLibre
@@ -838,29 +841,41 @@ export default function PanelEmpleado() {
               <div style={{ padding: 18, borderBottom: '1px solid #2a2a2a' }}>
                 <h3 style={{ color: '#f5f5f5', fontWeight: 700 }}>Estado de las canchas</h3>
                 <p style={{ color: '#666', fontSize: '0.8rem' }}>
-                  Puedes sacarla de servicio si no se puede jugar. No puedes cambiar precios ni crear canchas.
+                  Si hay que arreglar o limpiar una cancha, programa su mantenimiento: eliges los días,
+                  ves antes si hay reservas y al terminar vuelve sola. No puedes cambiar precios ni crear canchas.
                 </p>
               </div>
               <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {canchas.map(c => (
+                {canchas.map(c => {
+                  const hoyMant = mantenimientoDe(c.id, hoyISO())
+                  const estado = !c.disponible ? { t: 'Fuera de servicio', c: '#ef4444' }
+                    : hoyMant ? { t: 'En mantenimiento', c: '#f59e0b' }
+                    : { t: 'Disponible', c: '#22c55e' }
+                  return (
                   <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid #2a2a2a', borderRadius: 10, flexWrap: 'wrap' }}>
                     <div>
                       <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.9rem' }}>{c.nombre}</p>
                       <p style={{ color: '#666', fontSize: '0.78rem' }}>{c.deporte} · Bs. {montoBs(c.precio)} la hora</p>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="badge" style={{
-                        background: c.disponible ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-                        color: c.disponible ? '#22c55e' : '#ef4444' }}>
-                        {c.disponible ? 'Disponible' : 'Fuera de servicio'}
-                      </span>
-                      <button className="btn btn-outline btn-sm"
-                        onClick={() => c.disponible ? setPorSacar(c) : alternarCancha(c, '')}>
-                        {c.disponible ? 'Sacar de servicio' : 'Habilitar'}
-                      </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span className="badge" style={{ background: estado.c + '1f', color: estado.c }}>{estado.t}</span>
+                      {/* Una cancha que el administrador desactivó la puede volver a habilitar;
+                          a una disponible se le programa mantenimiento por fechas */}
+                      {c.disponible ? (
+                        <button className="btn btn-outline btn-sm" onClick={() => setPorMantener(c)}>
+                          🛠️ Programar mantenimiento
+                        </button>
+                      ) : (
+                        <button className="btn btn-outline btn-sm" onClick={() => alternarCancha(c, '')}>Habilitar</button>
+                      )}
                     </div>
+                    <MantenimientosDeCancha cancha={c}
+                      onSuspendido={m => registrar('cancha',
+                        m.desde <= hoyISO() ? 'Terminó un mantenimiento antes de tiempo' : 'Suspendió un mantenimiento',
+                        `${c.nombre} · ${rangoLegible(m.desde, m.hasta)} · ${m.motivo}`)} />
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
@@ -1013,30 +1028,15 @@ export default function PanelEmpleado() {
           onNo={() => setPorEntregar(null)}
           onSi={() => { const c = porEntregar; setPorEntregar(null); entregarCanje(c) }} />
       )}
-      {porSacar && (() => {
-        const quedan = reservasQueQuedan(porSacar)
-        const p = quedan[0]
-        // Con reservas por jugarse la base no deja sacarla de servicio. Antes
-        // la ventana ofrecía «Sí, sacarla» igual y después salía el error.
-        if (quedan.length) {
-          return (
-            <Confirmar abierto titulo={'Todavía no se puede sacar de servicio ' + porSacar.nombre}
-              detalle={'Tiene ' + (quedan.length === 1 ? 'una reserva' : quedan.length + ' reservas') +
-                ' por jugarse; la próxima es ' + (p.origen === 'torneo' ? 'una jornada de ' + (p.torneo || 'torneo') : 'la ' + p.nro) +
-                ' (' + (p.fecha || p.fechaISO) + ', ' + p.horaInicio + '). Primero el encargado tiene que hablar con ' +
-                (quedan.length === 1 ? 'ese cliente y resolverla' : 'esos clientes y resolverlas') + '; después la puedes sacar de servicio.'}
-              textoNo="Entendido"
-              onNo={() => setPorSacar(null)} />
-          )
-        }
-        return (
-          <Confirmar abierto titulo={'¿Sacar de servicio ' + porSacar.nombre + '?'}
-            detalle="Los clientes dejan de verla y no se puede reservar hasta que la vuelvas a habilitar. No tiene reservas por jugarse."
-            textoSi="Sí, sacarla de servicio"
-            onNo={() => setPorSacar(null)}
-            onSi={() => { const c = porSacar; setPorSacar(null); alternarCancha(c, 'reportada por el empleado') }} />
-        )
-      })()}
+      {porMantener && (
+        <ProgramarMantenimiento cancha={porMantener} empresaId={empleado.empresa_id}
+          onCerrar={() => setPorMantener(null)}
+          onListo={m => {
+            const c = porMantener
+            setPorMantener(null)
+            registrar('cancha', 'Programó un mantenimiento', `${c.nombre} · ${rangoLegible(m.desde, m.hasta)} · ${m.motivo}`)
+          }} />
+      )}
     </Layout>
   )
 }

@@ -16,16 +16,17 @@ import { nombreDia } from '../../lib/fecha'
 
 /** Cómo está un día en las canchas indicadas. */
 export function estadoDelDia(empresaId, canchas, fechaISO) {
-  let total = 0, libres = 0, entrenamiento = false, torneo = false
+  let total = 0, libres = 0, entrenamiento = false, torneo = false, mantenimiento = false
   for (const c of canchas) {
     for (const f of agendaDelDia(empresaId, c.id, fechaISO)) {
       total++
       if (f.estado === 'libre') libres++
       if (f.estado === 'entrenamiento') entrenamiento = true
       if (f.estado === 'torneo' || f.estado === 'torneo_pendiente') torneo = true
+      if (f.estado === 'mantenimiento') mantenimiento = true
     }
   }
-  return { total, libres, entrenamiento, torneo }
+  return { total, libres, entrenamiento, torneo, mantenimiento }
 }
 
 const COLOR_DIA = {
@@ -92,10 +93,11 @@ export function CalendarioMostrador({ empresaId, canchas, fecha, onElegir }) {
                 color: pasado ? '#333' : elegido ? '#00BCD4' : c.texto,
               }}>
               {Number(iso.slice(8))}
-              {est && (est.entrenamiento || est.torneo) && (
+              {est && (est.entrenamiento || est.torneo || est.mantenimiento) && (
                 <span style={{ display: 'flex', gap: 2 }}>
                   {est.entrenamiento && <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#8b5cf6' }} />}
                   {est.torneo && <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#ff6b6b' }} />}
+                  {est.mantenimiento && <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#94a3b8' }} />}
                 </span>
               )}
             </button>
@@ -109,6 +111,7 @@ export function CalendarioMostrador({ empresaId, canchas, fecha, onElegir }) {
         <Leyenda color="#ef4444" texto="Completo" />
         <Leyenda color="#8b5cf6" texto="Entrenamiento" punto />
         <Leyenda color="#ff6b6b" texto="Torneo" punto />
+        <Leyenda color="#94a3b8" texto="Mantenimiento" punto />
       </div>
     </div>
   )
@@ -129,7 +132,7 @@ export function ResumenDelDia({ empresaId, canchas, fecha }) {
   const eventos = new Map()
   for (const c of canchas) {
     for (const f of agendaDelDia(empresaId, c.id, fecha)) {
-      if (!['entrenamiento', 'torneo', 'torneo_pendiente'].includes(f.estado)) continue
+      if (!['entrenamiento', 'torneo', 'torneo_pendiente', 'mantenimiento'].includes(f.estado)) continue
       const clave = f.estado + '|' + f.titulo + '|' + c.id
       const e = eventos.get(clave) || { tipo: f.estado, titulo: f.titulo, detalle: f.detalle,
                                         cancha: c.nombre, desde: f.slot, hasta: f.fin }
@@ -150,6 +153,18 @@ export function ResumenDelDia({ empresaId, canchas, fecha }) {
       {lista.length === 0 ? (
         <p style={{ color: '#666', fontSize: '0.78rem' }}>No hay entrenamientos ni torneos: las canchas solo tienen reservas.</p>
       ) : lista.map(e => {
+        if (e.tipo === 'mantenimiento') {
+          return (
+            <div key={e.tipo + e.cancha} style={{ display: 'flex', justifyContent: 'space-between',
+              gap: 10, padding: '6px 0', borderTop: '1px solid #1e1e1e', fontSize: '0.78rem' }}>
+              <span>
+                <span style={{ color: '#94a3b8', fontWeight: 700 }}>🛠️ En mantenimiento</span>
+                <span style={{ color: '#666' }}> · {e.cancha} · {e.detalle}</span>
+              </span>
+              <span style={{ color: '#888', whiteSpace: 'nowrap' }}>todo el día</span>
+            </div>
+          )
+        }
         const esTorneo = e.tipo !== 'entrenamiento'
         return (
           <div key={e.tipo + e.titulo + e.cancha} style={{ display: 'flex', justifyContent: 'space-between',

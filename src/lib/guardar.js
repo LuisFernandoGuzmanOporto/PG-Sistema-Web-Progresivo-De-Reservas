@@ -1087,3 +1087,24 @@ export async function registrarEnBitacora({ tipo, accion, detalle }) {
   }
   return { ok: true }
 }
+
+// ── Mantenimiento de canchas (migraciones/066) ─────────────────────────────
+
+/**
+ * Programa días de mantenimiento. La base revisa todo: que no empiece en el
+ * pasado, que esos días no tengan reservas ni jornadas, que no se cruce con
+ * otro mantenimiento. Si algo falla, el mensaje de la base explica qué.
+ */
+export async function programarMantenimiento({ canchaId, empresaId, desde, hasta, motivo }) {
+  const { data, error } = await supabase.from('mantenimientos_cancha')
+    .insert({ cancha_id: canchaId, empresa_id: empresaId, desde, hasta, motivo })
+    .select().single()
+  return error ? fallo(error) : { mantenimiento: data }
+}
+
+/** Lo suspende antes de tiempo: la cancha vuelve a estar disponible. */
+export async function suspenderMantenimiento(id) {
+  return cambio(await supabase.from('mantenimientos_cancha')
+    .update({ cancelado_el: new Date().toISOString() })
+    .eq('id', id).is('cancelado_el', null).select())
+}
