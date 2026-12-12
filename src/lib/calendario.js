@@ -178,7 +178,12 @@ export function cambiarFinDeFila(filas, i, horaFinNueva, { dias = [], horaInicio
   const maxN = maxPartidosDeFila(filas, i)
   const fin = horaFinNueva === '00:00' ? 24 : h(horaFinNueva)
   const n = Math.min(maxN, Math.max(1, Math.floor((fin - h(f.horaInicio)) / hpp)))
-  const fila = { ...f, partidos: n, horaFin: hhmm(h(f.horaInicio) + n * hpp) }
+  // La hora elegida se respeta aunque sobre tiempo: de 09:00 a 21:00 con 6
+  // partidos quedan 6 horas de margen (descansos, atrasos). Antes «Termina»
+  // solo ofrecía las horas que usaban los partidos (Fernando, 12/12/2026).
+  const fila = { ...f, partidos: n, horaFin: hhmm(Math.max(fin, h(f.horaInicio) + n * hpp)) }
+  // Si no cambian los partidos de ese día, lo demás queda como estaba
+  if (n === f.partidos) return filas.map((x, k) => (k === i ? fila : x))
 
   // Lo que queda por armar: el resto de esta etapa y las etapas que siguen
   const totalDe = (etapa) => filas.filter(x => x.etapa === etapa).reduce((s, x) => s + x.partidos, 0)
@@ -204,7 +209,9 @@ export function moverFila(filas, i, { fecha, horaInicio }, horasPorPartido = 1) 
   return filas.map((f, k) => {
     if (k !== i) return f
     const ini = horaInicio || f.horaInicio
-    return { ...f, fecha: fecha || f.fecha, horaInicio: ini, horaFin: hhmm(h(ini) + f.partidos * hpp) }
+    // Al mover la hora de inicio se corre todo el bloque, con su margen
+    const duracion = Math.max(f.partidos * hpp, h(f.horaFin === '00:00' ? '24:00' : f.horaFin) - h(f.horaInicio))
+    return { ...f, fecha: fecha || f.fecha, horaInicio: ini, horaFin: hhmm(h(ini) + duracion) }
   })
 }
 
@@ -276,7 +283,9 @@ export function ajustarCalendario(filas = [], etapasReales = [], horasPorPartido
   const nuevas = filas.map(f => {
     const n = Math.min(f.partidos, Math.max(0, quedan[f.etapa] || 0))
     quedan[f.etapa] = (quedan[f.etapa] || 0) - n
-    return { ...f, partidos: n, horaFin: hhmm(h(f.horaInicio) + n * hpp) }
+    // El margen que eligió el organizador (descansos) se mantiene
+    const margen = Math.max(0, h(f.horaFin === '00:00' ? '24:00' : f.horaFin) - h(f.horaInicio) - f.partidos * hpp)
+    return { ...f, partidos: n, horaFin: hhmm(h(f.horaInicio) + n * hpp + (n > 0 ? margen : 0)) }
   })
   const antes = costoDelCalendario(filas).horas
   const despues = costoDelCalendario(nuevas.filter(f => f.partidos > 0)).horas
@@ -294,3 +303,7 @@ export function ajustarCalendario(filas = [], etapasReales = [], horasPorPartido
  */
 export const horasSugeridasPorPartido = (deporte, titulares) =>
   String(deporte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'Futbol' && Number(titulares) >= 8 ? 2 : 1
+
+/** Horas de una fila que no usan sus partidos: el margen para descansos o atrasos. */
+export const margenDeFila = (f, horasPorPartido = 1) =>
+  Math.max(0, h(f.horaFin === '00:00' ? '24:00' : f.horaFin) - h(f.horaInicio) - f.partidos * Math.max(1, Number(horasPorPartido) || 1))

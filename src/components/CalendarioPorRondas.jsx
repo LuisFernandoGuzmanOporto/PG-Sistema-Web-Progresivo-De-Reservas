@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   etapasDelTorneo, armarCalendario, moverFila, revisarCalendario, costoDelCalendario,
-  cambiarFinDeFila, maxPartidosDeFila,
+  cambiarFinDeFila, margenDeFila,
 } from '../lib/calendario'
 import { DIAS_SEMANA, DIA_INDICE } from '../lib/jornadas'
 import { FORMATOS, gruposSugeridos } from '../lib/torneo'
@@ -213,6 +213,11 @@ export default function CalendarioPorRondas({
                     <span style={{ color: '#888', fontSize: '0.76rem' }}>
                       {f.partidos} partido{f.partidos > 1 ? 's' : ''} · {horas} h · Bs. {montoBs(horas * (cancha?.precio || 0))}
                     </span>
+                    {margenDeFila(f, horasPorPartido) > 0 && (
+                      <span style={{ flexBasis: '100%', color: '#f59e0b', fontWeight: 400, fontSize: '0.72rem' }}>
+                        Incluye {margenDeFila(f, horasPorPartido)} h de margen (descansos o atrasos): también se reservan y se pagan.
+                      </span>
+                    )}
                     {/* Una etapa en varios días: decir por qué, en su primer día.
                         En una fecha de grupos o de liga juegan todos los equipos
                         una vez; esos partidos no se pueden pasar a otra fecha. */}
@@ -230,9 +235,10 @@ export default function CalendarioPorRondas({
                     const minimo = [hoyBolivia(), filas[i - 1]?.fecha].filter(Boolean).sort().pop()
                     const ini = Number(f.horaInicio.slice(0, 2))
                     const hpp = Number(horasPorPartido) || 1
-                    const tope = Math.min(hasta, ini + maxPartidosDeFila(filas, i) * hpp)
+                    // Cualquier hora hasta el cierre de la cancha: si sobra tiempo
+                    // para los partidos, queda como margen (y se reserva)
                     const opciones = []
-                    for (let x = ini + hpp; x <= tope; x += hpp) opciones.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
+                    for (let x = ini + hpp; x <= hasta; x++) opciones.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
                     return (
                       <>
                         <input type="date" className="input" value={f.fecha} min={minimo} style={{ marginBottom: 0 }}
