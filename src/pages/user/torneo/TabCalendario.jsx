@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { conTildes } from '../../../lib/fecha'
+import { sinJugar } from '../../../lib/torneo'
 
 const RESULTADO = {
   // Dice «Jugado» y no «Final»: al lado de la ronda que se llama Final
@@ -23,6 +24,9 @@ const RESULTADO = {
   finalizado: { label: 'Jugado',   color: '#666'    },
   en_vivo:    { label: 'En vivo',  color: '#ef4444' },
   programado: { label: 'Por jugar', color: '#00BCD4' },
+  // Al cerrar el torneo con partidos abiertos (migraciones/065)
+  suspendido: { label: 'Sin terminar', color: '#f59e0b' },
+  no_jugado:  { label: 'No se jugó',   color: '#666'    },
 }
 
 // Los partidos ordenados y repartidos en bloques: un bloque por grupo y uno
@@ -98,7 +102,7 @@ export default function TabCalendario({ torneoData }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 10 }}>
             {lista.map(p => {
               const r = RESULTADO[p.estado] || RESULTADO.programado
-              const jugado = p.estado !== 'programado'
+              const jugado = !sinJugar(p)
               return (
                 <div key={p.id} className="card" style={{ padding: 14, borderLeft: '3px solid ' + r.color }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>

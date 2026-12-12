@@ -6,9 +6,9 @@ import {
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
   partidoTercerPuesto, campeonDelTorneo, rankingJugadores, ganadorDeLlave, presentacionDeporte,
   generarCuadroDirecto, etiquetaTiempoExtra, minutoDelPartido,
-  etiquetasDeTabla,
+  etiquetasDeTabla, sinJugar,
 } from '../../lib/torneo'
-import { TORNEOS, torneoPorId, equiposPorGrupo, pts } from '../../lib/datos'
+import { TORNEOS, torneoPorId, equiposPorGrupo, pts, seJuegaAhora } from '../../lib/datos'
 import { recargarPartidosDeTorneo } from '../../lib/carga'
 import NoEncontrado from '../../components/NoEncontrado'
 import EventosPartido from './torneo/EventosPartido'
@@ -68,7 +68,13 @@ const ESTADO_CONFIG = {
   en_vivo:    { label: '🔴 EN VIVO',    color: '#ef4444', bg: 'rgba(239,68,68,0.15)' },
   finalizado: { label: '✅ Finalizado', color: '#22c55e', bg: 'rgba(34,197,94,0.1)' },
   programado: { label: '🕐 Programado', color: '#666',    bg: 'rgba(255,255,255,0.04)' },
+  // Al cerrar el torneo con partidos abiertos (migraciones/065)
+  suspendido: { label: '⏸ Quedó sin terminar', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
+  no_jugado:  { label: '— No se jugó',         color: '#666',    bg: 'rgba(255,255,255,0.04)' },
 }
+// Un torneo que pasó sus fechas sin que el organizador lo cierre: lo que quedó
+// abierto en la mesa no se está jugando, aunque en la base siga «en vivo»
+const SIN_CERRAR = { label: '⏸ Quedó abierto en la mesa', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' }
 
 export default function TorneoEnVivo() {
   const { id } = useParams()
@@ -208,7 +214,10 @@ export default function TorneoEnVivo() {
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
   }
 
-  const partidosEnVivo = partidos.filter(p => p.estado === 'en_vivo')
+  // Solo hay algo en vivo si el torneo se está jugando ahora: uno cerrado o
+  // vencido mostraba «Partidos en curso» semanas después (Copa Vértice Wally)
+  const enJuego = seJuegaAhora(TORNEO)
+  const partidosEnVivo = enJuego ? partidos.filter(p => p.estado === 'en_vivo') : []
 
   const TABS = [
     // En un torneo terminado no hay nada en vivo que mirar
@@ -602,10 +611,10 @@ export default function TorneoEnVivo() {
       {/* ── TAB: FIXTURE ── */}
       {tabVista === 'fixture' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {['en_vivo', 'programado', 'finalizado'].map(estado => {
+          {['en_vivo', 'programado', 'finalizado', 'suspendido', 'no_jugado'].map(estado => {
             const ps = partidos.filter(p => p.estado === estado)
             if (ps.length === 0) return null
-            const cfg = ESTADO_CONFIG[estado]
+            const cfg = estado === 'en_vivo' && !enJuego ? SIN_CERRAR : ESTADO_CONFIG[estado]
             return (
               <div key={estado}>
                 <p style={{ color: cfg.color, fontWeight: 700, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8, marginTop: 4 }}>
@@ -630,7 +639,7 @@ export default function TorneoEnVivo() {
                       </p>
                     </div>
                     <div style={{ textAlign: 'center', minWidth: 80 }}>
-                      {p.estado !== 'programado' ? (
+                      {!sinJugar(p) ? (
                         <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.6rem', color: p.estado === 'en_vivo' ? '#ef4444' : '#f5f5f5', lineHeight: 1 }}>
                           {p.g1} - {p.g2}
                         </p>
@@ -640,7 +649,7 @@ export default function TorneoEnVivo() {
                       {p.estado === 'en_vivo' && pres.tieneMinuto && p.minuto != null && (
                         <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{minutoDelPartido(p)}&apos;</p>
                       )}
-                      {p.estado !== 'programado' && etiquetaTiempoExtra(p, TORNEO.deporte) && (
+                      {!sinJugar(p) && etiquetaTiempoExtra(p, TORNEO.deporte) && (
                         <p style={{ fontSize: '0.66rem', color: '#f59e0b', fontWeight: 700 }}>
                           {p.estado === 'finalizado' ? 'Hubo ' + etiquetaTiempoExtra(p, TORNEO.deporte).nombre.toLowerCase()
                             : etiquetaTiempoExtra(p, TORNEO.deporte).texto}
@@ -651,13 +660,13 @@ export default function TorneoEnVivo() {
                       <p style={{ fontWeight: 700, color: '#f5f5f5', fontSize: '0.88rem' }}>{p.equipo2}</p>
                       {p.cancha && <p style={{ fontSize: '0.7rem', color: '#555' }}>📍 {p.cancha}</p>}
                     </div>
-                    {p.estado !== 'programado' ? (
+                    {!sinJugar(p) ? (
                       <button onClick={() => compartirWhatsApp(p)}
                         style={{ padding: '6px 10px', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.25)', borderRadius: 8, color: '#25d366', fontSize: '0.75rem', cursor: 'pointer', fontFamily: 'Outfit', whiteSpace: 'nowrap' }}>
                         📲 WA
                       </button>
                     ) : <div />}
-                    {p.estado !== 'programado' && (p.eventos || []).length > 0 && (
+                    {!sinJugar(p) && (p.eventos || []).length > 0 && (
                       <div style={{ gridColumn: '1 / -1' }}>
                         <EventosPartido partido={p} deporte={TORNEO.deporte} sets={TORNEO} compacto />
                       </div>

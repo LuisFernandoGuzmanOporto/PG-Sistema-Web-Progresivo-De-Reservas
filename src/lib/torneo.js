@@ -900,3 +900,10 @@ export function minutoDelPartido(p, ahora = Date.now()) {
 /** Si el reloj está corriendo en este momento (no en pausa ni en el descanso). */
 export const relojCorriendo = (p, ahora = Date.now()) =>
   Boolean(p?.relojDesde && p.estado === 'en_vivo' && new Date(p.relojDesde).getTime() <= ahora)
+
+/**
+ * El partido no tiene marcador que mostrar: no empezó ('programado') o el
+ * torneo se cerró sin jugarlo ('no_jugado', migraciones/065). Antes se
+ * preguntaba solo por 'programado' y uno no jugado habría salido «0 - 0».
+ */
+export const sinJugar = (p) => p?.estado === 'programado' || p?.estado === 'no_jugado'

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import NoEncontrado from '../../components/NoEncontrado'
 import Confirmar from '../../components/Confirmar'
-import { etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
+import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          gruposFinalizados, estadoTanda, PENALES_SERIE, suspensionesPara,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
@@ -42,6 +42,9 @@ const ESTADO_LABELS = {
   en_vivo:    { label: 'EN VIVO',    color: '#ef4444' },
   finalizado: { label: 'Finalizado', color: '#22c55e' },
   programado: { label: 'Programado', color: '#666'    },
+  // Al cerrar el torneo con partidos abiertos (migraciones/065)
+  suspendido: { label: 'Sin terminar', color: '#f59e0b' },
+  no_jugado:  { label: 'No se jugó',   color: '#666'    },
 }
 
 export default function TorneoMesa() {
@@ -728,8 +731,8 @@ export default function TorneoMesa() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <span style={{ fontSize: '0.82rem', color: '#f5f5f5', fontWeight: 600, flex: 1 }}>{p.equipo1}</span>
                       {/* Un partido que no empezó no tiene marcador: «0 - 0» parecía jugado */}
-                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: p.estado === 'programado' ? '#666' : '#f5f5f5', margin: '0 8px' }}>
-                        {p.estado === 'programado' ? 'vs' : p.g1 + ' - ' + p.g2}
+                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: sinJugar(p) ? '#666' : '#f5f5f5', margin: '0 8px' }}>
+                        {sinJugar(p) ? 'vs' : p.g1 + ' - ' + p.g2}
                       </span>
                       <span style={{ fontSize: '0.82rem', color: '#f5f5f5', fontWeight: 600, flex: 1, textAlign: 'right' }}>{p.equipo2}</span>
                     </div>
@@ -759,7 +762,7 @@ export default function TorneoMesa() {
                     {ESTADO_LABELS[partido.estado].label}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {cartelExtra && partido.estado !== 'programado' && (
+                    {cartelExtra && !sinJugar(partido) && (
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', background: 'rgba(245,158,11,0.12)', padding: '4px 10px', borderRadius: 20 }}>
                         ⏱ {cartelExtra.texto}
                       </span>
@@ -804,7 +807,7 @@ export default function TorneoMesa() {
               {/* Cómo van los sets: se cuentan desde los puntos anotados */}
               {(() => {
                 const ms = setsDelPartido
-                if (!ms || partido.estado === 'programado') return null
+                if (!ms || sinJugar(partido)) return null
                 return (
                   <div className="card" style={{ padding: '12px 16px', marginBottom: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

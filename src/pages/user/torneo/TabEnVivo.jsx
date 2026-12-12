@@ -9,6 +9,7 @@
 
 import EventosPartido from './EventosPartido'
 import { presentacionDeporte } from '../../../lib/torneo'
+import { seJuegaAhora } from '../../../lib/datos'
 
 export default function TabEnVivo({ torneoData, navigate }) {
   const pres = presentacionDeporte(torneoData.deporte)
@@ -16,13 +17,15 @@ export default function TabEnVivo({ torneoData, navigate }) {
   // diciendo «Partidos en Vivo · Sin partidos en vivo ahora».
   const terminado = torneoData.estado === 'finalizado'
   const jugados = torneoData.partidos.filter(p => p.estado === 'finalizado').length
+  // Solo se muestra «en vivo» lo de un torneo que se está jugando ahora
+  const enVivo = seJuegaAhora(torneoData) ? torneoData.partidos.filter(p => p.estado === 'en_vivo') : []
   return (
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5' }}>{terminado ? '🏆 Resumen del torneo' : '🔴 Partidos en Vivo'}</h3>
           <button className="btn btn-primary" onClick={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)}>{terminado ? 'Ver resultados →' : 'Ver pantalla completa →'}</button>
         </div>
-        {torneoData.partidos.filter(p => p.estado === 'en_vivo').length === 0 ? (
+        {enVivo.length === 0 ? (
           terminado ? (
             <div className="empty-state" style={{ minHeight: 200 }}>
               <div className="empty-state-icon">🏆</div>
@@ -37,7 +40,7 @@ export default function TabEnVivo({ torneoData, navigate }) {
           </div>
           )
         ) : (
-          torneoData.partidos.filter(p => p.estado === 'en_vivo').map(p => (
+          enVivo.map(p => (
             <div key={p.id} className="card" style={{ padding: 20, marginBottom: 12, background: 'linear-gradient(135deg,rgba(139,0,0,0.18) 0%,#1a1a1a 60%)', border: '1px solid rgba(239,68,68,0.3)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
                 <span style={{ fontSize: '0.72rem', color: '#ef4444', fontWeight: 700 }}>
