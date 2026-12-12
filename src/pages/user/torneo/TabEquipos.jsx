@@ -1,4 +1,7 @@
 import { aceptaInscripciones } from '../../../lib/datos'
+// Sin este import la pestaña se rompía apenas un equipo tenía escudo (se
+// perdió al separar las pestañas de TorneoDetalle; revisión del 12/12/2026)
+import { urlPublica } from '../../../lib/archivos'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pestaña de la ficha de un torneo.
