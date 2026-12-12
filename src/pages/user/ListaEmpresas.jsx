@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
-import { canchasDeEmpresa, torneosDeEmpresa, entrenamientosDeEmpresa, USUARIO_ACTUAL, empresasConCanchas } from '../../lib/datos'
+import { canchasDeEmpresa, torneosDeEmpresa, entrenamientosDeEmpresa, USUARIO_ACTUAL, empresasConCanchas, DEPORTES } from '../../lib/datos'
 import { urlPublica } from '../../lib/archivos'
 import { primeroMiDeporte, esMiDeporte } from '../../lib/preferencias'
 
@@ -110,7 +110,10 @@ export default function ListaEmpresas() {
   const [filtroDeporte, setFiltroDeporte] = useState('todos')
 
   const EMPRESAS = listaEmpresas()
-  const deportesUnicos = ['todos', ...new Set(EMPRESAS.flatMap(e => e.deportes))]
+  // Todos los deportes del sistema, los tenga hoy algún complejo o no: antes
+  // salían solo los que había, y Tenis no aparecía en el filtro (revisión
+  // 11/12/2026). Uno que no esté en la lista general va al final.
+  const deportesUnicos = ['todos', ...new Set([...DEPORTES, ...EMPRESAS.flatMap(e => e.deportes)])]
 
   // Los que ofrecen su deporte favorito van primero, sin esconder los demás
   const FAV = USUARIO_ACTUAL.deporteFav || null
@@ -174,7 +177,11 @@ export default function ListaEmpresas() {
         <div className="empty-state">
           <div className="empty-state-icon">🔍</div>
           <h3>No se encontraron complejos</h3>
-          <p>Intenta con otro deporte o nombre</p>
+          <p>
+            {filtroDeporte !== 'todos' && !busqueda.trim()
+              ? 'Todavía ningún complejo tiene canchas de ' + filtroDeporte + '. Prueba con otro deporte.'
+              : 'Intenta con otro deporte o nombre'}
+          </p>
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 18 }}>
