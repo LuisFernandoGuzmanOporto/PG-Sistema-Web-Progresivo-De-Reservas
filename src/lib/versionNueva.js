@@ -13,6 +13,13 @@
 
 const CLAVE = 'sportika.recargaPorVersion'
 
+// Entre que se pide la recarga y que el navegador la hace pasa un momento, y
+// en ese momento React igual intenta dibujar la pantalla que no llegó (falla
+// con «reading 'default'»). Con esto se sabe que no es un error de verdad y
+// se muestra «Actualizando…» en vez de «Se nos rompió esta pantalla».
+let recargando = false
+export const seEstaRecargando = () => recargando
+
 /** El error es de un archivo de una versión anterior que ya no está. */
 export const esArchivoViejo = (error) =>
   /dynamically imported module|Importing a module script failed|error loading dynamically imported|Unable to preload CSS/i
@@ -27,6 +34,7 @@ export function recargarPorVersionNueva() {
   } catch {
     // Sin almacenamiento (ventana privada) igual se recarga
   }
+  recargando = true
   window.location.reload()
   return true
 }

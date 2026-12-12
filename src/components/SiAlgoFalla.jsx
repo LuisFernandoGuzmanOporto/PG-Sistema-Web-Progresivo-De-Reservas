@@ -1,5 +1,5 @@
 import { Component } from 'react'
-import { esArchivoViejo, recargarPorVersionNueva } from '../lib/versionNueva'
+import { esArchivoViejo, recargarPorVersionNueva, seEstaRecargando } from '../lib/versionNueva'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SI ALGO FALLA
@@ -22,6 +22,8 @@ export default class SiAlgoFalla extends Component {
   componentDidCatch(error, info) {
     // Un archivo de la version anterior: se arregla recargando una vez
     if (esArchivoViejo(error) && recargarPorVersionNueva()) return
+    // Ya se está recargando por una versión nueva: no es un error de verdad
+    if (seEstaRecargando()) return
     // Queda en la consola para poder encontrarlo despues. Al usuario no se le
     // muestra: no le dice nada y lo asusta.
     console.error('Sportika — se rompió una pantalla:', error, info?.componentStack)
@@ -29,6 +31,16 @@ export default class SiAlgoFalla extends Component {
 
   render() {
     if (!this.state.fallo) return this.props.children
+
+    // Se publicó una versión nueva y la página se está recargando sola
+    if (seEstaRecargando()) {
+      return (
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: '#0f0f0f', color: '#888', fontFamily: 'Outfit, system-ui, sans-serif', fontSize: '0.9rem' }}>
+          Actualizando Sportika…
+        </div>
+      )
+    }
 
     return (
       <div style={{

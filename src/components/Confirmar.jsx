@@ -8,6 +8,7 @@
 //
 // El boton que confirma es el que puede doler, asi que va en rojo y a la
 // derecha, y el que cancela queda primero: si alguien toca sin leer, cancela.
+// Sin onSi es solo un aviso: queda el botón de cerrar.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Confirmar({ abierto, titulo, detalle, textoSi = 'Sí, hacerlo',
@@ -35,14 +36,14 @@ export default function Confirmar({ abierto, titulo, detalle, textoSi = 'Sí, ha
               background: 'transparent', border: '1px solid #333', color: '#aaa' }}>
             {textoNo}
           </button>
-          <button onClick={onSi} disabled={trabajando}
+          {onSi && <button onClick={onSi} disabled={trabajando}
             style={{ flex: 1, padding: '11px', borderRadius: 10,
               cursor: trabajando ? 'wait' : 'pointer',
               fontFamily: 'Outfit', fontWeight: 700, fontSize: '0.86rem',
               background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.45)',
               color: '#ef4444' }}>
             {trabajando ? 'Un momento…' : textoSi}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

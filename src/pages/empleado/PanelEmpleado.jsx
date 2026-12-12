@@ -224,6 +224,9 @@ export default function PanelEmpleado() {
   // Sacar una cancha de servicio pide confirmación y avisa qué reservas
   // quedan colgadas. Antes se hacía con un clic, sin decir nada.
   const [porSacar, setPorSacar] = useState(null)
+  // Entregar un premio no se deshace: se confirma, mostrando a quién y con
+  // qué código. Antes era un clic en la lista y un error lo daba a otro.
+  const [porEntregar, setPorEntregar] = useState(null)
   const reservasQueQuedan = (cancha) => reservasDeEmpresa(empleado.empresa_id)
     .filter(r => r.cancha === cancha.nombre && ocupaLaCancha(r) && !reservaTerminada(r))
     .sort((a, b) => ((a.fechaISO || '') + a.horaInicio).localeCompare((b.fechaISO || '') + b.horaInicio))
@@ -372,8 +375,13 @@ export default function PanelEmpleado() {
       </div>
 
       {aviso && (
-        <div style={{ padding: '10px 14px', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 10, marginBottom: 16 }}>
-          <p style={{ color: '#22c55e', fontSize: '0.82rem', fontWeight: 600 }}>✓ {aviso}</p>
+        <div role={aviso.startsWith('No se guardó') ? 'alert' : 'status'} style={{ padding: '10px 14px', borderRadius: 10, marginBottom: 16,
+          background: aviso.startsWith('No se guardó') ? 'rgba(239,68,68,0.1)' : 'rgba(34,197,94,0.1)',
+          border: '1px solid ' + (aviso.startsWith('No se guardó') ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)') }}>
+          <p style={{ color: aviso.startsWith('No se guardó') ? '#ef4444' : '#22c55e', fontSize: '0.82rem', fontWeight: 600 }}>
+            {/* Un error no lleva el visto verde */}
+            {aviso.startsWith('No se guardó') ? '⚠ ' : '✓ '}{aviso}
+          </p>
         </div>
       )}
 
@@ -817,7 +825,7 @@ export default function PanelEmpleado() {
                       : c.estado === 'utilizado'
                         // Ya se usó en la app: entregarlo otra vez sería darlo dos veces
                         ? <span className="badge" style={{ background: 'rgba(100,100,100,0.15)', color: '#888' }}>✔ Ya se usó en la app</span>
-                        : <button className="btn btn-primary btn-sm" onClick={() => entregarCanje(c)}>Entregar</button>}
+                        : <button className="btn btn-primary btn-sm" onClick={() => setPorEntregar(c)}>Entregar</button>}
                   </div>
                 ))}
               </div>
@@ -997,17 +1005,33 @@ export default function PanelEmpleado() {
           </div>
         </div>
       )}
+      {porEntregar && (
+        <Confirmar abierto titulo={'¿Entregar «' + porEntregar.recompensa + '»?'}
+          detalle={'A ' + porEntregar.cliente + ', con el código ' + porEntregar.codigo +
+            '. Revisa que el cliente te muestre ese mismo código en su celular. Una vez entregado no se puede deshacer.'}
+          textoSi="Sí, entregar"
+          onNo={() => setPorEntregar(null)}
+          onSi={() => { const c = porEntregar; setPorEntregar(null); entregarCanje(c) }} />
+      )}
       {porSacar && (() => {
         const quedan = reservasQueQuedan(porSacar)
         const p = quedan[0]
+        // Con reservas por jugarse la base no deja sacarla de servicio. Antes
+        // la ventana ofrecía «Sí, sacarla» igual y después salía el error.
+        if (quedan.length) {
+          return (
+            <Confirmar abierto titulo={'Todavía no se puede sacar de servicio ' + porSacar.nombre}
+              detalle={'Tiene ' + (quedan.length === 1 ? 'una reserva' : quedan.length + ' reservas') +
+                ' por jugarse; la próxima es ' + (p.origen === 'torneo' ? 'una jornada de ' + (p.torneo || 'torneo') : 'la ' + p.nro) +
+                ' (' + (p.fecha || p.fechaISO) + ', ' + p.horaInicio + '). Primero el encargado tiene que hablar con ' +
+                (quedan.length === 1 ? 'ese cliente' : 'esos clientes') + ' y resolverlas; después la puedes sacar de servicio.'}
+              textoNo="Entendido"
+              onNo={() => setPorSacar(null)} />
+          )
+        }
         return (
           <Confirmar abierto titulo={'¿Sacar de servicio ' + porSacar.nombre + '?'}
-            detalle={'Los clientes dejan de verla y no se puede reservar hasta que la vuelvas a habilitar.' +
-              (quedan.length
-                ? ' Ojo: tiene ' + (quedan.length === 1 ? 'una reserva' : quedan.length + ' reservas') +
-                  ' por jugarse; la próxima es ' + (p.origen === 'torneo' ? 'una jornada de ' + (p.torneo || 'torneo') : 'la ' + p.nro) +
-                  ' (' + (p.fecha || p.fechaISO) + ', ' + p.horaInicio + '). Avisa al encargado para que hable con esos clientes.'
-                : ' No tiene reservas por jugarse.')}
+            detalle="Los clientes dejan de verla y no se puede reservar hasta que la vuelvas a habilitar. No tiene reservas por jugarse."
             textoSi="Sí, sacarla de servicio"
             onNo={() => setPorSacar(null)}
             onSi={() => { const c = porSacar; setPorSacar(null); alternarCancha(c, 'reportada por el empleado') }} />

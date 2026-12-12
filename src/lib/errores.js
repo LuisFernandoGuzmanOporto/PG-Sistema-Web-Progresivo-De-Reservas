@@ -19,6 +19,13 @@ const MENSAJES_DE_LA_BASE = [
   [/(?:tenes|tienes) que iniciar sesi[oó]n para canjear/, () => 'Inicia sesión para canjear tus puntos.'],
   [/esa recompensa ya no est[aá] disponible/, () => 'Esta recompensa fue desactivada por el complejo.'],
   [/ya canjeaste esta recompensa/, () => 'Ya canjeaste esta recompensa: cada una se canjea una sola vez por persona.'],
+  // «1 reserva(s) de clientes y 0 jornada(s)» → plural de verdad y sin la parte en cero
+  [/todav[ií]a tiene (\d+) reserva\(s\) de clientes y (\d+) jornada\(s\) de torneo\. la pr[oó]xima es (.+?) el (\S+) a las (\S+)\./,
+    (_, r, j, prox, dia, hora) => {
+      const partes = [Number(r) ? (r === '1' ? '1 reserva de un cliente' : r + ' reservas de clientes') : null,
+                      Number(j) ? (j === '1' ? '1 jornada de torneo' : j + ' jornadas de torneo') : null].filter(Boolean)
+      return `Esa cancha todavía tiene ${partes.join(' y ')} por jugarse. La próxima es ${prox} el ${dia} a las ${hora}. ${Number(r) + Number(j) === 1 ? 'Resuélvela' : 'Resuélvelas'} antes de sacarla de servicio.`
+    }],
   [/esa recompensa se agot[oó]/, () => 'Esta recompensa se agotó: ya no quedan para canjear.'],
   [/esa recompensa ya no existe/, () => 'Esta recompensa ya no existe. Actualiza la página para ver las disponibles.'],
   [/esa recompensa no tiene el descuento configurado/, () => 'Esta recompensa no tiene configurado el valor del descuento. Avisa al complejo.'],
@@ -71,7 +78,10 @@ export function traducirError(error, porDefecto = 'No se pudo guardar. Inténtal
 
   for (const [patron, texto] of MENSAJES_DE_LA_BASE) {
     const r = m.match(patron)
-    if (r) return texto(...r)
+    if (!r) continue
+    // Lo que se copia del mensaje (un número de reserva) va como vino, no en minúsculas
+    const tal = crudo.match(new RegExp(patron.source, patron.flags.includes('i') ? patron.flags : patron.flags + 'i'))
+    return texto(...(tal || r))
   }
 
   if (m.includes('row-level security') || m.includes('permission denied')) {
