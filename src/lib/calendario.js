@@ -44,13 +44,15 @@ const tamanosDeGrupos = (equipos, grupos) =>
  * iban juntos como «Final · 2 partidos» y parecía que la final tenía dos
  * partidos (revisión de Fernando, 12/12/2026). Ahora son dos etapas: primero
  * el tercer puesto y, ese mismo día a continuación, la final.
+ *
+ * El tercer puesto es opcional (migraciones/068): sin él, solo la final.
  */
-function rondasEliminatorias(llavesPrimera, partidosPrimera = llavesPrimera) {
+function rondasEliminatorias(llavesPrimera, partidosPrimera = llavesPrimera, tercerPuesto = true) {
   const etapas = []
   for (let llaves = llavesPrimera, i = 0; llaves >= 1; llaves /= 2, i++) {
     const nombre = nombreRonda(llaves)
     const partidos = i === 0 ? partidosPrimera : llaves
-    if (llaves === 1 && llavesPrimera >= 2) {
+    if (llaves === 1 && llavesPrimera >= 2 && tercerPuesto) {
       etapas.push({ etapa: 'r:Tercer puesto', nombre: 'Tercer puesto', fase: 'eliminatoria', ronda: 'Tercer puesto', partidos: 1 })
       etapas.push({ etapa: 'r:Final', nombre: 'Final', fase: 'eliminatoria', ronda: 'Final', partidos: 1, mismoDia: true })
     } else {
@@ -66,7 +68,7 @@ function rondasEliminatorias(llavesPrimera, partidosPrimera = llavesPrimera) {
  * Al crearlo se calcula con el máximo de equipos; al sortear, con los que de
  * verdad se inscribieron (y los grupos elegidos), para soltar lo que sobra.
  */
-export function etapasDelTorneo({ formato, equipos, grupos }) {
+export function etapasDelTorneo({ formato, equipos, grupos, tercerPuesto = true }) {
   const n = Number(equipos) || 0
   if (n < 2) return []
 
@@ -80,7 +82,7 @@ export function etapasDelTorneo({ formato, equipos, grupos }) {
     const lugares = tamanoCuadro(n)
     // Con menos equipos que lugares, algunos pasan libres: la primera ronda
     // tiene menos partidos (6 equipos en un cuadro de 8 → 2 partidos)
-    return rondasEliminatorias(lugares / 2, n - lugares / 2)
+    return rondasEliminatorias(lugares / 2, n - lugares / 2, tercerPuesto)
   }
 
   // Grupos + eliminación
@@ -92,7 +94,7 @@ export function etapasDelTorneo({ formato, equipos, grupos }) {
     partidos: porGrupo.reduce((s, f) => s + (f[i] || 0), 0),
   })).filter(e => e.partidos > 0)
   // Clasifican dos por grupo; con un solo grupo, los cuatro primeros a semifinales
-  return [...deGrupos, ...rondasEliminatorias(g === 1 ? 2 : g)]
+  return [...deGrupos, ...rondasEliminatorias(g === 1 ? 2 : g, g === 1 ? 2 : g, tercerPuesto)]
 }
 
 /** Hasta qué hora se puede jugar ('00:00' es medianoche). */
@@ -151,6 +153,49 @@ export function armarCalendario({ etapas, fechaInicio, dias = [], horaInicio, ho
     }
   }
   return { filas, error: null }
+}
+
+/** Cuántos partidos le pueden tocar como máximo a una fila: los que le quedan a su etapa. */
+export function maxPartidosDeFila(filas, i) {
+  const f = filas[i]
+  if (!f) return 0
+  const total = filas.filter(x => x.etapa === f.etapa).reduce((s, x) => s + x.partidos, 0)
+  const antes = filas.slice(0, i).filter(x => x.etapa === f.etapa).reduce((s, x) => s + x.partidos, 0)
+  return total - antes
+}
+
+/**
+ * Cambia hasta qué hora se juega un día: con eso cambian los partidos de ese
+ * día (por ejemplo, de 09:00 a 14:00 entra uno más). Lo que sobra o falta de
+ * su etapa, y todas las etapas siguientes, se vuelven a acomodar solos desde
+ * el día de juego siguiente; lo anterior queda como estaba.
+ * (Pedido de Fernando, 12/12/2026: «se debería poder ajustar el fin».)
+ */
+export function cambiarFinDeFila(filas, i, horaFinNueva, { dias = [], horaInicio, horaFin, horasPorPartido = 1, cierre } = {}) {
+  const f = filas[i]
+  if (!f) return filas
+  const hpp = Math.max(1, Number(horasPorPartido) || 1)
+  const maxN = maxPartidosDeFila(filas, i)
+  const fin = horaFinNueva === '00:00' ? 24 : h(horaFinNueva)
+  const n = Math.min(maxN, Math.max(1, Math.floor((fin - h(f.horaInicio)) / hpp)))
+  const fila = { ...f, partidos: n, horaFin: hhmm(h(f.horaInicio) + n * hpp) }
+
+  // Lo que queda por armar: el resto de esta etapa y las etapas que siguen
+  const totalDe = (etapa) => filas.filter(x => x.etapa === etapa).reduce((s, x) => s + x.partidos, 0)
+  const resto = []
+  if (maxN - n > 0) resto.push({ etapa: f.etapa, nombre: f.nombre, fase: f.fase, ronda: f.ronda, partidos: maxN - n })
+  const vistos = new Set([f.etapa])
+  for (const x of filas.slice(i + 1)) {
+    if (vistos.has(x.etapa)) continue
+    vistos.add(x.etapa)
+    resto.push({ etapa: x.etapa, nombre: x.nombre, fase: x.fase, ronda: x.ronda, partidos: totalDe(x.etapa),
+                 mismoDia: x.ronda === 'Final' && resto.some(e => e.ronda === 'Tercer puesto') })
+  }
+  if (!resto.length) return [...filas.slice(0, i), fila]
+  const { filas: despues } = armarCalendario({
+    etapas: resto, fechaInicio: sumarDia(f.fecha), dias, horaInicio, horaFin, horasPorPartido: hpp, cierre,
+  })
+  return [...filas.slice(0, i), fila, ...despues]
 }
 
 /** Cambia la fecha o la hora de inicio de una fila; la de fin sale sola. */
@@ -240,3 +285,12 @@ export function ajustarCalendario(filas = [], etapasReales = [], horasPorPartido
     .map(e => ({ nombre: e.nombre, partidos: quedan[e.etapa] }))
   return { filas: nuevas, horasSueltas: antes - despues, sinLugar }
 }
+
+/**
+ * Cuántas horas de cancha ocupa un partido, para proponer al crear el torneo.
+ * El fútbol de cancha grande (8 o más por equipo) dura 90 minutos: 2 horas.
+ * El fútbol 5, el básquet (4 cuartos de 10), el vóley, el wally, el pádel y
+ * el tenis entran en una. El organizador lo puede cambiar.
+ */
+export const horasSugeridasPorPartido = (deporte, titulares) =>
+  String(deporte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'Futbol' && Number(titulares) >= 8 ? 2 : 1

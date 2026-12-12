@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   etapasDelTorneo, armarCalendario, moverFila, revisarCalendario, costoDelCalendario,
+  cambiarFinDeFila, maxPartidosDeFila,
 } from '../lib/calendario'
 import { DIAS_SEMANA, DIA_INDICE } from '../lib/jornadas'
 import { FORMATOS, gruposSugeridos } from '../lib/torneo'
@@ -60,7 +61,7 @@ export function problemasDelCalendario({ filas, empresaId, cancha, atiende, insc
 
 export default function CalendarioPorRondas({
   empresaId, cancha, atiende, formato, equipos, fechaInicio, inscripcionHasta,
-  dias, horaInicio, horaFin, horasPorPartido, onCambiar, filas, onFilas, mostrarErrores, delComplejo,
+  dias, horaInicio, horaFin, horasPorPartido, tercerPuesto = true, onCambiar, filas, onFilas, mostrarErrores, delComplejo,
 }) {
   const [errorArmar, setErrorArmar] = useState(null)
 
@@ -69,13 +70,13 @@ export default function CalendarioPorRondas({
   useEffect(() => {
     if (!formato || !fechaInicio || !horaInicio) { onFilas([]); setErrorArmar(null); return }
     const r = armarCalendario({
-      etapas: etapasDelTorneo({ formato, equipos }),
+      etapas: etapasDelTorneo({ formato, equipos, tercerPuesto }),
       fechaInicio, dias, horaInicio, horaFin, horasPorPartido, cierre: atiende?.hasta,
     })
     onFilas(r.filas)
     setErrorArmar(r.error)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formato, equipos, fechaInicio, (dias || []).join(','), horaInicio, horaFin, horasPorPartido, atiende?.hasta])
+  }, [formato, equipos, fechaInicio, (dias || []).join(','), horaInicio, horaFin, horasPorPartido, tercerPuesto, atiende?.hasta])
 
   const { errores } = problemasDelCalendario({ filas, empresaId, cancha, atiende, inscripcionHasta })
   const costo = costoDelCalendario(filas, cancha?.precio)
@@ -163,6 +164,22 @@ export default function CalendarioPorRondas({
           dos clasificados por grupo. Si al sortear se eligen otros, se ajusta.
         </p>
       )}
+      {/* El partido por el tercer puesto: solo si hay semifinales */}
+      {formato !== FORMATOS.LIGA && Number(equipos) >= 3 && (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', marginBottom: 12,
+          borderRadius: 10, background: 'rgba(205,127,50,0.07)', border: '1px solid rgba(205,127,50,0.3)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={tercerPuesto} onChange={e => onCambiar('tercerPuesto', e.target.checked)}
+            style={{ marginTop: 3, accentColor: '#cd7f32' }} />
+          <span>
+            <span style={{ display: 'block', color: '#e0a060', fontSize: '0.82rem', fontWeight: 700 }}>🥉 Se juega el partido por el tercer puesto</span>
+            <span style={{ display: 'block', color: '#888', fontSize: '0.74rem', lineHeight: 1.5 }}>
+              {tercerPuesto
+                ? 'Lo juegan los dos que pierden las semifinales, el día de la final y antes de ella.'
+                : 'Sin ese partido, el tercer lugar lo comparten los dos que pierden las semifinales.'}
+            </span>
+          </span>
+        </label>
+      )}
 
       {!fechaInicio ? (
         <p style={{ color: '#888', fontSize: '0.8rem' }}>Elige la fecha de inicio para armar el calendario.</p>
@@ -190,7 +207,7 @@ export default function CalendarioPorRondas({
                       {f.partidos} partido{f.partidos > 1 ? 's' : ''} · {horas} h · Bs. {montoBs(horas * (cancha?.precio || 0))}
                     </span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr auto', gap: 8, alignItems: 'center' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, alignItems: 'center' }}>
                     <input type="date" className="input" value={f.fecha} min={hoyBolivia()} style={{ marginBottom: 0 }}
                       aria-label={'Fecha de ' + f.nombre + parte}
                       onChange={e => onFilas(moverFila(filas, i, { fecha: e.target.value }, horasPorPartido))} />
@@ -199,7 +216,23 @@ export default function CalendarioPorRondas({
                       onChange={e => onFilas(moverFila(filas, i, { horaInicio: e.target.value }, horasPorPartido))}>
                       {horasDelDia.map(x => <option key={x} value={x}>{x}</option>)}
                     </select>
-                    <span style={{ color: '#888', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>a {f.horaFin}</span>
+                    {/* Hasta qué hora ese día: cambia cuántos partidos entran.
+                        Lo que sobra o falta se acomoda en los días siguientes. */}
+                    {(() => {
+                      const ini = Number(f.horaInicio.slice(0, 2))
+                      const hpp = Number(horasPorPartido) || 1
+                      const tope = Math.min(hasta, ini + maxPartidosDeFila(filas, i) * hpp)
+                      const opciones = []
+                      for (let x = ini + hpp; x <= tope; x += hpp) opciones.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
+                      return (
+                        <select className="input" value={f.horaFin === '24:00' ? '00:00' : f.horaFin} style={{ marginBottom: 0, minWidth: 92 }}
+                          aria-label={'Hasta qué hora se juega ' + f.nombre + parte}
+                          onChange={e => onFilas(cambiarFinDeFila(filas, i, e.target.value,
+                            { dias, horaInicio, horaFin, horasPorPartido, cierre: atiende?.hasta }))}>
+                          {opciones.map(x => <option key={x} value={x}>a {x}</option>)}
+                        </select>
+                      )
+                    })()}
                   </div>
                   <p style={{ color: '#666', fontSize: '0.72rem', marginTop: 4 }}>{diaConFecha(f.fecha)}</p>
                   {err && <p role="alert" style={{ color: mostrarErrores ? '#ef4444' : '#f59e0b', fontSize: '0.76rem', marginTop: 4 }}>⚠ {err}</p>}
@@ -231,8 +264,10 @@ export default function CalendarioPorRondas({
                 </p>
               )}
               <p style={{ fontSize: '0.72rem', color: '#666', marginTop: 6 }}>
-                Puedes mover cada día y su hora de inicio. Si cambias el formato, los equipos, la fecha de inicio,
-                los días, el horario o la duración, el calendario se vuelve a armar.
+                Puedes mover cada día, su hora de inicio y hasta qué hora se juega: si ese día entran menos
+                partidos, los que sobran pasan a los días siguientes. Para jugar más un día, pon la etapa
+                siguiente en esa misma fecha, después de la hora de fin. Si cambias el formato, los equipos,
+                la fecha de inicio, los días, el horario, la duración o el tercer puesto, el calendario se vuelve a armar.
               </p>
             </div>
           )}

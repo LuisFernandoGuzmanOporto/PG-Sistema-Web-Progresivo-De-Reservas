@@ -173,6 +173,9 @@ export function gruposFinalizados(partidos) {
 
 // Nombre de la ronda según cuántas llaves tiene
 export function nombreRonda(cantidadLlaves) {
+  // Con 64 equipos en eliminación directa la primera ronda tiene 32 llaves.
+  // Antes también se llamaba «Dieciseisavos» y se confundía con la siguiente.
+  if (cantidadLlaves >= 32) return 'Treintaidosavos de final'
   // Con 32 equipos en eliminación directa la primera ronda tiene 16 llaves
   if (cantidadLlaves >= 16) return 'Dieciseisavos de final'
   if (cantidadLlaves >= 8) return 'Octavos de final'

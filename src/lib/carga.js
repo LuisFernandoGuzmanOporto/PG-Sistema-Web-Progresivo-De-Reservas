@@ -550,6 +550,8 @@ async function traerYLlenar() {
         // sus horas. Los torneos anteriores no lo tienen y usan días + horario.
         calendarioRondas: Array.isArray(t.calendario) && t.calendario.length ? t.calendario : null,
         horasPorPartido: t.horas_por_partido || 1,
+        // Si se juega el partido por el tercer puesto (migraciones/068)
+        tercerPuesto: t.tercer_puesto !== false,
         qrPago: t.qr_pago_url || null,
         sorteadoEl: t.sorteado_at || null,
         solicitud: solicitudPorTorneo.get(t.id)

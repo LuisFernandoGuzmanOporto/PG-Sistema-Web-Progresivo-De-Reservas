@@ -157,7 +157,8 @@ export default function TorneoDetalle() {
     // los partidos de grupos (o de la liga) toman las horas de sus fechas
     const ajuste = torneoData.calendarioRondas
       ? ajustarCalendario(torneoData.calendarioRondas,
-          etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length, grupos: esLiga ? 1 : gruposElegidos }),
+          etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length, grupos: esLiga ? 1 : gruposElegidos,
+                            tercerPuesto: torneoData.tercerPuesto }),
           torneoData.horasPorPartido)
       : null
     const programa = programarPartidos(generarFixture(nuevos), ajuste
@@ -225,7 +226,7 @@ export default function TorneoDetalle() {
     // Con calendario por rondas: la primera ronda real (con menos equipos
     // puede ser cuartos en vez de octavos) toma las horas de sus días
     const reales = torneoData.calendarioRondas
-      ? etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length }) : null
+      ? etapasDelTorneo({ formato: torneoData.formato, equipos: equiposAprobados.length, tercerPuesto: torneoData.tercerPuesto }) : null
     const ajuste = reales ? ajustarCalendario(torneoData.calendarioRondas, reales, torneoData.horasPorPartido) : null
     const programa = programarPartidos(sortearCuadro(equiposAprobados), ajuste
       ? { turnos: turnosDelCalendario(ajuste.filas.filter(f => f.etapa === reales[0]?.etapa), torneoData.horasPorPartido), cancha: torneoData.cancha }

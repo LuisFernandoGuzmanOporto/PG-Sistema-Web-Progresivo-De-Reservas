@@ -15,6 +15,7 @@ import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
          guardarQRTorneo } from '../../lib/guardar'
 import { jornadasDelTorneo, horarioDeJuego } from '../../lib/jornadas'
 import CalendarioPorRondas, { problemasDelCalendario, VerCalendario } from '../../components/CalendarioPorRondas'
+import { horasSugeridasPorPartido } from '../../lib/calendario'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
@@ -142,7 +143,10 @@ export default function GestionTorneos() {
     // Calendario por rondas (src/lib/calendario.js): qué días de la semana,
     // a qué hora empiezan y cuánto dura cada partido. Las fechas de cada
     // etapa y la de fin salen del calendario.
-    dias: [], horaInicio: '09:00', horaFin: '13:00', horasPorPartido: 1,
+    dias: [], horaInicio: '09:00', horaFin: '13:00',
+    horasPorPartido: horasSugeridasPorPartido(primerDeporte, jugPrimero.titulares),
+    // Si se juega el partido por el tercer puesto (migraciones/068)
+    tercerPuesto: true,
   }
   const [form, setForm]       = useState(FORM_VACIO)
   const [errores, setErrores] = useState({})
@@ -159,7 +163,8 @@ export default function GestionTorneos() {
     if (campo === 'cancha') {
       const j = jugadoresDeLaCancha(form.deporte, canchas.find(c => c.nombre === valor))
       setForm(f => ({ ...f, cancha: valor, jugadores: String(j.titulares),
-        jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes) }))
+        jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes),
+        horasPorPartido: horasSugeridasPorPartido(f.deporte, j.titulares) }))
       setErrores(er => ({ ...er, cancha: null }))
       return
     }
@@ -268,7 +273,7 @@ export default function GestionTorneos() {
       reglas: [],
       dias: form.dias, horaInicio: form.horaInicio,
       precioHora: cancha?.precio,
-      calendario, horasPorPartido: form.horasPorPartido,
+      calendario, horasPorPartido: form.horasPorPartido, tercerPuesto: form.tercerPuesto,
       fechaInicio: form.inicio, inscripcionHasta: form.limite,
     })
     if (g.error) { setCreando(false); setErrorCrear(g.error); return }
@@ -302,7 +307,7 @@ export default function GestionTorneos() {
       fechaFin: fechaLegible(calendario[calendario.length - 1]?.fecha || form.inicio),
       fechaInicioISO: calendario[0]?.fecha || form.inicio,
       fechaFinISO: calendario[calendario.length - 1]?.fecha || form.inicio,
-      calendarioRondas: calendario, horasPorPartido: form.horasPorPartido,
+      calendarioRondas: calendario, horasPorPartido: form.horasPorPartido, tercerPuesto: form.tercerPuesto,
       inscripcionHasta: fechaLegible(form.limite),
       precio: Number(form.precio) || 0, estado: 'inscripciones',
       premios: { primero: form.premio1.trim(), segundo: form.premio2.trim(), tercero: form.premio3.trim() },
@@ -772,6 +777,7 @@ export default function GestionTorneos() {
                   formato={form.formato} equipos={Number(form.maxEquipos) || 0}
                   fechaInicio={form.inicio} inscripcionHasta={form.limite}
                   dias={form.dias} horaInicio={form.horaInicio} horaFin={form.horaFin} horasPorPartido={form.horasPorPartido}
+                  tercerPuesto={form.tercerPuesto}
                   onCambiar={cambiarCampo} filas={calendario} onFilas={setCalendario}
                   mostrarErrores={!!errores.calendario} delComplejo />
                 <MensajeCampo nombre="calendario" error={errores.calendario} />

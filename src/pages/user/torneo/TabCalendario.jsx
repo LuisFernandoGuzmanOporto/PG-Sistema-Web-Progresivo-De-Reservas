@@ -51,8 +51,9 @@ function bloquesDe(partidos) {
   // Los grupos primero, por letra; despues la llave, en el orden en que se
   // juega. Por nombre quedaba «Cuartos, Final, Octavos, Semifinales», que es
   // el orden del diccionario y no el del torneo.
-  const ORDEN_RONDA = ['Octavos de final', 'Cuartos de final', 'Semifinales',
-                       'Final', 'Tercer puesto']
+  // El tercer puesto se juega antes de la final, el mismo día
+  const ORDEN_RONDA = ['Treintaidosavos de final', 'Dieciseisavos de final', 'Octavos de final',
+                       'Cuartos de final', 'Semifinales', 'Tercer puesto', 'Final']
   const puesto = (clave) => {
     const i = ORDEN_RONDA.findIndex(r => clave.startsWith(r))
     return i === -1 ? ORDEN_RONDA.length : i

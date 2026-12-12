@@ -170,6 +170,8 @@ export default function TorneoEnVivo() {
     [esDirecta, usaEliminatoria, faseGruposCompleta, tablas, jugadoEnLaLlave, partidos])
 
   const tercerPuesto = useMemo(() => {
+    // El organizador puede no jugarlo (migraciones/068)
+    if (TORNEO?.tercerPuesto === false) return null
     const semis = cuadro.find(r => r.length === 2)
     // Con lo ya jugado: sin este segundo argumento el partido por el tercer
     // puesto se dibujaba siempre como si no se hubiera jugado, aunque el

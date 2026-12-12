@@ -393,7 +393,7 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
                                       suplentes, precio, premios, reglas,
                                       fechaInicio, fechaFin, inscripcionHasta,
                                       dias, horaInicio, horaFin, precioHora,
-                                      calendario, horasPorPartido }) {
+                                      calendario, horasPorPartido, tercerPuesto = true }) {
   // Con calendario por rondas (src/lib/calendario.js) las fechas y el horario
   // salen de sus filas: del primer día de juego al último
   const porRondas = Array.isArray(calendario) && calendario.length > 0
@@ -433,6 +433,7 @@ export async function guardarTorneo({ empresaId, canchaId, creadorTipo, nombre, 
         : null,
     calendario: porRondas ? calendario : null,
     horas_por_partido: Number(horasPorPartido) || 1,
+    tercer_puesto: tercerPuesto !== false,
     fecha_inicio: fechaInicio || null,
     fecha_fin: fechaFin || null,
     inscripcion_hasta: inscripcionHasta || null,

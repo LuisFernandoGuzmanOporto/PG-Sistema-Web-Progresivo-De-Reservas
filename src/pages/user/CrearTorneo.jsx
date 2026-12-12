@@ -11,7 +11,7 @@ import NoEncontrado from '../../components/NoEncontrado'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { horarioDeJuego } from '../../lib/jornadas'
-import { costoDelCalendario } from '../../lib/calendario'
+import { costoDelCalendario, horasSugeridasPorPartido } from '../../lib/calendario'
 import CalendarioPorRondas, { problemasDelCalendario } from '../../components/CalendarioPorRondas'
 import { hoyBolivia, nombreDia } from '../../lib/fecha'
 import { deportesConCancha } from '../../lib/datos'
@@ -48,6 +48,8 @@ export default function CrearTorneo() {
     horaInicio: '09:00',
     horaFin: '13:00',
     horasPorPartido: 1,
+    // Si se juega el partido por el tercer puesto (migraciones/068)
+    tercerPuesto: true,
     precio: '',
     premioPrimero: '',
     premioSegundo: '',
@@ -80,7 +82,8 @@ export default function CrearTorneo() {
   const elegirCancha = (nombre) => {
     const j = jugadoresDeLaCancha(form.deporte, canchasEmpresa.find(c => c.nombre === nombre))
     setForm(f => ({ ...f, cancha: nombre, titulares: String(j.titulares), suplentes: String(j.suplentes),
-      jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes) }))
+      jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes),
+      horasPorPartido: horasSugeridasPorPartido(f.deporte, j.titulares) }))
   }
 
   // Cuando cambia el deporte, pre-llenar config
@@ -271,7 +274,7 @@ export default function CrearTorneo() {
       reglas: form.reglas,
       dias: form.dias, horaInicio: form.horaInicio, horaFin: horaFinCal,
       precioHora: canchaElegida?.precio,
-      calendario, horasPorPartido: form.horasPorPartido,
+      calendario, horasPorPartido: form.horasPorPartido, tercerPuesto: form.tercerPuesto,
       fechaInicio: form.fechaInicio, fechaFin,
       inscripcionHasta: form.inscripcionHasta,
     })
@@ -310,7 +313,7 @@ export default function CrearTorneo() {
                    cancha: form.cancha, cancha_id: canchaElegida?.id, dias: form.dias,
                    horaInicio: form.horaInicio, horaFin: horaFinCal,
                    costoTotal: plan.total, comprobante: rutaPago },
-      calendarioRondas: calendario, horasPorPartido: form.horasPorPartido,
+      calendarioRondas: calendario, horasPorPartido: form.horasPorPartido, tercerPuesto: form.tercerPuesto,
       fechaInicioISO: calendario[0]?.fecha || form.fechaInicio, fechaFinISO: fechaFin,
       nombre: form.nombre.trim(), emoji: EMOJI[form.deporte] || '🏆',
       deporte: form.deporte, deporteKey: form.deporte,
@@ -594,6 +597,7 @@ export default function CrearTorneo() {
               formato={form.formato} equipos={form.maxEquipos}
               fechaInicio={form.fechaInicio} inscripcionHasta={form.inscripcionHasta}
               dias={form.dias} horaInicio={form.horaInicio} horaFin={form.horaFin} horasPorPartido={form.horasPorPartido}
+              tercerPuesto={form.tercerPuesto}
               onCambiar={set} filas={calendario} onFilas={setCalendario}
               mostrarErrores={intentoPaso} />
             {mc('calendario')}

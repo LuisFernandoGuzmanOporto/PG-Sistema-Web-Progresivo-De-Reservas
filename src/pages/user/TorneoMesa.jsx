@@ -146,6 +146,8 @@ export default function TorneoMesa() {
 
   // El partido por el tercer puesto lo juegan los perdedores de las semifinales
   const tercerPuesto = useMemo(() => {
+    // El organizador puede no jugarlo (migraciones/068)
+    if (TORNEO?.tercerPuesto === false) return null
     const semis = cuadro.find(r => r.length === 2)
     return semis ? partidoTercerPuesto(semis, resultadosConSets) : null
   }, [cuadro, resultadosConSets])
