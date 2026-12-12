@@ -508,7 +508,7 @@ export default function TorneoDetalle() {
       {/* ══ TAB: POSICIONES ══ */}
       {tab === 'posiciones' && (
         <TabPosiciones tablas={tablas} clasifican={clasifican} goleadores={goleadores}
-                       deporte={torneoData.deporteKey || torneoData.deporte} />
+                       deporte={torneoData.deporteKey || torneoData.deporte} esLiga={esLiga} />
       )}
 
       {/* ══ TAB: EN VIVO ══ */}

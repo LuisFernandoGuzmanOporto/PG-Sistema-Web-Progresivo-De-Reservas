@@ -11,7 +11,10 @@ import { MarcaEnJuego, AvisoProvisional } from './MarcaEnJuego'
 // espectador mas cuatro del organizador metidas en el mismo archivo.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function TabPosiciones({ tablas, clasifican, goleadores, deporte }) {
+export default function TabPosiciones({ tablas, clasifican: clasificanDelTorneo, goleadores, deporte, esLiga = false }) {
+  // En la liga no hay grupos ni clasificados: el campeón es el primero de la
+  // tabla. Decía «Grupo A · Clasifican los 2 primeros».
+  const clasifican = esLiga ? 1 : clasificanDelTorneo
   // Las columnas se llaman distinto en cada deporte, y donde no hay empates
   // la columna PE sobra: siempre diria cero.
   const etq = etiquetasDeTabla(deporte)
@@ -27,10 +30,10 @@ export default function TabPosiciones({ tablas, clasifican, goleadores, deporte 
             <div key={grupo} className="card" style={{ padding: 20, marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                 <h3 style={{ color: '#f5f5f5', fontWeight: 700 }}>
-                  📊 {grupo === 'Única' ? 'Tabla de Posiciones' : 'Grupo ' + grupo}
+                  📊 {esLiga ? 'Tabla de la liga' : grupo === 'Única' ? 'Tabla de Posiciones' : 'Grupo ' + grupo}
                 </h3>
                 <span style={{ color: '#8B0000', fontSize: '0.75rem', fontWeight: 600 }}>
-                  Clasifican los {clasifican} primeros
+                  {esLiga ? 'El primero es el campeón' : `Clasifican los ${clasifican} primeros`}
                 </span>
               </div>
               <AvisoProvisional filas={filas} />
@@ -72,7 +75,8 @@ export default function TabPosiciones({ tablas, clasifican, goleadores, deporte 
             <p style={{ color: '#555', fontSize: '0.82rem' }}>Sin {anota} registrados</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {goleadores.map((g, i) => (
+              {/* Los diez primeros: en vóley o básquet salían todos los jugadores */}
+              {goleadores.slice(0, 10).map((g, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: i === 0 ? 'rgba(139,0,0,0.12)' : '#1a1a1a', borderRadius: 8 }}>
                   <div>
                     <p style={{ fontSize: '0.85rem', color: '#f5f5f5', fontWeight: 600 }}>{g.jugador}</p>

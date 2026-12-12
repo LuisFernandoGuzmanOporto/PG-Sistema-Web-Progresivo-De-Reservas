@@ -6,7 +6,7 @@ import Confirmar from '../../components/Confirmar'
 import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCuadro,
          gruposFinalizados, estadoTanda, PENALES_SERIE, suspensionesPara,
          amarillasAcumuladas, AMARILLAS_PARA_SUSPENDER,
-         partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets,
+         partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets, setsGanados,
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
          tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo,
          instanteBolivia } from '../../lib/torneo'
@@ -116,6 +116,8 @@ export default function TorneoMesa() {
   // semifinales ni final. Antes la mesa no miraba el formato y, al jugarse el
   // último partido de la liga, armaba una eliminatoria que no existe.
   const esLiga = TORNEO?.formato === FORMATOS.LIGA
+  const reglaSets = TORNEO?.puntosPorSet && TORNEO?.setsParaGanar
+    ? { puntosPorSet: TORNEO.puntosPorSet, setsParaGanar: TORNEO.setsParaGanar, deporte: TORNEO.deporte } : null
   // «sáb 20 feb 10:00»: la fecha viene como AAAA-MM-DD, sin hora ni zona
   const cuandoSeJuega = (p) => {
     if (!p?.fecha) return ''
@@ -762,7 +764,12 @@ export default function TorneoMesa() {
                       <span style={{ fontSize: '0.82rem', color: '#f5f5f5', fontWeight: 600, flex: 1 }}>{p.equipo1}</span>
                       {/* Un partido que no empezó no tiene marcador: «0 - 0» parecía jugado */}
                       <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: sinJugar(p) ? '#666' : '#f5f5f5', margin: '0 8px' }}>
-                        {sinJugar(p) ? 'vs' : p.g1 + ' - ' + p.g2}
+                        {/* Por sets, lo que decide son los sets: «40 - 39» con el
+                            ganador a la derecha parecía un error */}
+                        {sinJugar(p) ? 'vs' : (() => {
+                          const s = reglaSets && setsGanados({ ...p, sets: reglaSets })
+                          return s ? s[0] + ' - ' + s[1] + ' sets' : p.g1 + ' - ' + p.g2
+                        })()}
                       </span>
                       <span style={{ fontSize: '0.82rem', color: '#f5f5f5', fontWeight: 600, flex: 1, textAlign: 'right' }}>{p.equipo2}</span>
                     </div>
@@ -862,7 +869,7 @@ export default function TorneoMesa() {
                     )}
                     {ms.ganador && partido.estado === 'en_vivo' && (
                       <p style={{ fontSize: '0.8rem', color: '#22c55e', fontWeight: 700, marginTop: 8 }}>
-                        ✓ {ms.ganador === 1 ? partido.equipo1 : partido.equipo2} ganó {ms.ganados1}-{ms.ganados2} en sets. Ya puedes finalizar el partido.
+                        ✓ {ms.ganador === 1 ? partido.equipo1 : partido.equipo2} ganó {Math.max(ms.ganados1, ms.ganados2)}-{Math.min(ms.ganados1, ms.ganados2)} en sets. Ya puedes finalizar el partido.
                       </p>
                     )}
                   </div>
