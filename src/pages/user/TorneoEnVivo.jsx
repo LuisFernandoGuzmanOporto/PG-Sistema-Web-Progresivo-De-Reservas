@@ -6,7 +6,7 @@ import {
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
   partidoTercerPuesto, campeonDelTorneo, rankingJugadores, ganadorDeLlave, presentacionDeporte,
   generarCuadroDirecto, etiquetaTiempoExtra, minutoDelPartido,
-  etiquetasDeTabla, sinJugar,
+  etiquetasDeTabla, sinJugar, setsGanados,
 } from '../../lib/torneo'
 import { TORNEOS, torneoPorId, equiposPorGrupo, pts, seJuegaAhora } from '../../lib/datos'
 import { recargarPartidosDeTorneo } from '../../lib/carga'
@@ -43,7 +43,10 @@ function FilaLlave({ llave: l, lado }) {
   const esUno    = lado === 1
   const equipo   = esUno ? l.equipo1 : l.equipo2
   const etiqueta = esUno ? l.etiqueta1 : l.etiqueta2
-  const goles    = esUno ? l.g1 : l.g2
+  // En tenis, pádel, vóley y wally lo que decide son los sets: con los
+  // puntos o juegos sumados salía «12 - 12» y una flecha de ganador
+  const sets     = setsGanados(l)
+  const goles    = sets ? sets[esUno ? 0 : 1] : esUno ? l.g1 : l.g2
   const penales  = esUno ? l.pen1 : l.pen2
 
   const jugado  = l.estado === 'finalizado' || l.estado === 'en_vivo'
@@ -72,7 +75,8 @@ function FilaLlave({ llave: l, lado }) {
           )}
         </span>
       ) : (
-        <span style={{ fontSize: '0.66rem', color: '#555', flexShrink: 0 }}>{etiqueta}</span>
+        // Sin rival definido el nombre ya dice «Ganador …»: no se repite al lado
+        etiqueta !== equipo && <span style={{ fontSize: '0.66rem', color: '#555', flexShrink: 0 }}>{etiqueta}</span>
       )}
     </div>
   )
@@ -712,7 +716,8 @@ export default function TorneoEnVivo() {
       {/* ── TAB: EN VIVO sin partidos ── */}
       {tabVista === 'en_vivo' && partidosEnVivo.length === 0 && (
         <div className="empty-state">
-          <div className="empty-state-icon">⚽</div>
+          {/* El del deporte: salía una pelota de fútbol también en tenis o vóley */}
+          <div className="empty-state-icon">{TORNEO.emoji || '⚽'}</div>
           <h3>No hay partidos en curso</h3>
           <p>Los partidos en vivo aparecerán aquí cuando comiencen</p>
         </div>
