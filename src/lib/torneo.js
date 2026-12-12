@@ -273,6 +273,9 @@ export function resultadosDeLlave(partidos = []) {
       // Cuando nacio la fila: ordena la llave respecto de los grupos al
       // contar amarillas y rojas
       creado: p.creado,
+      // El sorteo ya le dio día, hora y cancha: sin esto la mesa decía
+      // «Por definir» en todas las llaves (revisión del 12/12/2026)
+      hora: p.hora, fecha: p.fecha, cancha: p.cancha,
     }
   }
   return out

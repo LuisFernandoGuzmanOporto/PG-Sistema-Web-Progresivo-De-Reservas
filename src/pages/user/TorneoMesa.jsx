@@ -116,6 +116,13 @@ export default function TorneoMesa() {
   // semifinales ni final. Antes la mesa no miraba el formato y, al jugarse el
   // último partido de la liga, armaba una eliminatoria que no existe.
   const esLiga = TORNEO?.formato === FORMATOS.LIGA
+  // «sáb 20 feb 10:00»: la fecha viene como AAAA-MM-DD, sin hora ni zona
+  const cuandoSeJuega = (p) => {
+    if (!p?.fecha) return ''
+    const dia = new Date(p.fecha + 'T12:00:00')
+      .toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
+    return dia + (p.hora && p.hora !== 'Por definir' ? ' ' + p.hora : '')
+  }
   // Eliminación directa: el cuadro sale del sorteo, no de tablas de grupos
   const esDirecta = TORNEO?.formato === FORMATOS.ELIMINACION
   const aprobados = (TORNEO?.equipos || []).filter(e => e.estado === 'aprobado')
@@ -169,7 +176,7 @@ export default function TorneoMesa() {
     g1: l.g1 || 0, g2: l.g2 || 0,
     am1: l.am1 || 0, am2: l.am2 || 0, rj1: l.rj1 || 0, rj2: l.rj2 || 0,
     estado: l.estado || 'programado',
-    hora: l.hora || 'Por definir', cancha: l.cancha || 'Por definir',
+    hora: l.hora || 'Por definir', cancha: l.cancha || 'Por definir', fecha: l.fecha || null,
     minuto: l.minuto ?? null, eventos: l.eventos || [],
     tiempoExtra: l.tiempoExtra || 0, descansoHasta: l.descansoHasta || null, relojDesde: l.relojDesde || null,
     pen1: l.pen1, pen2: l.pen2, tanda: l.tanda,
@@ -208,6 +215,9 @@ export default function TorneoMesa() {
   // la llave pedía una tanda de penales.
   const sinEmpate = !puntajePorDeporte(TORNEO?.deporte).admiteEmpate
   const empateSinDefinir = Boolean(partido && !setsDelPartido && sinEmpate && partido.g1 === partido.g2)
+  // En 0-0 todavía no se jugó nada: ofrecer la prórroga recién empezado
+  // confundía (se veía «Ir a prórroga» apenas se iniciaba un partido de básquet)
+  const yaSeJuega = Boolean(partido && (Number(partido.g1) || 0) + (Number(partido.g2) || 0) > 0)
   const requierePenales = Boolean(
     partido && !setsDelPartido && !sinEmpate && partido.fase !== 'grupos' && partido.g1 === partido.g2)
   const tandaEstado = estadoTanda(tanda)
@@ -269,6 +279,7 @@ export default function TorneoMesa() {
             // Sin estos campos el ganador por penales se perdia y el cuadro no avanzaba
             pen1: nuevo.pen1, pen2: nuevo.pen2, tanda: nuevo.tanda,
             creado: nuevo.creado,
+            hora: nuevo.hora, fecha: nuevo.fecha, cancha: nuevo.cancha,
           },
         }
       })
@@ -393,8 +404,11 @@ export default function TorneoMesa() {
       else actualizarPartido(p.id, x => ({ ...x, [campoMetrica]: r.valor }))
     }
 
-    const tipoLabel = tipo === 'gol' ? config.metricaLabel : tipo === 'amarilla' ? 'Amarilla' : 'Roja'
-    registrarAccion(etiquetaJugador(jugador) + ' - ' + tipoLabel + ' ' + minuto + "'")
+    // En singular: «Gol 10'», «Punto», «Juego» (decía «Goles 10'»). Sin reloj
+    // no hay minuto que mostrar.
+    const tipoLabel = tipo === 'gol' ? ({ Goles: 'Gol', Juegos: 'Juego' }[config.metricaLabel] || 'Punto')
+      : tipo === 'amarilla' ? 'Amarilla' : 'Roja'
+    registrarAccion(etiquetaJugador(jugador) + ' - ' + tipoLabel + (config.tieneMinuto ? ' ' + minuto + "'" : ''))
     setModalJugador(null)
   }
 
@@ -738,7 +752,10 @@ export default function TorneoMesa() {
                             la llave. Se decide por si HAY grupo y no por la fase:
                             el tercer puesto tiene fase propia y salia como
                             «Grupo undefined». */}
-                        {p.grupo ? 'Grupo ' + p.grupo : (p.llave || p.ronda || '')}
+                        {/* En la liga no hay grupos (decía «Grupo A»): va el día y la
+                            hora, que tampoco se veían en ningún lado de la mesa */}
+                        {[esLiga ? '' : p.grupo ? 'Grupo ' + p.grupo : (p.llave || p.ronda || ''),
+                          cuandoSeJuega(p)].filter(Boolean).join(' · ')}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -936,7 +953,7 @@ export default function TorneoMesa() {
                                 <span style={{ fontSize: '0.8rem', color: '#bbb' }}>
                                   <strong style={{ color: '#f5f5f5' }}>{ev.jugador}</strong>{' — '}
                                   <span style={{ color: col, fontWeight: 700 }}>
-                                    {ev.tipo === 'gol' ? (config.metricaLabel === 'Goles' ? 'GOL' : 'PUNTO') : ev.tipo === 'amarilla' ? 'AMARILLA' : 'ROJA'}
+                                    {ev.tipo === 'gol' ? ({ Goles: 'GOL', Juegos: 'JUEGO' }[config.metricaLabel] || 'PUNTO') : ev.tipo === 'amarilla' ? 'AMARILLA' : 'ROJA'}
                                   </span>
                                 </span>
                               </div>
@@ -955,7 +972,7 @@ export default function TorneoMesa() {
                     <button onClick={compartirWhatsApp} style={{ padding: '12px', background: 'rgba(37,211,102,0.1)', border: '1px solid rgba(37,211,102,0.3)', borderRadius: 12, color: '#25d366', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                       Compartir por WA
                     </button>
-                    {empateSinDefinir && !faltanSets && tiempoExtra ? (
+                    {empateSinDefinir && yaSeJuega && !faltanSets && tiempoExtra ? (
                       <button onClick={iniciarTiempoExtra}
                         style={{ padding: '12px', background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 12, color: '#f59e0b', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
                         ⏱ Ir a {tiempoExtra.nombre.toLowerCase()}
@@ -972,10 +989,10 @@ export default function TorneoMesa() {
                       Para finalizar, un equipo tiene que ganar {TORNEO.setsParaGanar} {Number(TORNEO.setsParaGanar) === 1 ? 'set' : 'sets'}.
                     </p>
                   )}
-                  {empateSinDefinir && !faltanSets && tiempoExtra && (
+                  {empateSinDefinir && yaSeJuega && !faltanSets && tiempoExtra && (
                     <div style={{ marginTop: 12, textAlign: 'center' }}>{selectorDescanso()}</div>
                   )}
-                  {empateSinDefinir && !faltanSets && (
+                  {empateSinDefinir && yaSeJuega && !faltanSets && (
                     <p style={{ fontSize: '0.76rem', color: '#888', textAlign: 'center', marginTop: 8 }}>
                       En {TORNEO.deporte} no hay empate: {tiempoExtra
                         ? `se juega ${tiempoExtra.nombre.toLowerCase()} de ${tiempoExtra.duracion}${descansoElegido > 0 ? `, con ${descansoElegido} min de descanso antes` : ''}. Si vuelven a empatar, otra más.`
