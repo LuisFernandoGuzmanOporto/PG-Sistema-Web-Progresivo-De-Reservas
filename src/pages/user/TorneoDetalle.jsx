@@ -825,9 +825,13 @@ export default function TorneoDetalle() {
                       {torneoData.partidos.filter(p => p.estado === 'programado' || p.estado === 'en_vivo').map(p => {
                         const eq1 = torneoData.equipos.find(e => e.id === p.equipo1_id)
                         const eq2 = torneoData.equipos.find(e => e.id === p.equipo2_id)
-                        const hab1 = eq1 ? eq1.jugadores.filter(j => j.habilitado).length : 0
+                        // Los suspendidos no cuentan como habilitados: decía 7/7 con
+                        // un jugador que cumplía suspensión por 2 amarillas
+                        const fuera = (eq) => new Set(eq ? suspensionesPara(p, torneoData.partidos, eq.id).map(x => String(x.jugador_id)) : [])
+                        const sus1 = fuera(eq1), sus2 = fuera(eq2)
+                        const hab1 = eq1 ? eq1.jugadores.filter(j => j.habilitado && !sus1.has(String(j.id))).length : 0
                         const tot1 = eq1 ? eq1.jugadores.length : 0
-                        const hab2 = eq2 ? eq2.jugadores.filter(j => j.habilitado).length : 0
+                        const hab2 = eq2 ? eq2.jugadores.filter(j => j.habilitado && !sus2.has(String(j.id))).length : 0
                         const tot2 = eq2 ? eq2.jugadores.length : 0
                         return (
                           <div key={p.id} className="card" style={{ padding: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -844,10 +848,10 @@ export default function TorneoDetalle() {
                               </p>
                               <div style={{ display: 'flex', gap: 16, marginTop: 6 }}>
                                 <span style={{ fontSize: '0.72rem', color: hab1 === tot1 && tot1 > 0 ? '#22c55e' : '#f59e0b' }}>
-                                  {p.equipo1}: {hab1}/{tot1} habilitados
+                                  {p.equipo1}: {hab1}/{tot1} habilitados{sus1.size > 0 && ` · ${sus1.size} suspendido${sus1.size > 1 ? 's' : ''}`}
                                 </span>
                                 <span style={{ fontSize: '0.72rem', color: hab2 === tot2 && tot2 > 0 ? '#22c55e' : '#f59e0b' }}>
-                                  {p.equipo2}: {hab2}/{tot2} habilitados
+                                  {p.equipo2}: {hab2}/{tot2} habilitados{sus2.size > 0 && ` · ${sus2.size} suspendido${sus2.size > 1 ? 's' : ''}`}
                                 </span>
                               </div>
                             </div>
