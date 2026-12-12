@@ -296,7 +296,10 @@ export default function TorneoDetalle() {
   // muestra el fixture entero con los resultados. Estaba solo en la etapa de
   // inscripciones, que es justo cuando todavia no hay ningun partido.
   tabsBase.push({ key: 'calendario', label: '📅 Calendario' })
-  if (soyCreador) tabsBase.push({ key: 'admin', label: '⚙️ Administrar' })
+  // Con equipos esperando, la pestaña lo dice: el organizador entraba, veía
+  // «Equipos (0)» y no sabía que tenía una solicitud adentro
+  if (soyCreador) tabsBase.push({ key: 'admin',
+    label: '⚙️ Administrar' + (equiposPendientes.length ? ` (${equiposPendientes.length} por aprobar)` : '') })
 
 
   return (
