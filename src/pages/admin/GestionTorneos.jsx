@@ -16,6 +16,7 @@ import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
 import { jornadasDelTorneo, horarioDeJuego } from '../../lib/jornadas'
 import CalendarioPorRondas, { problemasDelCalendario, VerCalendario } from '../../components/CalendarioPorRondas'
 import { horasSugeridasPorPartido } from '../../lib/calendario'
+import CampoFecha from '../../components/CampoFecha'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles, noAntesDe } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
@@ -674,7 +675,7 @@ export default function GestionTorneos() {
                   <div className="form-group" key={campo}>
                     <label className="form-label">{label}</label>
                     {/* No deja un día que ya pasó; el torneo, tampoco antes del cierre de inscripciones */}
-                    <input className="input" type="date" value={form[campo]}
+                    <CampoFecha value={form[campo]}
                       min={campo === 'inicio' ? (form.limite || hoyBolivia()) : hoyBolivia()}
                       onChange={e => {
                         const minimo = campo === 'inicio' ? (form.limite || hoyBolivia()) : hoyBolivia()

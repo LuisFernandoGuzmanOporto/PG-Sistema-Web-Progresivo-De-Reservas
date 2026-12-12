@@ -17,6 +17,7 @@ import { apartarHora, enviarComprobanteReserva, soltarApartado,
          revisarCodigoCanje, descuentoDeCanje, guardarCanje, guardarCalificacion,
          guardarPartidoEspontaneo, unirseAPartido, salirDePartido, cancelarPartido } from '../../lib/guardar'
 import Confirmar from '../../components/Confirmar'
+import CampoFecha from '../../components/CampoFecha'
 import { subirComprobante, urlPublica } from '../../lib/archivos'
 import { recargarComentarios, recargarHorarios } from '../../lib/carga'
 import { useAuth } from '../../lib/auth'
@@ -37,7 +38,7 @@ import { montoBs } from '../../lib/dinero'
 // (en fútbol, de a 5, que es lo que más se juega) y, si la cancha dice su
 // capacidad, esa. Antes eran 10 para todo, también para pádel.
 import { DEPORTE_CONFIG } from '../../lib/deportes'
-import { diaDeReserva, nombreDia } from '../../lib/fecha'
+import { diaDeReserva, nombreDia, hoyBolivia, noAntesDe } from '../../lib/fecha'
 
 const DEPORTE_COLORES = {
   'Futbol': '#ef4444', 'Futbol 5': '#ef4444', 'Wally': '#00BCD4',
@@ -1441,7 +1442,8 @@ export default function EmpresaDetalle() {
                   {formCuando==='Otro día' && (
                     <div className="form-group" style={{ flex:1, margin:0 }}>
                       <label className="form-label">Fecha</label>
-                      <input className="input" type="date" value={formFechaPartido} onChange={e => setFormFechaPartido(e.target.value)} />
+                      <CampoFecha value={formFechaPartido} min={hoyBolivia()} aviso="Elige el día"
+                        onChange={e => setFormFechaPartido(noAntesDe(e.target.value, hoyBolivia()))} />
                     </div>
                   )}
                   <div className="form-group" style={{ flex:1, margin:0 }}>

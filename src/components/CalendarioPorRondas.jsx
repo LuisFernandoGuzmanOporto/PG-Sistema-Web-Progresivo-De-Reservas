@@ -145,8 +145,13 @@ export default function CalendarioPorRondas({
         </label>
       </div>
       <p style={{ fontSize: '0.72rem', color: '#666', marginBottom: 12 }}>
-        Los partidos de cada día se juegan entre esas horas. Si una etapa no entra en un día,
-        se reparte en partes iguales entre los días que hagan falta.
+        {(() => {
+          // Cuántos partidos entran en un día con ese horario
+          const fin = horaFin === '00:00' ? 24 : Number(String(horaFin || '00').slice(0, 2))
+          const porDia = Math.max(0, Math.floor((Math.min(fin, hasta) - Number(String(horaInicio || '00').slice(0, 2))) / (Number(horasPorPartido) || 1)))
+          return <>Con ese horario entran <strong style={{ color: '#9be7f0' }}>{porDia} partido{porDia === 1 ? '' : 's'} por día</strong>. </>
+        })()}
+        Si una etapa tiene más, se reparte en partes iguales entre los días que hagan falta.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, marginBottom: 12 }}>
         <label>
@@ -190,7 +195,9 @@ export default function CalendarioPorRondas({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {filas.map((f, i) => {
               veces[f.etapa] = (veces[f.etapa] || 0) + 1
-              const parte = filas.filter(x => x.etapa === f.etapa).length > 1 ? ` · día ${veces[f.etapa]}` : ''
+              const deLaEtapa = filas.filter(x => x.etapa === f.etapa)
+              const parte = deLaEtapa.length > 1 ? ` · día ${veces[f.etapa]} de ${deLaEtapa.length}` : ''
+              const totalEtapa = deLaEtapa.reduce((s, x) => s + x.partidos, 0)
               const horas = Number(f.horaFin.slice(0, 2)) - Number(f.horaInicio.slice(0, 2))
               const err = errores[i]
               return (
@@ -206,6 +213,15 @@ export default function CalendarioPorRondas({
                     <span style={{ color: '#888', fontSize: '0.76rem' }}>
                       {f.partidos} partido{f.partidos > 1 ? 's' : ''} · {horas} h · Bs. {montoBs(horas * (cancha?.precio || 0))}
                     </span>
+                    {/* Una etapa en varios días: decir por qué, en su primer día.
+                        En una fecha de grupos o de liga juegan todos los equipos
+                        una vez; esos partidos no se pueden pasar a otra fecha. */}
+                    {deLaEtapa.length > 1 && veces[f.etapa] === 1 && (
+                      <span style={{ flexBasis: '100%', color: '#888', fontWeight: 400, fontSize: '0.72rem', lineHeight: 1.45 }}>
+                        {f.nombre} tiene {totalEtapa} partidos{f.fase === 'grupos' ? ' (juegan todos los equipos una vez)' : ''} y
+                        va en {deLaEtapa.length} días. Para jugarla en menos días, amplía el «Hasta» de arriba o el «Termina» de cada día.
+                      </span>
+                    )}
                   </div>
                   {/* La fecha en su renglón y debajo las dos horas: en tres columnas
                       no entraba en el celular (en el iPhone la fecha se salía) */}
