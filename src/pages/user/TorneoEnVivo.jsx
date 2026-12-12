@@ -209,7 +209,9 @@ export default function TorneoEnVivo() {
   }
 
   const compartirWhatsApp = (partido) => {
-    const estado = partido.estado === 'en_vivo' ? '🔴 EN VIVO' : '✅ Finalizado'
+    // Uno que quedó sin terminar no se comparte como «Finalizado»
+    const estado = partido.estado === 'en_vivo' ? (seJuegaAhora(TORNEO) ? '🔴 EN VIVO' : SIN_CERRAR.label)
+      : (ESTADO_CONFIG[partido.estado]?.label || '✅ Finalizado')
     const texto = `${TORNEO.emoji} ${estado} — ${TORNEO.nombre}\n\n${partido.equipo1} ${partido.g1} - ${partido.g2} ${partido.equipo2}\n\n📍 ${partido.cancha}\n\n📱 Síguelo en vivo en Sportika:\n${window.location.origin}/app/torneos/${TORNEO.id}/en-vivo`
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
   }
