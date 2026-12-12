@@ -255,11 +255,13 @@ export default function CalendarioPorRondas({
 
           {filas.length > 0 && (
             <div style={{ marginTop: 12, padding: '12px 14px', background: 'rgba(0,0,0,0.35)', borderRadius: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#888', marginBottom: 4 }}>
+              {/* En el celular las dos partes van una debajo de la otra: juntas
+                  quedaba «lun 21 dic8 horas» y se leía «218 horas» */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '2px 12px', fontSize: '0.8rem', color: '#888', marginBottom: 4 }}>
                 <span>{costo.dias} día{costo.dias > 1 ? 's' : ''} de juego · {diaConFecha(filas[0].fecha)} a {diaConFecha(filas[filas.length - 1].fecha)}</span>
                 <span>{costo.horas} horas de cancha</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 8, borderTop: '1px solid #2a2a2a' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 12px', paddingTop: 8, borderTop: '1px solid #2a2a2a' }}>
                 <span style={{ fontSize: '0.8rem', color: '#888' }}>Bs. {montoBs(cancha?.precio || 0)} por hora</span>
                 <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.5rem', color: '#f59e0b' }}>Total: Bs. {montoBs(costo.total)}</span>
               </div>
