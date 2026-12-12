@@ -98,3 +98,9 @@ export const conTildes = (texto) =>
 /** Ahora mismo en Bolivia, como 'AAAA-MM-DD HH:MM', para comparar con una reserva. */
 export const ahoraBolivia = () => hoyBolivia() + ' ' + horaDeBolivia(new Date())
 
+/**
+ * Una fecha elegida que no puede ser anterior a otra (hoy, o la del paso
+ * anterior). El atributo min del campo no alcanza: en el iPhone el selector
+ * deja elegir igual un día que ya pasó. Si llega una anterior, queda el mínimo.
+ */
+export const noAntesDe = (fecha, minimo) => (fecha && minimo && fecha < minimo ? minimo : fecha)

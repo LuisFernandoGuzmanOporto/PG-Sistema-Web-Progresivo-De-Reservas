@@ -6,7 +6,7 @@ import {
 import { DIAS_SEMANA, DIA_INDICE } from '../lib/jornadas'
 import { FORMATOS, gruposSugeridos } from '../lib/torneo'
 import { choquesEnFranja, mantenimientoDe, entrenamientosDeEmpresa, mismo } from '../lib/datos'
-import { hoyBolivia, nombreDia, diaConFecha } from '../lib/fecha'
+import { hoyBolivia, nombreDia, diaConFecha, noAntesDe } from '../lib/fecha'
 import { montoBs } from '../lib/dinero'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@ export default function CalendarioPorRondas({
       </p>
 
       <span style={etiqueta}>Horario de juego de cada día</span>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 6 }}>
+      <div data-columnas style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 6 }}>
         <label>
           <span style={{ ...etiqueta, fontWeight: 400 }}>Desde</span>
           <select className="input" value={horaInicio} onChange={e => cambiarDesde(e.target.value)} style={{ marginBottom: 0 }}>
@@ -207,33 +207,45 @@ export default function CalendarioPorRondas({
                       {f.partidos} partido{f.partidos > 1 ? 's' : ''} · {horas} h · Bs. {montoBs(horas * (cancha?.precio || 0))}
                     </span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 8, alignItems: 'center' }}>
-                    <input type="date" className="input" value={f.fecha} min={hoyBolivia()} style={{ marginBottom: 0 }}
-                      aria-label={'Fecha de ' + f.nombre + parte}
-                      onChange={e => onFilas(moverFila(filas, i, { fecha: e.target.value }, horasPorPartido))} />
-                    <select className="input" value={f.horaInicio} style={{ marginBottom: 0 }}
-                      aria-label={'Hora de inicio de ' + f.nombre + parte}
-                      onChange={e => onFilas(moverFila(filas, i, { horaInicio: e.target.value }, horasPorPartido))}>
-                      {horasDelDia.map(x => <option key={x} value={x}>{x}</option>)}
-                    </select>
-                    {/* Hasta qué hora ese día: cambia cuántos partidos entran.
-                        Lo que sobra o falta se acomoda en los días siguientes. */}
-                    {(() => {
-                      const ini = Number(f.horaInicio.slice(0, 2))
-                      const hpp = Number(horasPorPartido) || 1
-                      const tope = Math.min(hasta, ini + maxPartidosDeFila(filas, i) * hpp)
-                      const opciones = []
-                      for (let x = ini + hpp; x <= tope; x += hpp) opciones.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
-                      return (
-                        <select className="input" value={f.horaFin === '24:00' ? '00:00' : f.horaFin} style={{ marginBottom: 0, minWidth: 92 }}
-                          aria-label={'Hasta qué hora se juega ' + f.nombre + parte}
-                          onChange={e => onFilas(cambiarFinDeFila(filas, i, e.target.value,
-                            { dias, horaInicio, horaFin, horasPorPartido, cierre: atiende?.hasta }))}>
-                          {opciones.map(x => <option key={x} value={x}>a {x}</option>)}
-                        </select>
-                      )
-                    })()}
-                  </div>
+                  {/* La fecha en su renglón y debajo las dos horas: en tres columnas
+                      no entraba en el celular (en el iPhone la fecha se salía) */}
+                  {(() => {
+                    // No antes de hoy ni antes del día de la etapa anterior
+                    const minimo = [hoyBolivia(), filas[i - 1]?.fecha].filter(Boolean).sort().pop()
+                    const ini = Number(f.horaInicio.slice(0, 2))
+                    const hpp = Number(horasPorPartido) || 1
+                    const tope = Math.min(hasta, ini + maxPartidosDeFila(filas, i) * hpp)
+                    const opciones = []
+                    for (let x = ini + hpp; x <= tope; x += hpp) opciones.push(x === 24 ? '00:00' : String(x).padStart(2, '0') + ':00')
+                    return (
+                      <>
+                        <input type="date" className="input" value={f.fecha} min={minimo} style={{ marginBottom: 0 }}
+                          aria-label={'Fecha de ' + f.nombre + parte}
+                          onChange={e => e.target.value && onFilas(moverFila(filas, i, { fecha: noAntesDe(e.target.value, minimo) }, horasPorPartido))} />
+                        <div data-columnas style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                          <label style={{ minWidth: 0 }}>
+                            <span style={{ display: 'block', fontSize: '0.7rem', color: '#777', marginBottom: 3 }}>Empieza</span>
+                            <select className="input" value={f.horaInicio} style={{ marginBottom: 0 }}
+                              aria-label={'Hora de inicio de ' + f.nombre + parte}
+                              onChange={e => onFilas(moverFila(filas, i, { horaInicio: e.target.value }, horasPorPartido))}>
+                              {horasDelDia.map(x => <option key={x} value={x}>{x}</option>)}
+                            </select>
+                          </label>
+                          {/* Hasta qué hora ese día: cambia cuántos partidos entran.
+                              Lo que sobra o falta se acomoda en los días siguientes. */}
+                          <label style={{ minWidth: 0 }}>
+                            <span style={{ display: 'block', fontSize: '0.7rem', color: '#777', marginBottom: 3 }}>Termina</span>
+                            <select className="input" value={f.horaFin === '24:00' ? '00:00' : f.horaFin} style={{ marginBottom: 0 }}
+                              aria-label={'Hasta qué hora se juega ' + f.nombre + parte}
+                              onChange={e => onFilas(cambiarFinDeFila(filas, i, e.target.value,
+                                { dias, horaInicio, horaFin, horasPorPartido, cierre: atiende?.hasta }))}>
+                              {opciones.map(x => <option key={x} value={x}>{x}</option>)}
+                            </select>
+                          </label>
+                        </div>
+                      </>
+                    )
+                  })()}
                   <p style={{ color: '#666', fontSize: '0.72rem', marginTop: 4 }}>{diaConFecha(f.fecha)}</p>
                   {err && <p role="alert" style={{ color: mostrarErrores ? '#ef4444' : '#f59e0b', fontSize: '0.76rem', marginTop: 4 }}>⚠ {err}</p>}
                 </div>

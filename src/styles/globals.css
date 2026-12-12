@@ -154,6 +154,24 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: 1px; }
   transition: border-color 0.2s;
 }
 .input:focus { outline: none; border-color: var(--accent); }
+
+/* Fecha y hora en el iPhone: Safari les pone un ancho mínimo propio y el
+   texto centrado, y el campo se salía de su columna o quedaba más bajo que
+   los demás (revisión de Fernando en su celular, 12/12/2026). Así ocupan el
+   ancho de su lugar, con la misma altura y el texto a la izquierda. */
+input[type="date"].input, input[type="time"].input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  display: block;
+  text-align: left;
+  color-scheme: dark;
+}
+input[type="date"].input::-webkit-date-and-time-value,
+input[type="time"].input::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+select.input { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .input::placeholder { color: var(--text-dim); }
 
 /* Campo con un dato que falta o no es válido (ver components/Validacion.jsx) */

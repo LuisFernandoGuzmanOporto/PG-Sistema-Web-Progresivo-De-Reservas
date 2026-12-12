@@ -13,7 +13,7 @@ import { notaDeSets } from '../../lib/torneo'
 import { horarioDeJuego } from '../../lib/jornadas'
 import { costoDelCalendario, horasSugeridasPorPartido } from '../../lib/calendario'
 import CalendarioPorRondas, { problemasDelCalendario } from '../../components/CalendarioPorRondas'
-import { hoyBolivia, nombreDia } from '../../lib/fecha'
+import { hoyBolivia, nombreDia, noAntesDe } from '../../lib/fecha'
 import { deportesConCancha } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import PagoCancha, { subirPagoDeCancha } from '../../components/PagoCancha'
@@ -582,12 +582,14 @@ export default function CrearTorneo() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div className="form-group">
                 <label className="form-label">Inscripciones hasta *</label>
-                <input className="input" type="date" value={form.inscripcionHasta} onChange={e => set('inscripcionHasta', e.target.value)} {...pc('inscripcionHasta')} />
+                <input className="input" type="date" value={form.inscripcionHasta} min={hoyBolivia()}
+                  onChange={e => set('inscripcionHasta', noAntesDe(e.target.value, hoyBolivia()))} {...pc('inscripcionHasta')} />
                 {mc('inscripcionHasta')}
               </div>
               <div className="form-group">
                 <label className="form-label">Empieza el *</label>
-                <input className="input" type="date" value={form.fechaInicio} onChange={e => set('fechaInicio', e.target.value)} {...pc('fechaInicio')} />
+                <input className="input" type="date" value={form.fechaInicio} min={form.inscripcionHasta || hoyBolivia()}
+                  onChange={e => set('fechaInicio', noAntesDe(e.target.value, form.inscripcionHasta || hoyBolivia()))} {...pc('fechaInicio')} />
                 {mc('fechaInicio')}
               </div>
             </div>

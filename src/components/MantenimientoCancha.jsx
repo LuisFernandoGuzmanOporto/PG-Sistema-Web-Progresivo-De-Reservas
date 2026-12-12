@@ -4,7 +4,7 @@ import {
   MANTENIMIENTOS, mantenimientosPorVenir, reservasDeEmpresa, entrenamientosDeEmpresa,
   ocupaLaCancha, reservaTerminada, mismo,
 } from '../lib/datos'
-import { hoyBolivia, diaConFecha, diasLegibles } from '../lib/fecha'
+import { hoyBolivia, diaConFecha, diasLegibles, noAntesDe } from '../lib/fecha'
 import { programarMantenimiento, suspenderMantenimiento } from '../lib/guardar'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -99,13 +99,13 @@ export function ProgramarMantenimiento({ cancha, empresaId, onCerrar, onListo })
           <label>
             <span style={campo}>Desde</span>
             <input type="date" className="input" value={desde} min={hoy} style={{ marginBottom: 0 }}
-              onChange={e => { const v = e.target.value; setDesde(v); if (hasta < v) setHasta(v) }} />
+              onChange={e => { const v = noAntesDe(e.target.value, hoy); if (!v) return; setDesde(v); if (hasta < v) setHasta(v) }} />
           </label>
           <label>
             <span style={campo}>Hasta</span>
             <input type="date" className="input" value={hasta} min={desde || hoy}
               max={desde ? sumarDias(desde, 89) : undefined} style={{ marginBottom: 0 }}
-              onChange={e => setHasta(e.target.value)} />
+              onChange={e => e.target.value && setHasta(noAntesDe(e.target.value, desde || hoy))} />
           </label>
         </div>
 
