@@ -920,11 +920,32 @@ export function etiquetaTiempoExtra(partido, deporte, ahora = Date.now()) {
  * —medio tiempo, o antes de empezar— `relojDesde` queda vacío. Si está en el
  * futuro es el descanso antes del tiempo extra: hasta entonces no avanza.
  */
-export function minutoDelPartido(p, ahora = Date.now()) {
+export function minutoDelPartido(p, ahora = Date.now(), deporte = null) {
   const base = Number(p?.minuto) || 0
   if (!p?.relojDesde || p.estado !== 'en_vivo') return base
   const pasados = Math.floor((ahora - new Date(p.relojDesde).getTime()) / 60000)
-  return Math.min(150, base + Math.max(0, pasados))
+  return Math.min(topeDelReloj(base, deporte), base + Math.max(0, pasados))
+}
+
+/**
+ * Hasta dónde puede correr solo el reloj. En básquet se para al final de cada
+ * cuarto (o de la prórroga) y espera a que la mesa toque «Fin del cuarto».
+ * Antes corría con la hora del día: un partido abierto dos horas marcó
+ * «Prórroga 20» (revisión de Fernando, 13/12/2026).
+ */
+function topeDelReloj(base, deporte) {
+  if (deporte && presentacionDeporte(deporte).porCuartos)
+    return Math.max(base, inicioDelTramoSiguiente(base) - 1)
+  return 150
+}
+
+/** Básquet: el reloj ya llegó al final del cuarto o de la prórroga y espera a la mesa. */
+export function tramoCumplido(p, deporte, ahora = Date.now()) {
+  if (!deporte || !presentacionDeporte(deporte).porCuartos) return false
+  if (!p?.relojDesde || p.estado !== 'en_vivo') return false
+  const base = Number(p.minuto) || 0
+  const pasados = Math.floor((ahora - new Date(p.relojDesde).getTime()) / 60000)
+  return base + pasados >= inicioDelTramoSiguiente(base)
 }
 
 /** Si el reloj está corriendo en este momento (no en pausa ni en el descanso). */

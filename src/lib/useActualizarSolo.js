@@ -9,7 +9,10 @@ import { actualizarDatos } from './carga'
 
 const CADA = 30000
 
-export function useActualizarSolo(alActualizar) {
+// Con { alEntrar: true } también trae los datos apenas se abre la pantalla:
+// lo que cambió otra persona (el empleado terminó un partido desde su
+// teléfono) se ve sin esperar ni recargar. Revisión de Fernando, 13/12/2026.
+export function useActualizarSolo(alActualizar, { alEntrar = false } = {}) {
   // La función más reciente, sin volver a armar el intervalo en cada dibujo
   const aviso = useRef(alActualizar)
   aviso.current = alActualizar
@@ -27,6 +30,7 @@ export function useActualizarSolo(alActualizar) {
       }
     }
     const t = setInterval(mirar, CADA)
+    if (alEntrar) mirar()
     const alVolver = () => { if (document.visibilityState === 'visible') mirar() }
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('focus', alVolver)

@@ -1,6 +1,7 @@
 import { errorEnNombreDeAlgo, esMonto } from '../../lib/validaciones'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useActualizarSolo } from '../../lib/useActualizarSolo'
 import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import VisorComprobante from '../../components/VisorComprobante'
@@ -165,6 +166,12 @@ export default function GestionTorneos() {
   const [errorCrear, setErrorCrear] = useState(null)
   const [misTorneos, setMis]  = useState(torneosDelComplejo(SESION.empresaId))
   const [viendoPago, setViendoPago] = useState(null)  // solicitud con el comprobante abierto
+  // Lo que cambia otra persona (el empleado termina un partido o el torneo
+  // desde su teléfono) se ve sin recargar: antes quedaba «En curso» hasta F5
+  useActualizarSolo(() => {
+    setMis(torneosDelComplejo(SESION.empresaId))
+    setSolic(solicitudesDeCancha(SESION.empresaId))
+  }, { alEntrar: true })
 
   const set = (campo) => (e) => {
     const valor = e.target.value

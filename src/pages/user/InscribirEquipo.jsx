@@ -60,7 +60,15 @@ export default function InscribirEquipo() {
       : 'De ' + minJugadores + ' a ' + maxJugadores + ' jugadores',
   } : null
 
-  const [nombreEquipo, setNombreEquipo] = useState('')
+  // Ya inscribió un equipo aquí y se lo rechazaron o se le venció el pago:
+  // el formulario aparece lleno con lo de entonces (nombre, capitán, escudo y
+  // jugadores) para corregir lo que faltaba y volver a enviarlo. Antes había
+  // que escribir todo desde cero (revisión de Fernando, 13/12/2026).
+  const anterior = (torneo?.equipos || [])
+    .filter(e => mismo(e.capitan_id, USUARIO_ACTUAL.id) && (e.estado === 'rechazado' || e.estado === 'vencido'))
+    .sort((a, b) => String(b.creadoEl || '').localeCompare(String(a.creadoEl || '')))[0] || null
+
+  const [nombreEquipo, setNombreEquipo] = useState(anterior?.nombre || '')
   const [descripcion, setDescripcion] = useState('')
   // 'nombre' es lo que ve el capitan; 'ruta' es donde quedo guardado el
   // archivo. Antes solo existia el nombre, asi que el organizador no tenia
@@ -84,7 +92,8 @@ export default function InscribirEquipo() {
   // El que inscribe suele ser el capitán: sus datos ya vienen de su cuenta y
   // los puede cambiar si el capitán es otro. Antes había que escribirlos.
   const [capitan, setCapitan] = useState({
-    nombre: USUARIO_ACTUAL.nombre || '', telefono: USUARIO_ACTUAL.telefono || '',
+    nombre: anterior?.capitan || USUARIO_ACTUAL.nombre || '',
+    telefono: anterior?.telefono || USUARIO_ACTUAL.telefono || '',
   })
   // Una sola lista, no titulares y suplentes por separado.
   //
@@ -93,8 +102,12 @@ export default function InscribirEquipo() {
   // capitan a inventar una alineacion semanas antes de jugar.
   //
   // Arranca con el minimo de filas y se agregan las que hagan falta.
-  const [jugadores, setJugadores] = useState(
-    Array.from({ length: Math.max(1, minJugadores) }, playerEmpty)
+  const [jugadores, setJugadores] = useState(() =>
+    anterior?.jugadores?.length
+      ? anterior.jugadores.slice(0, maxJugadores || undefined).map(j => ({
+          nombre: j.nombre || '', dorsal: j.dorsal ?? '', posicion: j.posicion || '' }))
+        .concat(Array.from({ length: Math.max(0, minJugadores - anterior.jugadores.length) }, playerEmpty))
+      : Array.from({ length: Math.max(1, minJugadores) }, playerEmpty)
   )
   const [experiencia, setExperiencia] = useState('')
   const [expectativas, setExpectativas] = useState('')
@@ -102,8 +115,8 @@ export default function InscribirEquipo() {
 
   // El escudo del equipo. Se sube apenas se elige, como el comprobante: si
   // falla, el capitan se entera antes de completar todo el resto.
-  const [escudoNombre, setEscudoNombre] = useState('')
-  const [escudoRuta, setEscudoRuta]     = useState(null)
+  const [escudoNombre, setEscudoNombre] = useState(anterior?.escudo ? 'El escudo que subiste antes' : '')
+  const [escudoRuta, setEscudoRuta]     = useState(anterior?.escudo || null)
   const [subiendoEscudo, setSubEscudo]  = useState(false)
   const [errorEscudo, setErrorEscudo]   = useState(null)
 
@@ -504,6 +517,16 @@ export default function InscribirEquipo() {
       <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5', marginBottom: 6 }}>
         👥 Inscribir Equipo
       </h1>
+
+      {anterior && (
+        <div role="status" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontSize: '0.85rem', color: '#ccc', lineHeight: 1.5 }}>
+          <strong style={{ color: '#f59e0b' }}>✏️ Cargamos los datos de «{anterior.nombre}»</strong>
+          {anterior.estado === 'rechazado'
+            ? ', la inscripción que te rechazaron. '
+            : ', la inscripción que venció sin pagar. '}
+          Revisa y corrige lo que haga falta, y vuelve a enviarla: el pago se sube al final.
+        </div>
+      )}
 
       {/* Banner del torneo */}
       <div style={{

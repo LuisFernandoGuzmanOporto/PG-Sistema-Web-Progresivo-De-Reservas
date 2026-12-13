@@ -44,7 +44,7 @@ export default function TabEnVivo({ torneoData, navigate }) {
             <div key={p.id} className="card" style={{ padding: 20, marginBottom: 12, background: 'linear-gradient(135deg,rgba(139,0,0,0.18) 0%,#1a1a1a 60%)', border: '1px solid rgba(239,68,68,0.3)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
                 <span style={{ fontSize: '0.72rem', color: '#ef4444', fontWeight: 700 }}>
-                  🔴 EN VIVO{pres.tieneMinuto && p.minuto != null ? ' • ' + etiquetaMinuto(torneoData.deporte, minutoDelPartido(p)) : ''}
+                  🔴 EN VIVO{pres.tieneMinuto && p.minuto != null ? ' • ' + etiquetaMinuto(torneoData.deporte, minutoDelPartido(p, undefined, torneoData.deporte)) : ''}
                 </span>
                 {p.cancha && <span style={{ fontSize: '0.72rem', color: '#555' }}>📍 {p.cancha}</span>}
               </div>

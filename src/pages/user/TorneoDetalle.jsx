@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useActualizarSolo } from '../../lib/useActualizarSolo'
 import Layout from '../../components/layout/Layout'
 import NoEncontrado from '../../components/NoEncontrado'
 import VisorComprobante from '../../components/VisorComprobante'
@@ -31,6 +32,11 @@ export default function TorneoDetalle() {
   const navigate = useNavigate()
 
   const [torneoData, setTorneoData] = useState(TORNEOS.find(t => mismo(t.id, id)))
+  // Resultados, equipos y el campeón al día aunque los cargue otra persona
+  useActualizarSolo(() => {
+    const fresco = TORNEOS.find(t => mismo(t.id, id))
+    if (fresco) setTorneoData(fresco)
+  }, { alEntrar: true })
   const [tab, setTab] = useState('info')
   const [tabCreador, setTabCreador] = useState('solicitudes')
   const [grupos, setGrupos] = useState(null)

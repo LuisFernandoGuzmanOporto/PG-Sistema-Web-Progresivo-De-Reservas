@@ -375,7 +375,7 @@ export default function TorneoEnVivo() {
                     )}
                     {/* El reloj corre solo: el minuto sale de cuándo lo largó la mesa */}
                     {pres.tieneMinuto && p.minuto != null && (
-                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{etiquetaMinuto(TORNEO.deporte, minutoDelPartido(p))}</span>
+                      <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: '#ef4444' }}>{etiquetaMinuto(TORNEO.deporte, minutoDelPartido(p, undefined, TORNEO.deporte))}</span>
                     )}
                   </span>
                 </div>
@@ -722,7 +722,7 @@ export default function TorneoEnVivo() {
                         <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.2rem', color: '#444' }}>{p.hora}</p>
                       )}
                       {p.estado === 'en_vivo' && pres.tieneMinuto && p.minuto != null && (
-                        <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{etiquetaMinuto(TORNEO.deporte, minutoDelPartido(p))}</p>
+                        <p style={{ fontSize: '0.68rem', color: '#ef4444', fontWeight: 700 }}>{etiquetaMinuto(TORNEO.deporte, minutoDelPartido(p, undefined, TORNEO.deporte))}</p>
                       )}
                       {!sinJugar(p) && etiquetaTiempoExtra(p, TORNEO.deporte) && (
                         <p style={{ fontSize: '0.66rem', color: '#f59e0b', fontWeight: 700 }}>

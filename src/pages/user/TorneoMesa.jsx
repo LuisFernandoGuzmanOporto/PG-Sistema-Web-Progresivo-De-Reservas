@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useActualizarSolo } from '../../lib/useActualizarSolo'
 import Layout from '../../components/layout/Layout'
 import NoEncontrado from '../../components/NoEncontrado'
 import Confirmar from '../../components/Confirmar'
@@ -10,7 +11,7 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
          tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo,
          instanteBolivia, etiquetaMinuto, tramoDelBasquet, nombreTramo, inicioDelTramoSiguiente,
-         MINUTOS_CUARTO, MINUTOS_PRORROGA, CUARTOS, nombreCanasta, FALTAS_PARA_SALIR } from '../../lib/torneo'
+         MINUTOS_CUARTO, MINUTOS_PRORROGA, CUARTOS, nombreCanasta, FALTAS_PARA_SALIR, tramoCumplido } from '../../lib/torneo'
 import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
@@ -132,6 +133,36 @@ export default function TorneoMesa() {
   const esDirecta = TORNEO?.formato === FORMATOS.ELIMINACION
   const aprobados = (TORNEO?.equipos || []).filter(e => e.estado === 'aprobado')
   const [torneoCerrado, setTorneoCerrado] = useState(TORNEO?.estado === 'finalizado')
+
+  // Lo que carga otra persona (el empleado desde su teléfono) se ve aquí sin
+  // recargar: antes el administrador seguía viendo «En vivo» un partido que
+  // ya había terminado (revisión de Fernando, 13/12/2026). El partido que esta
+  // mesa tiene abierto no se pisa, salvo que el otro ya lo haya terminado.
+  useActualizarSolo(() => {
+    const fresco = torneoPorId(id)
+    if (!fresco) return
+    const abierto = partidoSeleccionado
+    const tomar = (local, remoto, esAbierto) => {
+      if (!local) return remoto
+      if (!esAbierto || (remoto.estado === 'finalizado' && local.estado !== 'finalizado')) return { ...local, ...remoto }
+      return local
+    }
+    setPartidos(prev => {
+      const porId = new Map((fresco.partidos || []).filter(p => p.fase === 'grupos').map(p => [p.id, p]))
+      return prev.map(p => porId.has(p.id) ? tomar(p, porId.get(p.id), p.id === abierto) : p)
+    })
+    setResultadosLlaves(prev => {
+      const out = { ...prev }
+      for (const [k, r] of Object.entries(resultadosDeLlave(fresco.partidos))) out[k] = tomar(prev[k], r, abierto === 'llave:' + k)
+      return out
+    })
+    setIdsDeLlave(prev => {
+      const out = { ...prev }
+      for (const p of fresco.partidos || []) if (p.fase !== 'grupos' && p.llave && !out[p.llave]) out[p.llave] = p.id
+      return out
+    })
+    if (fresco.estado === 'finalizado') setTorneoCerrado(true)
+  }, { alEntrar: true })
   const [confirmCerrar, setConfirmCerrar] = useState(false)
   const [cerrando, setCerrando] = useState(false)
 
@@ -246,8 +277,10 @@ export default function TorneoMesa() {
 
   const descansoElegido = minutosDescanso ?? tiempoExtra?.descanso ?? 0
   // El minuto que va el partido: corre solo desde que empieza (fútbol)
-  const minutoActual = partido ? minutoDelPartido(partido, ahora) : 0
+  const minutoActual = partido ? minutoDelPartido(partido, ahora, TORNEO?.deporte) : 0
   const corriendo = partido ? relojCorriendo(partido, ahora) : false
+  // Básquet: el reloj llegó al final del cuarto y espera a la mesa
+  const cumplido = partido ? tramoCumplido(partido, TORNEO?.deporte, ahora) : false
 
   // La cuenta regresiva del descanso y el reloj avanzan solos, segundo a segundo
   useEffect(() => {
@@ -398,7 +431,7 @@ export default function TorneoMesa() {
     const p = partido
     const esEq1 = equipoId === p.equipo1_id
     // El minuto del reloj en el momento en que se carga
-    const minuto = minutoDelPartido(p, Date.now())
+    const minuto = minutoDelPartido(p, Date.now(), TORNEO?.deporte)
     const nuevo = (x) => ({
       tipo,
       jugador_id: jugador.id,
@@ -555,7 +588,7 @@ export default function TorneoMesa() {
         // En básquet cada prórroga empieza en su minuto (40, 45, 50...), aunque
         // el reloj de la mesa se haya adelantado o atrasado
         minuto: config.porCuartos ? CUARTOS * MINUTOS_CUARTO + (numero - 1) * MINUTOS_PRORROGA
-          : minutoDelPartido(partido, Date.now()),
+          : minutoDelPartido(partido, Date.now(), TORNEO?.deporte),
         relojDesde: hasta } : {}),
     }
     const filaId = await filaEnLaBase(partido)
@@ -589,7 +622,7 @@ export default function TorneoMesa() {
   const cambiarMinuto = async (delta) => {
     if (!partido) return
     const ya = Date.now()
-    const minuto = Math.min(150, Math.max(0, minutoDelPartido(partido, ya) + delta))
+    const minuto = Math.min(150, Math.max(0, minutoDelPartido(partido, ya, TORNEO?.deporte) + delta))
     // Si el reloj corre, sigue corriendo desde el minuto corregido
     const cambios = { minuto, ...(relojCorriendo(partido, ya) ? { relojDesde: new Date(ya).toISOString() } : {}) }
     actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
@@ -606,12 +639,19 @@ export default function TorneoMesa() {
   const finDelCuarto = async () => {
     if (!partido) return
     const ya = Date.now()
-    const actual = tramoDelBasquet(minutoDelPartido(partido, ya))
-    const cambios = { minuto: inicioDelTramoSiguiente(minutoDelPartido(partido, ya)), relojDesde: null }
+    const minuto = minutoDelPartido(partido, ya, TORNEO?.deporte)
+    const actual = tramoDelBasquet(minuto)
+    // Después del 4º cuarto (o de una prórroga) no empieza otro tramo solo: si
+    // van empatados la prórroga la abre «Finalizar»; si no, se termina el partido.
+    const ultimo = !actual.cuarto || actual.cuarto === CUARTOS
+    const cambios = { minuto: ultimo ? inicioDelTramoSiguiente(minuto) - 1 : inicioDelTramoSiguiente(minuto), relojDesde: null }
     actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
     setAhora(ya)
-    registrarAccion('Terminó el ' + (actual.cuarto ? actual.cuarto + 'º cuarto' : 'la prórroga') +
-      ` (${partido.g1}-${partido.g2}). Descanso: larga el reloj para seguir.`)
+    registrarAccion('Terminó ' + (actual.cuarto ? 'el ' + actual.cuarto + 'º cuarto' : 'la prórroga') +
+      ` (${partido.g1}-${partido.g2}). ` +
+      (!ultimo ? 'Descanso: larga el reloj para seguir.'
+        : partido.g1 === partido.g2 ? 'Van empatados: toca «Finalizar» para ir a la prórroga.'
+        : 'Toca «Finalizar partido» para cerrar el resultado.'))
     const filaId = await filaEnLaBase(partido)
     if (filaId) await guardarPartidoTorneo(filaId, cambios)
   }
@@ -621,7 +661,7 @@ export default function TorneoMesa() {
     if (!partido) return
     const ya = Date.now()
     const cambios = relojCorriendo(partido, ya)
-      ? { minuto: minutoDelPartido(partido, ya), relojDesde: null }
+      ? { minuto: minutoDelPartido(partido, ya, TORNEO?.deporte), relojDesde: null }
       : { relojDesde: new Date(ya).toISOString() }
     actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
     setAhora(ya)
@@ -645,7 +685,7 @@ export default function TorneoMesa() {
       await guardarPartidoTorneo(filaId, {
         estado: 'finalizado',
         // El reloj queda quieto en el minuto en que terminó
-        ...(config.tieneMinuto ? { minuto: minutoDelPartido(p, Date.now()), relojDesde: null } : {}),
+        ...(config.tieneMinuto ? { minuto: minutoDelPartido(p, Date.now(), TORNEO?.deporte), relojDesde: null } : {}),
         golesA: p.g1, golesB: p.g2,
         amarillasA: p.am1, amarillasB: p.am2,
         rojasA: p.rj1, rojasB: p.rj2,
@@ -656,7 +696,7 @@ export default function TorneoMesa() {
     }
 
     actualizarPartido(partidoSeleccionado, x => ({ ...x, estado: 'finalizado', ...conPenales,
-      ...(config.tieneMinuto ? { minuto: minutoDelPartido(x, Date.now()), relojDesde: null } : {}) }))
+      ...(config.tieneMinuto ? { minuto: minutoDelPartido(x, Date.now(), TORNEO?.deporte), relojDesde: null } : {}) }))
     setTanda([])
     setEligioPenales(false)
     registrarAccion('Partido finalizado: ' + p.equipo1 + ' ' + p.g1 + ' - ' + p.g2 + ' ' + p.equipo2)
@@ -927,15 +967,21 @@ export default function TorneoMesa() {
                         <button onClick={() => cambiarMinuto(5)} aria-label="Sumar cinco minutos" style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem' }}>+5</button>
                         {config.porCuartos && (
                           <button onClick={finDelCuarto} aria-label="Terminó el cuarto"
-                            title="Pone el reloj al comienzo del cuarto siguiente, en pausa"
-                            style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid rgba(0,188,212,0.4)', background: 'rgba(0,188,212,0.1)', color: '#00BCD4', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem', fontFamily: 'Outfit' }}>
-                            ⏭ Fin del {tramoDelBasquet(minutoActual).cuarto ? 'cuarto' : 'tramo'}
+                            title="Para el reloj: el cuarto terminó. Se larga de nuevo al empezar el siguiente"
+                            style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid rgba(0,188,212,0.4)', background: cumplido ? 'rgba(0,188,212,0.3)' : 'rgba(0,188,212,0.1)', color: '#00BCD4', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem', fontFamily: 'Outfit' }}>
+                            ⏭ Fin {tramoDelBasquet(minutoActual).cuarto ? 'del ' + tramoDelBasquet(minutoActual).cuarto + 'º cuarto' : 'de la prórroga'}
                           </button>
                         )}
                       </span>
                     )}
                   </div>
                 </div>
+                {cumplido && (
+                  <p role="status" style={{ fontSize: '0.78rem', color: '#00BCD4', background: 'rgba(0,188,212,0.08)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+                    ⏱ Se cumplió el tiempo {tramoDelBasquet(minutoActual).cuarto ? 'del ' + tramoDelBasquet(minutoActual).cuarto + 'º cuarto' : 'de la prórroga'}: el reloj quedó parado.
+                    Toca «⏭ Fin {tramoDelBasquet(minutoActual).cuarto ? 'del cuarto' : 'de la prórroga'}» cuando suene la bocina.
+                  </p>
+                )}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'center' }}>
                   <div style={{ textAlign: 'center' }}>
                     <p style={{ fontFamily: 'Bebas Neue', fontSize: '1rem', color: '#f5f5f5', marginBottom: 4 }}>{partido.equipo1}</p>
