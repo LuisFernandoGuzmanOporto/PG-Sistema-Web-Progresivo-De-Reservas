@@ -101,7 +101,7 @@ export default function RecuperarClave() {
   // ── Terminó ──────────────────────────────────────────────────────────
   if (listo) {
     return (
-      <div style={caja}>
+      <div className="fondo-visitante" style={caja}>
         <div style={{ ...tarjeta, textAlign: 'center' }}>
           <p style={{ fontSize: '3rem', marginBottom: 10 }}>✅</p>
           <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.7rem', color: '#f5f5f5', marginBottom: 8 }}>
@@ -120,7 +120,7 @@ export default function RecuperarClave() {
   }
 
   return (
-    <div style={caja}>
+    <div className="fondo-visitante" style={caja}>
       <div style={tarjeta}>
         <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.9rem', color: '#f5f5f5', marginBottom: 16 }}>
           Recuperar mi cuenta
@@ -222,7 +222,7 @@ export default function RecuperarClave() {
         </button>
 
         <button onClick={() => navigate('/login')}
-          style={{ background: 'none', border: 'none', color: '#666', fontSize: '0.8rem',
+          style={{ background: 'none', border: 'none', color: '#a3a3a3', fontSize: '0.8rem',
             fontFamily: 'Outfit', cursor: 'pointer', width: '100%', marginTop: 14 }}>
           Volver al inicio de sesión
         </button>

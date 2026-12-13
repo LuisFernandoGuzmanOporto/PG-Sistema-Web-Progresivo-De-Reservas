@@ -154,7 +154,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{
+    <div className="fondo-visitante" style={{
       minHeight: '100vh',
       background: '#0f0f0f',
       display: 'flex',
@@ -177,7 +177,7 @@ export default function LoginPage() {
               SPORT<span style={{ color: '#00BCD4' }}>IKA</span>
             </span>
           </div>
-          <p style={{ color: '#666', fontSize: '0.85rem', marginTop: 4 }}>Plataforma Deportiva de Cochabamba</p>
+          <p style={{ color: '#b0b0b0', fontSize: '0.85rem', marginTop: 4 }}>Plataforma Deportiva de Cochabamba</p>
         </div>
 
         {/* Card */}
@@ -197,7 +197,7 @@ export default function LoginPage() {
               <h2 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5', marginBottom: 6 }}>
                 BIENVENIDO DE VUELTA
               </h2>
-              <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: volverA ? 12 : 28 }}>
+              <p style={{ color: '#a3a3a3', fontSize: '0.85rem', marginBottom: volverA ? 12 : 28 }}>
                 Ingresa a tu cuenta para continuar
               </p>
               {/* Llegó por un enlace (un torneo en vivo que le compartieron):
@@ -215,7 +215,7 @@ export default function LoginPage() {
               <h2 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5', marginBottom: 6 }}>
                 CREA TU CUENTA
               </h2>
-              <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: 28 }}>
+              <p style={{ color: '#a3a3a3', fontSize: '0.85rem', marginBottom: 28 }}>
                 Únete a la comunidad deportiva
               </p>
             </div>
@@ -261,7 +261,7 @@ export default function LoginPage() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
             <div style={{ flex: 1, height: 1, background: '#2a2a2a' }} />
-            <span style={{ color: '#444', fontSize: '0.8rem' }}>o con email</span>
+            <span style={{ color: '#8a8a8a', fontSize: '0.8rem' }}>o con email</span>
             <div style={{ flex: 1, height: 1, background: '#2a2a2a' }} />
           </div>
 
@@ -350,7 +350,7 @@ export default function LoginPage() {
 
         {/* Al crear cuenta se aceptan con la casilla; al entrar solo se recuerdan */}
         {tab === 'login' && (
-          <p style={{ textAlign: 'center', color: '#444', fontSize: '0.8rem', marginTop: 20 }}>
+          <p style={{ textAlign: 'center', color: '#b0b0b0', fontSize: '0.8rem', marginTop: 20 }}>
             Al continuar aceptas los{' '}
             <Link to="/terminos" style={{ color: '#00BCD4', textDecoration: 'none' }}>Términos de Servicio</Link>
             {' '}y la{' '}

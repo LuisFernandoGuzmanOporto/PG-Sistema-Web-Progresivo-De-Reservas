@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import IconoDeporte from '../components/IconoDeporte'
@@ -38,6 +38,11 @@ const FEATURES = [
 // Los deportes que el sistema maneja hoy. Si se agrega uno nuevo,
 // se agrega aqui y en las canchas de datos.js.
 const SPORTS = ['Fútbol', 'Wally', 'Pádel', 'Básquetbol', 'Voleibol', 'Tenis']
+// El color con que se ilumina cada tarjeta al pasarle el mouse o tocarla
+const COLOR_DEPORTE = {
+  'Fútbol': '#22c55e', 'Wally': '#00BCD4', 'Pádel': '#a855f7',
+  'Básquetbol': '#f97316', 'Voleibol': '#3b82f6', 'Tenis': '#c6e03a',
+}
 
 // ── «Así se ve»: tres pantallas dibujadas con datos de ejemplo ──────────────
 // La portada es pública: una captura real mostraría nombres y reservas de
@@ -58,7 +63,7 @@ function PantallaCalendario() {
         </div>
       ))}
       <div style={{ marginTop: 'auto', padding: '9px 10px', borderRadius: 10, background: '#8B0000', color: '#fff', textAlign: 'center', fontWeight: 700 }}>
-        Apartar 18:00 – 20:00 · Bs. 180
+        Apartar 2 horas · Bs. 180
       </div>
     </div>
   )
@@ -116,6 +121,20 @@ const PASOS = [
 export default function LandingPage() {
   const navigate = useNavigate()
   const [mobileMenu, setMobileMenu] = useState(false)
+
+  // Las seis tarjetas de deportes entran una tras otra cuando la franja
+  // aparece en pantalla (no antes, para que no se pierda la animación)
+  const franjaDeportes = useRef(null)
+  const [deportesVisibles, setDeportesVisibles] = useState(false)
+  useEffect(() => {
+    const el = franjaDeportes.current
+    if (!el || typeof IntersectionObserver === 'undefined') { setDeportesVisibles(true); return }
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { setDeportesVisibles(true); obs.disconnect() }
+    }, { threshold: 0.25 })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
 
   // Los números son los de la base, no inventados: complejos aprobados, sus
   // canchas y los torneos publicados. Mientras llegan, no se muestra nada.
@@ -196,6 +215,12 @@ export default function LandingPage() {
               </button>
             </div>
 
+            {/* En el celular el «¿Tienes un complejo?» de arriba no entra junto
+                a los otros dos botones: el dueño lo encuentra aquí */}
+            <button className="portada-complejo-celular" onClick={() => navigate('/registro-empresa')}>
+              🏢 ¿Tienes un complejo? <strong>Regístralo gratis →</strong>
+            </button>
+
             <div style={{ display: 'flex', gap: 32, marginTop: 30, minHeight: 58 }}>
               {(cifras || []).map(([n, l]) => (
                 <div key={l}>
@@ -221,10 +246,10 @@ export default function LandingPage() {
           <p style={{ textAlign: 'center', color: '#a3a3a3', fontSize: '0.8rem', fontWeight: 600, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 20 }}>
             Seis deportes en un solo lugar
           </p>
-          <div className="portada-deportes" aria-label="Deportes">
-            {SPORTS.map(d => (
-              <div key={d}>
-                <IconoDeporte deporte={d} tamano={36} />
+          <div ref={franjaDeportes} className={'portada-deportes' + (deportesVisibles ? ' visibles' : '')} aria-label="Deportes">
+            {SPORTS.map((d, i) => (
+              <div key={d} tabIndex={0} style={{ '--color': COLOR_DEPORTE[d], '--i': i }}>
+                <span className="deporte-icono"><IconoDeporte deporte={d} tamano={40} /></span>
                 <span>{d}</span>
               </div>
             ))}

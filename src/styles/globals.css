@@ -816,13 +816,64 @@ img, video { max-width: 100%; }
 /* El celular de arriba también se achica en pantallas bajas */
 .portada-hero-telefono .telefono { width: min(250px, 34vh); }
 .portada-deportes > * {
+  position: relative; isolation: isolate; overflow: hidden; cursor: default; outline: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 18px 8px; border-radius: 16px;
-  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  padding: 20px 8px; border-radius: 16px;
+  background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+  border: 1px solid rgba(255,255,255,0.08);
   color: #e5e5e5; font-size: 0.9rem; font-weight: 600; text-align: center;
-  transition: border-color 0.2s, transform 0.2s;
+  transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s, background 0.25s;
+  opacity: 0; transform: translateY(18px);
 }
-.portada-deportes > *:hover { border-color: rgba(0,188,212,0.35); transform: translateY(-2px); }
+/* Entran una tras otra cuando la franja aparece en pantalla */
+.portada-deportes.visibles > * {
+  opacity: 1; transform: none;
+  animation: deporteEntra 0.55s cubic-bezier(.2,.7,.3,1) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes deporteEntra { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+/* Un brillo del color del deporte detrás de cada pelota */
+.deporte-icono { position: relative; display: inline-flex; animation: deporteFlota 3.2s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.5s); }
+.deporte-icono::before {
+  content: ''; position: absolute; inset: -12px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, var(--color, #00BCD4) 0%, transparent 68%);
+  opacity: 0.22; transition: opacity 0.25s, transform 0.25s;
+}
+.deporte-icono svg { transition: transform 0.6s cubic-bezier(.2,.7,.3,1); }
+@keyframes deporteFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* Al pasar el mouse o tocarla: se levanta, se ilumina y la pelota gira */
+.portada-deportes.visibles > *:hover, .portada-deportes.visibles > *:focus-visible, .portada-deportes.visibles > *:active {
+  transform: translateY(-6px);
+  border-color: color-mix(in srgb, var(--color) 60%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color) 16%, transparent), rgba(255,255,255,0.02));
+  box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--color) 55%, transparent);
+}
+.portada-deportes > *:hover .deporte-icono::before, .portada-deportes > *:focus-visible .deporte-icono::before,
+.portada-deportes > *:active .deporte-icono::before { opacity: 0.45; transform: scale(1.15); }
+.portada-deportes > *:hover .deporte-icono svg, .portada-deportes > *:focus-visible .deporte-icono svg,
+.portada-deportes > *:active .deporte-icono svg { transform: rotate(200deg) scale(1.08); }
+/* Quien pidió en su teléfono menos movimiento, las ve quietas */
+@media (prefers-reduced-motion: reduce) {
+  .portada-deportes > *, .portada-deportes.visibles > * { animation: none; opacity: 1; transform: none; }
+  .deporte-icono { animation: none; }
+  .deporte-icono svg { transition: none; }
+  .portada-deportes > *:hover .deporte-icono svg { transform: none; }
+}
+/* «¿Tienes un complejo?» debajo de los botones: solo en el celular, donde
+   arriba no entra */
+.portada-complejo-celular {
+  display: none; margin-top: 18px; padding: 0; background: none; border: none; cursor: pointer;
+  color: #b5b5b5; font-size: 0.88rem; font-family: inherit; text-align: left;
+}
+.portada-complejo-celular strong { color: #00BCD4; font-weight: 600; }
+/* El fondo rojo con azul de la portada, en las otras pantallas del visitante
+   (iniciar sesión, registrar un complejo, recuperar la contraseña). Dentro de
+   cada rol no: ahí hay tablas y números que se leen mejor sobre fondo liso. */
+.fondo-visitante {
+  background: linear-gradient(135deg, var(--primary-dark) 0%, #1a0000 40%, #0a0a1a 70%, #001a1a 100%) !important;
+  background-attachment: fixed !important;
+}
+@media (max-width: 900px) { .fondo-visitante { background-attachment: scroll !important; } }
 @media (max-width: 760px) {
   .portada-deportes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }
@@ -842,6 +893,7 @@ img, video { max-width: 100%; }
 }
 @media (max-width: 560px) {
   .portada-deportes > * { padding: 14px 4px; gap: 8px; font-size: 0.8rem; }
+  .portada-complejo-celular { display: block; }
   /* Las tarjetas de la portada, más cortas: el detalle ya lo cuentan los celulares */
   .portada-tarjeta ul { display: none !important; }
   .portada-tarjeta { padding: 20px !important; }

@@ -180,7 +180,7 @@ export default function RegistroEmpresa() {
   const mc = (c) => <MensajeCampo nombre={c} error={(paso === 1 ? errores1 : errores2)[c]} mostrar={intento} />
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f0f0f', fontFamily: 'Outfit, sans-serif', display: 'flex', flexDirection: 'column' }}>
+    <div className="fondo-visitante" style={{ minHeight: '100vh', background: '#0f0f0f', fontFamily: 'Outfit, sans-serif', display: 'flex', flexDirection: 'column' }}>
 
       {acomodando && (
         <AcomodarFoto archivo={acomodando.archivo} forma={acomodando.tipo === 'logo' ? 'logo' : 'portada'}
@@ -212,7 +212,7 @@ export default function RegistroEmpresa() {
             <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '2.2rem', color: '#f5f5f5', marginBottom: 6, letterSpacing: 1 }}>
               Registrar Empresa Deportiva
             </h1>
-            <p style={{ color: '#666', fontSize: '0.88rem' }}>
+            <p style={{ color: '#b0b0b0', fontSize: '0.88rem' }}>
               Completa los datos — el equipo Sportika revisará tu solicitud
             </p>
           </div>
@@ -228,14 +228,14 @@ export default function RegistroEmpresa() {
                       fontWeight: 700, fontSize: '0.85rem', flexShrink: 0,
                       background: paso > n ? '#22c55e' : paso === n ? '#8B0000' : '#1a1a1a',
                       border: `2px solid ${paso > n ? '#22c55e' : paso === n ? '#8B0000' : '#2a2a2a'}`,
-                      color: paso >= n ? '#fff' : '#555',
+                      color: paso >= n ? '#fff' : '#a3a3a3',
                     }}>
                       {paso > n ? '✓' : n}
                     </div>
                     {/* En el celular solo se muestra el nombre del paso actual:
                         los dos juntos no entran en una linea */}
                     <span className={paso === n ? '' : 'solo-escritorio'}
-                      style={{ fontSize: '0.8rem', color: paso === n ? '#f5f5f5' : '#555', fontWeight: paso === n ? 600 : 400, whiteSpace: 'nowrap' }}>
+                      style={{ fontSize: '0.8rem', color: paso === n ? '#f5f5f5' : '#a3a3a3', fontWeight: paso === n ? 600 : 400, whiteSpace: 'nowrap' }}>
                       {PASO_LABELS[n - 1]}
                     </span>
                   </div>
