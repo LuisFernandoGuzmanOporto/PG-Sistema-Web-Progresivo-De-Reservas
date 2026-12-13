@@ -167,7 +167,12 @@ export default function TorneoMesa() {
 
   // Las llaves ya definidas se convierten en partidos jugables por la mesa
   const partidosLlave = useMemo(() => [...cuadro.flat(), ...(tercerPuesto ? [tercerPuesto] : [])]
-    .filter(l => l.definido).map(l => ({
+    .filter(l => l.definido).map(l => ({ l,
+      // La final y el tercer puesto todavía no están en la base (nacen al
+      // iniciarlos): su día y hora salen del calendario del torneo, como en
+      // «En vivo». Antes la lista los mostraba sin fecha.
+      turno: l.fecha ? null : horarioDeLlave(TORNEO?.calendarioRondas, l.llave, TORNEO?.horasPorPartido) }))
+    .map(({ l, turno }) => ({
     id: 'llave:' + l.llave,
     // El tercer puesto tiene su propia fase en la base: no es una llave mas
     // del cuadro, se juega entre los dos que perdieron las semifinales.
@@ -178,7 +183,8 @@ export default function TorneoMesa() {
     g1: l.g1 || 0, g2: l.g2 || 0,
     am1: l.am1 || 0, am2: l.am2 || 0, rj1: l.rj1 || 0, rj2: l.rj2 || 0,
     estado: l.estado || 'programado',
-    hora: l.hora || 'Por definir', cancha: l.cancha || 'Por definir', fecha: l.fecha || null,
+    hora: l.hora || turno?.hora || 'Por definir', cancha: l.cancha || (turno && TORNEO?.cancha) || 'Por definir',
+    fecha: l.fecha || turno?.fecha || null,
     minuto: l.minuto ?? null, eventos: l.eventos || [],
     tiempoExtra: l.tiempoExtra || 0, descansoHasta: l.descansoHasta || null, relojDesde: l.relojDesde || null,
     pen1: l.pen1, pen2: l.pen2, tanda: l.tanda,
