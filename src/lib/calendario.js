@@ -240,7 +240,10 @@ export function revisarCalendario(filas, { hoy, inscripcionHasta, atiende, choqu
 /** Horas de cancha y lo que cuestan. */
 export function costoDelCalendario(filas = [], precioHora = 0) {
   const horas = filas.reduce((s, f) => s + Math.max(0, h(f.horaFin === '00:00' ? '24:00' : f.horaFin) - h(f.horaInicio)), 0)
-  return { dias: filas.length, horas, total: horas * (Number(precioHora) || 0) }
+  // Días distintos, no etapas: el tercer puesto y la final el mismo domingo
+  // son un solo día de juego (decía «3 días» con sábado y domingo)
+  const dias = new Set(filas.map(f => f.fecha).filter(Boolean)).size || filas.length
+  return { dias, horas, total: horas * (Number(precioHora) || 0) }
 }
 
 /** La hora de cada partido, en orden, de las filas indicadas: [{ fecha, hora }]. */

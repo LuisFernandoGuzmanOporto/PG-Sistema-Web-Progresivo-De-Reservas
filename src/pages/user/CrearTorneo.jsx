@@ -8,7 +8,7 @@ import { TORNEOS, USUARIO_ACTUAL, empresaPorId, canchasDeEmpresa } from '../../l
 import { guardarTorneo, guardarQRTorneo } from '../../lib/guardar'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
 import NoEncontrado from '../../components/NoEncontrado'
-import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
+import { DEPORTE_CONFIG, jugadoresDeLaCancha, reglasParaLaCancha } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { horarioDeJuego } from '../../lib/jornadas'
 import { costoDelCalendario, horasSugeridasPorPartido } from '../../lib/calendario'
@@ -84,6 +84,7 @@ export default function CrearTorneo() {
     const j = jugadoresDeLaCancha(form.deporte, canchasEmpresa.find(c => c.nombre === nombre))
     setForm(f => ({ ...f, cancha: nombre, titulares: String(j.titulares), suplentes: String(j.suplentes),
       jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes),
+      reglas: reglasParaLaCancha(f.reglas, f.deporte, j.titulares),
       horasPorPartido: horasSugeridasPorPartido(f.deporte, j.titulares) }))
   }
 

@@ -157,6 +157,19 @@ export const DEPORTE_CONFIG = {
  * Se toma el número del nombre de la cancha («Fútbol 5», «Fútbol 7») o, si no
  * lo dice, la mitad de su capacidad. En los demás deportes manda el deporte.
  */
+/**
+ * Las reglas propuestas, según la cancha: el fútbol de cancha chica (menos de
+ * 8 por equipo) no dura 90 minutos, que es el de cancha grande y no entra en
+ * la hora de cancha de cada partido.
+ */
+const NOVENTA = 'Partidos de 90 minutos (2 tiempos de 45 min)'
+const CINCUENTA = 'Partidos de 50 minutos (2 tiempos de 25 min)'
+export function reglasParaLaCancha(reglas = [], deporte, titulares) {
+  if (deporte !== 'Fútbol') return reglas
+  const chica = Number(titulares) < 8
+  return reglas.map(r => (chica && r === NOVENTA ? CINCUENTA : !chica && r === CINCUENTA ? NOVENTA : r))
+}
+
 export function jugadoresDeLaCancha(deporte, cancha) {
   const c = DEPORTE_CONFIG[deporte]
   const base = { titulares: c?.jugadoresTitulares ?? 5, suplentes: c?.suplentes ?? 0 }
