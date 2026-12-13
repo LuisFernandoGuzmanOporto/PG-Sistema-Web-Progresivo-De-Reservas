@@ -707,10 +707,25 @@ export default function TorneoMesa() {
 
     // Si la que termino es la final, el torneo termino: hay campeon y no queda
     // nada por jugar. Sin esto quedaba «en curso» para siempre.
+    //
+    // Si hay partido por el tercer puesto y todavía no se jugó, el torneo
+    // espera a ese partido: antes se cerraba con la final y el tercer puesto
+    // quedaba sin jugar (pasó en la Copa Básquet Carnaval, 13/12/2026).
+    const tercerPendiente = tercerPuesto?.definido && resultadosLlaves['Tercer puesto']?.estado !== 'finalizado'
     if (p.llave === 'Final') {
-      await darPorTerminado(setsDelPartido?.ganador ? (setsDelPartido.ganador === 1 ? p.equipo1 : p.equipo2)
+      const campeon = setsDelPartido?.ganador ? (setsDelPartido.ganador === 1 ? p.equipo1 : p.equipo2)
         : p.g1 > p.g2 ? p.equipo1 : p.g2 > p.g1 ? p.equipo2
-        : tandaEstado.a > tandaEstado.b ? p.equipo1 : p.equipo2)
+        : tandaEstado.a > tandaEstado.b ? p.equipo1 : p.equipo2
+      if (tercerPendiente) {
+        registrarAccion('Campeón: ' + campeon + '. Falta el partido por el tercer puesto: el torneo se cierra cuando termine.')
+        return
+      }
+      await darPorTerminado(campeon)
+      return
+    }
+    // Se jugó el tercer puesto después de la final: ahora sí termina el torneo
+    if (p.llave === 'Tercer puesto' && resultadosLlaves['Final']?.estado === 'finalizado') {
+      await darPorTerminado(campeonDelTorneo(cuadro) || '')
       return
     }
 
