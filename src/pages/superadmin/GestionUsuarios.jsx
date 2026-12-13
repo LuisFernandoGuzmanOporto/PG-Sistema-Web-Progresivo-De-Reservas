@@ -150,7 +150,7 @@ export default function GestionUsuarios() {
       </div>
 
       {aviso && (
-        <div role="alert" style={{ position: 'fixed', bottom: 24, right: 24, background: '#1a1a1a', border: '1px solid #ef444444',
+        <div role="alert" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', right: 24, background: '#1a1a1a', border: '1px solid #ef444444',
           borderRadius: 12, padding: '14px 20px', zIndex: 300, color: '#ef4444', fontSize: '0.88rem', fontWeight: 600 }}>
           {aviso}
         </div>

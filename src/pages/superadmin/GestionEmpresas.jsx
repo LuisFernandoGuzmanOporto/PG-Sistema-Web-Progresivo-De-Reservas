@@ -427,7 +427,7 @@ export default function GestionEmpresas() {
 
       {/* Toast */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, background: '#1a1a1a', border: `1px solid ${toast.color}44`, borderRadius: 12, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 10, zIndex: 300, animation: 'fadeIn 0.3s ease', boxShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
+        <div style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', right: 24, background: '#1a1a1a', border: `1px solid ${toast.color}44`, borderRadius: 12, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 10, zIndex: 300, animation: 'fadeIn 0.3s ease', boxShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
           <span style={{ fontSize: '0.88rem', color: toast.color, fontWeight: 600 }}>{toast.msg}</span>
         </div>
       )}

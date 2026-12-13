@@ -796,7 +796,7 @@ export default function TorneoMesa() {
           ))}
         </div>
 
-        <div ref={panelRef} style={{ scrollMarginTop: 80, minWidth: 0 }}>
+        <div ref={panelRef} style={{ scrollMarginTop: 'calc(80px + env(safe-area-inset-top))', minWidth: 0 }}>
           {!partido ? (
             <div className="empty-state" style={{ minHeight: 300 }}>
               <div className="empty-state-icon">-</div>
@@ -1137,7 +1137,7 @@ export default function TorneoMesa() {
       />
 
       {confirmFinalizar && partido && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20, paddingTop: 'calc(20px + env(safe-area-inset-top))', paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
           <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 16, padding: 28, maxWidth: requierePenales ? 440 : 360, width: '100%', textAlign: 'center' }}>
             <p style={{ fontSize: '2.5rem', marginBottom: 12 }}>{eligiendo ? '⏱' : requierePenales ? '⚽' : '!'}</p>
             <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.4rem', color: '#f5f5f5', marginBottom: 8 }}>

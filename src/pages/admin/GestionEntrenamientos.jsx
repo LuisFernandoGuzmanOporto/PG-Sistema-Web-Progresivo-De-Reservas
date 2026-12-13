@@ -325,7 +325,7 @@ export default function GestionEntrenamientos() {
 
       {/* Panel: calendario de sesiones */}
       {vistaEnt && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '20px 16px' }} onClick={() => setVistaEnt(null)}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '20px 16px', paddingTop: 'calc(20px + env(safe-area-inset-top))', paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }} onClick={() => setVistaEnt(null)}>
           <div style={{ background: '#141414', borderRadius: 14, width: '100%', maxWidth: 560, border: '1px solid #2a2a2a', marginTop: 20, marginBottom: 20 }} onClick={e => e.stopPropagation()}>
             <div style={{ padding: '18px 20px', borderBottom: '1px solid #1e1e1e', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>

@@ -328,6 +328,7 @@ export default function Layout({ children, role = 'user', avisos = {} }) {
           overflowX: 'hidden',
           zIndex: 50,
           padding: collapsed ? '20px 8px' : '20px 12px',
+          paddingBottom: 'calc(20px + env(safe-area-inset-bottom))',
           transition: 'width 0.25s ease, transform 0.25s ease, padding 0.25s ease',
           transform: open ? 'translateX(0)' : 'translateX(-100%)',
         }}

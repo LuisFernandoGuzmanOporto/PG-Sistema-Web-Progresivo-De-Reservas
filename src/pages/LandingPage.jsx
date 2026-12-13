@@ -181,7 +181,7 @@ export default function LandingPage() {
       {/* HERO */}
       {/* Lo de arriba entra en la primera pantalla también en una laptop con
           barra de favoritos: el título se achica según el alto de la ventana */}
-      <section className="hero-bg" style={{ paddingTop: 'clamp(84px, 14vh, 104px)', paddingBottom: 64, minHeight: '92vh', display: 'flex', alignItems: 'center' }}>
+      <section className="hero-bg" style={{ paddingTop: 'calc(clamp(84px, 14vh, 104px) + env(safe-area-inset-top))', paddingBottom: 64, minHeight: '92vh', display: 'flex', alignItems: 'center' }}>
         <div className="container portada-hero-grid" style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'center' }}>
           <div style={{ animation: 'fadeIn 0.7s ease' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 100, padding: '6px 16px', marginBottom: 24 }}>
@@ -258,7 +258,7 @@ export default function LandingPage() {
       </section>
 
       {/* CÓMO FUNCIONA: el sistema en tres pasos */}
-      <section id="como-funciona" style={{ padding: '90px 0 40px', background: '#0f0f0f', scrollMarginTop: 70 }}>
+      <section id="como-funciona" style={{ padding: '90px 0 40px', background: '#0f0f0f', scrollMarginTop: 'calc(70px + env(safe-area-inset-top))' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
           <div style={{ textAlign: 'center', marginBottom: 44 }}>
             <h2 className="display-md" style={{ fontFamily: 'Bebas Neue', color: '#f5f5f5', marginBottom: 12 }}>CÓMO FUNCIONA</h2>

@@ -434,6 +434,10 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   z-index: 200;
   display: flex; align-items: center; justify-content: center;
   padding: 24px;
+  /* en el iPhone instalado, que la ventana no quede bajo la hora ni bajo la
+     rayita de abajo */
+  padding-top: max(24px, calc(env(safe-area-inset-top) + 8px));
+  padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
 }
 .modal {
   background: var(--bg-card);
@@ -456,7 +460,7 @@ tr:hover td { background: rgba(255,255,255,0.02); }
 /* Toast / Notification */
 .toast {
   position: fixed;
-  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
   right: 24px;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -628,7 +632,7 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   .section-header > div:first-child { flex: 1 1 100%; }
 
   /* El panel de la campana, a lo ancho de la pantalla */
-  .panel-avisos { position: fixed !important; top: 60px !important; left: 12px !important;
+  .panel-avisos { position: fixed !important; top: calc(60px + env(safe-area-inset-top)) !important; left: 12px !important;
                   right: 12px !important; width: auto !important; max-width: none !important; }
 
   /* El margen de cada página: 32 px es mucho en un celular de 360 px */
