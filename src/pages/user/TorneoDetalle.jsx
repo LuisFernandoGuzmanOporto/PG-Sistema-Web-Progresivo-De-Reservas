@@ -430,11 +430,6 @@ export default function TorneoDetalle() {
             </div>
             <p style={{ fontSize: '0.82rem', color: '#888', lineHeight: 1.6, marginBottom: 12 }}>{torneoData.desc}</p>
 
-            {/* Terminado: quién ganó, a la vista apenas se entra (13/12/2026) */}
-            {torneoData.estado === 'finalizado' && (
-              <PodioTorneo torneo={torneoData} onVerResultados={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)} />
-            )}
-
             {/* Un torneo de un cliente necesita que el complejo apruebe la cancha */}
             {torneoData.creador_tipo === 'cliente' && solicitudDe(torneoData).estado !== 'aprobada' && (
               <div style={{ padding: '12px 16px', borderRadius: 10, marginBottom: 12,
@@ -527,6 +522,11 @@ export default function TorneoDetalle() {
           </div>
         </div>
       </div>
+
+      {/* Terminado: quién ganó, a la vista apenas se entra, a lo ancho (13/12/2026) */}
+      {torneoData.estado === 'finalizado' && (
+        <PodioTorneo torneo={torneoData} onVerResultados={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)} />
+      )}
 
       {/* TABS */}
       <div style={{ display: 'flex', borderBottom: '1px solid #2a2a2a', marginBottom: 24, overflowX: 'auto' }}>
