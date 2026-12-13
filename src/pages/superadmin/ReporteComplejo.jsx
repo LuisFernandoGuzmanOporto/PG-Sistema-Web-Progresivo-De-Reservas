@@ -1,23 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { canchasDeEmpresa, reservasDeEmpresa, USUARIO_ACTUAL } from '../../lib/datos'
 import { hoyBolivia, diasLegibles } from '../../lib/fecha'
-import { PERIODOS, fechasDePeriodo, reporteDeComplejo } from '../../lib/reporteComplejo'
+import { PERIODOS, fechasDePeriodo, reporteDeComplejo, resumenDePuntos, textoCambio } from '../../lib/reporteComplejo'
+import { supabase } from '../../lib/supabase'
 import { descargarReportePDF, ETIQUETA_ESTADO, etiquetaAsistencia, fechaNumerica, fechaConDia, bs, num } from '../../lib/pdfReporte'
 import { FiltroComplejo, Vacio } from './comun'
 
-// Las partes del reporte que se pueden quitar antes de descargarlo
+// Las partes del reporte que se pueden quitar antes de descargarlo. Cada
+// cosa nueva va en su propia casilla (13/12/2026): torneos, puntos,
+// comentarios y la comparación se pueden sacar por separado.
 const SECCIONES = [
   { clave: 'resumen',     label: 'Resumen' },
+  { clave: 'comparacion', label: 'Comparado con el período anterior' },
   { clave: 'canchas',     label: 'Canchas y la mejor' },
   { clave: 'ingresosDia', label: 'Ingresos día por día' },
   { clave: 'horarios',    label: 'Días y horas con más uso' },
   { clave: 'clientes',    label: 'Quién reservó' },
   { clave: 'reservas',    label: 'Detalle de cada reserva' },
+  { clave: 'torneos',     label: 'Torneos: quién los organiza y cuánto dejaron' },
+  { clave: 'actividades', label: 'Entrenamientos y partidos abiertos' },
   { clave: 'personal',    label: 'Personal' },
   { clave: 'bitacora',    label: 'Bitácora' },
-  { clave: 'actividades', label: 'Torneos, entrenamientos y partidos' },
-  { clave: 'opiniones',   label: 'Reseñas y premios' },
+  { clave: 'opiniones',   label: 'Reseñas y comentarios' },
+  { clave: 'premios',     label: 'Premios canjeados' },
+  { clave: 'puntos',      label: 'Puntos de los clientes' },
 ]
 const TODAS = Object.fromEntries(SECCIONES.map(s => [s.clave, true]))
 
@@ -62,10 +69,26 @@ export default function ReporteComplejo() {
     : fechasDePeriodo(periodo, { reservas: complejo ? reservasDeEmpresa(complejo) : [] })
   const fechasMal = !fechas.desde || !fechas.hasta || fechas.desde > fechas.hasta
 
-  const rep = useMemo(
+  const base = useMemo(
     () => (complejo && !fechasMal ? reporteDeComplejo(complejo, { ...fechas, cancha }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [complejo, fechas.desde, fechas.hasta, cancha, fechasMal])
+
+  // Los puntos los suma la base (migraciones/074): el historial de cada
+  // cliente solo lo lee él. Son de todo el complejo, no de una cancha.
+  const [puntos, setPuntos] = useState({ estado: 'nada', filas: [] })
+  useEffect(() => {
+    if (!complejo || fechasMal) { setPuntos({ estado: 'nada', filas: [] }); return }
+    let vivo = true
+    setPuntos(p => ({ ...p, estado: 'cargando' }))
+    supabase.rpc('puntos_del_complejo', { p_empresa: complejo, p_desde: fechas.desde, p_hasta: fechas.hasta })
+      .then(({ data, error }) => {
+        if (vivo) setPuntos(error ? { estado: 'error', filas: [] } : { estado: 'listo', filas: data || [] })
+      })
+    return () => { vivo = false }
+  }, [complejo, fechas.desde, fechas.hasta, fechasMal])
+  const rep = useMemo(() => base && ({ ...base, puntos: { estado: puntos.estado, ...resumenDePuntos(puntos.filas) } }),
+    [base, puntos])
 
   const descargar = async () => {
     setGenerando(true); setAviso(null)
@@ -126,7 +149,13 @@ export default function ReporteComplejo() {
           </label>
         </div>
 
-        <p style={{ color: '#888', fontSize: '0.75rem', margin: '14px 0 6px' }}>Qué incluir</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0 6px' }}>
+          <p style={{ color: '#888', fontSize: '0.75rem' }}>Qué incluir</p>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+            onClick={() => setSecciones(TODAS)}>Todo</button>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+            onClick={() => setSecciones(Object.fromEntries(SECCIONES.map(s => [s.clave, s.clave === 'resumen'])))}>Solo el resumen</button>
+        </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {SECCIONES.map(s => (
             <label key={s.clave} style={{
@@ -164,6 +193,9 @@ export default function ReporteComplejo() {
     </>
   )
 }
+
+/** Un valor de la comparación, escrito según lo que es. */
+const valorComparado = (f, v) => f.tipo === 'bs' ? bs(v) : f.tipo === 'h' ? num(v) : f.tipo === '%' ? num(v) + '%' : v
 
 function Hoja({ rep, ver }) {
   const e = rep.empresa || {}
@@ -235,6 +267,19 @@ function Hoja({ rep, ver }) {
             Todo se cuenta por cuándo se juega: las reservas y las horas que pagó el organizador de un torneo, por su
             fecha; la inscripción de los equipos de tus torneos, si el torneo empieza en el período.
           </p>
+        </>
+      )}
+
+      {ver.comparacion && rep.comparacion && (
+        <>
+          <h2>Comparado con el período anterior</h2>
+          <p className="nota" style={{ marginTop: 0 }}>
+            Del {fechaNumerica(rep.desde)} al {fechaNumerica(rep.hasta)}, contra el {fechaNumerica(rep.comparacion.desde)} al {fechaNumerica(rep.comparacion.hasta)}
+            {rep.cancha ? ', solo ' + rep.cancha : ''}.
+          </p>
+          <Tabla head={['Dato', 'Este período', 'El anterior', 'Cambio']}
+            filas={rep.comparacion.filas.map(f => [f.label, valorComparado(f, f.actual), valorComparado(f, f.anterior), textoCambio(f)])}
+            ancho={620} />
         </>
       )}
 
@@ -312,14 +357,29 @@ function Hoja({ rep, ver }) {
               </div>
             )
           })}
-          {rep.jornadasDeTorneo.length > 0 && (
-            <>
-              <h3>Horas ocupadas por torneos</h3>
-              <Tabla head={['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado']}
-                filas={rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
-                  x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado])} />
-            </>
-          )}
+        </>
+      )}
+
+      {ver.torneos && (
+        <>
+          <h2>Torneos: quién los organiza y cuánto dejaron</h2>
+          <div className="cajas">
+            {[
+              ['De torneos', bs(r.ingresosTorneos)],
+              ['Cancha pagada por organizadores', bs(r.cobroCanchaTorneos)],
+              ['Inscripciones de tus torneos', bs(r.cobroInscripciones)],
+            ].map(([k, v]) => <div key={k} className="caja"><span>{k}</span><strong>{v}</strong></div>)}
+          </div>
+          <h3>Torneos en el período</h3>
+          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso']}
+            filas={rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
+              t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
+              t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
+              t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'])} />
+          <h3>Horas de cancha que ocuparon</h3>
+          <Tabla head={['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado']}
+            filas={rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
+              x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado])} />
         </>
       )}
 
@@ -346,13 +406,7 @@ function Hoja({ rep, ver }) {
 
       {ver.actividades && (
         <>
-          <h2>Torneos, entrenamientos y partidos</h2>
-          <h3>Torneos en el período</h3>
-          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso']}
-            filas={rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-              t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
-              t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
-              t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'])} />
+          <h2>Entrenamientos y partidos abiertos</h2>
           <h3>Entrenamientos fijos</h3>
           <Tabla head={['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Cupo', 'Precio']}
             filas={rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
@@ -366,7 +420,7 @@ function Hoja({ rep, ver }) {
 
       {ver.opiniones && (
         <>
-          <h2>Reseñas y premios canjeados</h2>
+          <h2>Reseñas y comentarios</h2>
           <h3>Reseñas del período{r.calificacionPeriodo == null ? '' : ' · promedio ' + num(r.calificacionPeriodo) + ' de 5'}</h3>
           <Tabla head={['Fecha', 'Cliente', 'Estrellas', 'Lo que escribió', 'Respuestas']}
             filas={rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, '★'.repeat(c.estrellas) + ' (' + c.estrellas + ')',
@@ -374,9 +428,43 @@ function Hoja({ rep, ver }) {
           <h3>Comentarios del período</h3>
           <Tabla head={['Fecha', 'Hora', 'Quién', 'Qué escribió', 'Dónde']}
             filas={rep.comentarios.map(c => [fechaNumerica(c.fechaISO), c.hora, c.autor, c.texto + (c.editado ? ' (editado)' : ''), c.sobre])} />
-          <h3>Premios canjeados</h3>
+        </>
+      )}
+
+      {ver.premios && (
+        <>
+          <h2>Premios canjeados</h2>
           <Tabla head={['Fecha', 'Cliente', 'Premio', 'Puntos', 'Código', 'Estado', 'Entregó']}
             filas={rep.canjes.map(c => [fechaNumerica(c.fechaISO), c.cliente, c.recompensa, c.puntos, c.codigo, c.estado, c.entregadoPor || '—'])} />
+        </>
+      )}
+
+      {ver.puntos && (
+        <>
+          <h2>Puntos de los clientes</h2>
+          {rep.puntos.estado === 'cargando' ? <p className="nota">Sumando los puntos…</p>
+            : rep.puntos.estado === 'error' ? <p className="nota">No se pudieron leer los puntos. Vuelve a abrir el reporte.</p>
+            : (
+              <>
+                <div className="cajas">
+                  {[
+                    ['Puntos que se ganaron', num(rep.puntos.ganados)],
+                    ['Quitados al anular', num(rep.puntos.quitados)],
+                    ['Gastados en premios', num(rep.puntos.canjeados)],
+                  ].map(([k, v]) => <div key={k} className="caja"><span>{k}</span><strong>{v}</strong></div>)}
+                </div>
+                <h3>Por qué se dieron</h3>
+                <Tabla head={['Concepto', 'Veces', 'Puntos']}
+                  filas={rep.puntos.porConcepto.map(c => [c.concepto, c.veces, (c.puntos > 0 ? '+' : '') + c.puntos])} ancho={520} />
+                <h3>Por cliente</h3>
+                <Tabla head={['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios', 'Le quedan de aquí']}
+                  filas={rep.puntos.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados, k.netos - k.canjeados])} />
+                <p className="nota">
+                  Son los puntos que dio este complejo en el período (reservas, partidos, torneos y reseñas) y los que se
+                  gastaron en sus premios. Los de todo el complejo, aunque se elija una sola cancha.
+                </p>
+              </>
+            )}
         </>
       )}
 

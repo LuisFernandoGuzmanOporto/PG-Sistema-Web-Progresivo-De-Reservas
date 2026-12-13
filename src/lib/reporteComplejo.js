@@ -322,10 +322,89 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
   }
 }
 
+// ── Comparado con el período anterior (13/12/2026) ──────────────────────────
+
+/**
+ * El período de antes, para comparar. Un mes que empieza el 1 se compara con
+ * los mismos días del mes anterior (el 1 al 13 de diciembre, con el 1 al 13 de
+ * noviembre; el mes entero, con el mes entero); un año, con los mismos días
+ * del año anterior; cualquier otro, con los mismos días justo antes.
+ */
+export function periodoAnterior(desde, hasta) {
+  const d = desdeIso(desde), h = desdeIso(hasta)
+  if (desde.slice(8) === '01' && desde.slice(0, 7) === hasta.slice(0, 7)) {
+    const ultimoAntes = new Date(d.getFullYear(), d.getMonth(), 0).getDate()
+    const finDeMes = h.getDate() === new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate()
+    const dia = finDeMes ? ultimoAntes : Math.min(h.getDate(), ultimoAntes)
+    return { desde: iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)),
+             hasta: iso(new Date(d.getFullYear(), d.getMonth() - 1, dia)) }
+  }
+  if (desde.slice(5) === '01-01' && desde.slice(0, 4) === hasta.slice(0, 4)) {
+    const anio = Number(desde.slice(0, 4)) - 1
+    return { desde: anio + '-01-01', hasta: anio + hasta.slice(4) }
+  }
+  const dias = diasEntre(desde, hasta)
+  const inicio = new Date(d); inicio.setDate(d.getDate() - dias)
+  const fin = new Date(d); fin.setDate(d.getDate() - 1)
+  return { desde: iso(inicio), hasta: iso(fin) }
+}
+
+/** Las cifras del resumen, una al lado de la otra, con cuánto cambió. */
+export function compararResumenes(actual, antes) {
+  const fila = (label, a, b, tipo) => ({ label, actual: Number(a) || 0, anterior: Number(b) || 0, tipo })
+  return [
+    fila('Ingresos totales', actual.ingresosTotales, antes.ingresosTotales, 'bs'),
+    fila('De reservas', actual.ingresos, antes.ingresos, 'bs'),
+    fila('De torneos', actual.ingresosTorneos, antes.ingresosTorneos, 'bs'),
+    fila('Reservas confirmadas', actual.confirmadas, antes.confirmadas, 'n'),
+    fila('Horas vendidas', actual.horasVendidas, antes.horasVendidas, 'h'),
+    fila('Ocupación', actual.ocupacion, antes.ocupacion, '%'),
+    fila('Clientes distintos', actual.clientes, antes.clientes, 'n'),
+    fila('No se presentaron', actual.noShow, antes.noShow, 'n'),
+  ]
+}
+
+/** «+12,5 %», «-3 %», «Nuevo» (antes era 0) o «Igual». */
+export function textoCambio({ actual, anterior }) {
+  if (actual === anterior) return 'Igual'
+  if (!anterior) return 'Nuevo'
+  const p = Math.round((actual - anterior) / anterior * 1000) / 10
+  return (p > 0 ? '+' : '') + String(p).replace('.', ',') + ' %'
+}
+
+// ── Puntos de los clientes (13/12/2026) ─────────────────────────────────────
+
+/**
+ * Junta lo que devuelve la base (puntos_del_complejo, migraciones/074): por
+ * cliente y por concepto. Los canjes son puntos gastados; lo demás negativo
+ * son puntos que se quitaron porque se anuló lo que los dio.
+ */
+export function resumenDePuntos(filas = []) {
+  const esCanje = (c) => /^canje/i.test(String(c || ''))
+  const porConcepto = new Map(), porCliente = new Map()
+  let ganados = 0, quitados = 0, canjeados = 0
+  for (const f of filas) {
+    const p = Number(f.puntos) || 0, v = Number(f.veces) || 0
+    const c = porConcepto.get(f.concepto) || { concepto: f.concepto, puntos: 0, veces: 0 }
+    c.puntos += p; c.veces += v; porConcepto.set(f.concepto, c)
+    const k = porCliente.get(f.cliente) || { cliente: f.cliente, ganados: 0, quitados: 0, canjeados: 0 }
+    if (esCanje(f.concepto)) { k.canjeados += -p; canjeados += -p }
+    else if (p >= 0) { k.ganados += p; ganados += p }
+    else { k.quitados += -p; quitados += -p }
+    porCliente.set(f.cliente, k)
+  }
+  return {
+    ganados, quitados, canjeados, netos: ganados - quitados,
+    porConcepto: [...porConcepto.values()].sort((a, b) => Math.abs(b.puntos) - Math.abs(a.puntos)),
+    porCliente: [...porCliente.values()].map(k => ({ ...k, netos: k.ganados - k.quitados }))
+      .sort((a, b) => b.netos - a.netos || a.cliente.localeCompare(b.cliente)),
+  }
+}
+
 /** Junta de datos.js todo lo de un complejo y arma su reporte. */
 export function reporteDeComplejo(empresaId, filtro) {
   const id = empresaId
-  return calcularReporte({
+  const datos = {
     empresa: D.empresaPorId(id),
     canchas: D.canchasDeEmpresa(id),
     reservas: D.reservasDeEmpresa(id),
@@ -338,5 +417,11 @@ export function reporteDeComplejo(empresaId, filtro) {
     canjes: (D.CANJES || []).filter(c => D.mismo(c.empresa_id, id)),
     comentarios: D.comentariosDeEmpresa(id),
     usuarios: D.USUARIOS || [],
-  }, filtro)
+  }
+  const rep = calcularReporte(datos, filtro)
+  // El mismo complejo y la misma cancha, en el período de antes
+  const antes = periodoAnterior(filtro.desde, filtro.hasta)
+  const repAntes = calcularReporte(datos, { ...filtro, ...antes })
+  rep.comparacion = { ...antes, dias: repAntes.resumen.dias, filas: compararResumenes(rep.resumen, repAntes.resumen) }
+  return rep
 }

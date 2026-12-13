@@ -11,6 +11,7 @@
 
 import { montoBs } from './dinero'
 import { diasLegibles } from './fecha'
+import { textoCambio } from './reporteComplejo'
 
 export const ETIQUETA_ESTADO = {
   pendiente: 'Pendiente', apartada: 'Apartada (pagando)', confirmada: 'Confirmada',
@@ -53,8 +54,9 @@ const GRIS = [110, 110, 110]
 /**
  * Genera el PDF y lo descarga.
  * @param rep        el resultado de calcularReporte()
- * @param secciones  { resumen, canchas, ingresosDia, horarios, clientes, reservas,
- *                     personal, bitacora, actividades, opiniones } en true/false
+ * @param secciones  { resumen, comparacion, canchas, ingresosDia, horarios, clientes,
+ *                     reservas, torneos, actividades, personal, bitacora, opiniones,
+ *                     premios, puntos } en true/false
  * @param generadoPor el nombre del Super Admin que lo saca
  */
 export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super Admin', ahora = new Date() } = {}) {
@@ -182,6 +184,17 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
       'la inscripción de los equipos de tus torneos, si el torneo empieza en el período.')
   }
 
+  // ── Comparado con el período anterior ──
+  if (secciones.comparacion && rep.comparacion) {
+    titulo('Comparado con el período anterior')
+    nota('Del ' + fechaNumerica(rep.desde) + ' al ' + fechaNumerica(rep.hasta) + ', contra el ' +
+      fechaNumerica(rep.comparacion.desde) + ' al ' + fechaNumerica(rep.comparacion.hasta) + (rep.cancha ? ', solo ' + rep.cancha : '') + '.')
+    const valor = (f, v) => f.tipo === 'bs' ? bs(v) : f.tipo === 'h' ? num(v) : f.tipo === '%' ? num(v) + '%' : String(v)
+    tabla(['Dato', 'Este período', 'El anterior', 'Cambio'],
+      rep.comparacion.filas.map(f => [f.label, valor(f, f.actual), valor(f, f.anterior), textoCambio(f)]),
+      { tableWidth: 130, columnStyles: { 0: { fontStyle: 'bold' } } })
+  }
+
   // ── Canchas ──
   if (secciones.canchas) {
     titulo('Canchas: de la que más ingresó a la que menos')
@@ -250,12 +263,24 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
           x.origen === 'presencial' ? 'Mostrador' : 'App', x.atendidoPor || '—'].map(String)),
         { styles: { fontSize: 6.8, cellPadding: 1.1 } })
     }
-    if (rep.jornadasDeTorneo.length) {
-      subtitulo('Horas ocupadas por torneos')
-      tabla(['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado'],
-        rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
-          x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado].map(String)))
-    }
+  }
+
+  // ── Torneos: quién los organiza y cuánto dejaron ──
+  if (secciones.torneos) {
+    titulo('Torneos: quién los organiza y cuánto dejaron')
+    tabla(['De torneos', 'Cancha pagada por organizadores', 'Inscripciones de tus torneos'],
+      [[bs(r.ingresosTorneos), bs(r.cobroCanchaTorneos), bs(r.cobroInscripciones)]], { tableWidth: 150 })
+    subtitulo('Torneos en el período')
+    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso'],
+      rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
+        t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
+        t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
+        t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'].map(String)), { styles: { fontSize: 6.8, cellPadding: 1.1 } })
+    subtitulo('Horas de cancha que ocuparon')
+    tabla(['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado'],
+      rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
+        x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado].map(String)),
+      { styles: { fontSize: 6.8, cellPadding: 1.1 } })
   }
 
   // ── Personal ──
@@ -276,15 +301,9 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
       { styles: { fontSize: 6.8, cellPadding: 1.1 }, columnStyles: { 4: { cellWidth: 70 } } })
   }
 
-  // ── Torneos, entrenamientos y partidos ──
+  // ── Entrenamientos y partidos abiertos ──
   if (secciones.actividades) {
-    titulo('Torneos, entrenamientos y partidos')
-    subtitulo('Torneos en el período')
-    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso'],
-      rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-        t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
-        t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
-        t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'].map(String)), { styles: { fontSize: 6.8, cellPadding: 1.1 } })
+    titulo('Entrenamientos y partidos abiertos')
     subtitulo('Entrenamientos fijos')
     tabla(['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Cupo', 'Precio'],
       rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
@@ -296,9 +315,9 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
       { columnStyles: { 6: { cellWidth: 60 } } })
   }
 
-  // ── Reseñas y premios ──
+  // ── Reseñas y comentarios ──
   if (secciones.opiniones) {
-    titulo('Reseñas y premios canjeados')
+    titulo('Reseñas y comentarios')
     subtitulo('Reseñas del período' + (r.calificacionPeriodo == null ? '' : ' · promedio ' + num(r.calificacionPeriodo) + ' de 5'))
     tabla(['Fecha', 'Cliente', 'Estrellas', 'Lo que escribió', 'Respuestas'],
       rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, c.estrellas + ' de 5',
@@ -308,10 +327,33 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
     tabla(['Fecha', 'Hora', 'Quién', 'Qué escribió', 'Dónde'],
       rep.comentarios.map(c => [fechaNumerica(c.fechaISO), c.hora, c.autor, c.texto + (c.editado ? ' (editado)' : ''), c.sobre].map(String)),
       { columnStyles: { 3: { cellWidth: 80 } } })
-    subtitulo('Premios canjeados')
+  }
+
+  // ── Premios canjeados ──
+  if (secciones.premios) {
+    titulo('Premios canjeados')
     tabla(['Fecha', 'Cliente', 'Premio', 'Puntos', 'Código', 'Estado', 'Entregó'],
       rep.canjes.map(c => [fechaNumerica(c.fechaISO), c.cliente, c.recompensa, c.puntos, c.codigo, c.estado,
         c.entregadoPor || '—'].map(String)))
+  }
+
+  // ── Puntos de los clientes ──
+  if (secciones.puntos && rep.puntos) {
+    titulo('Puntos de los clientes')
+    const P = rep.puntos
+    if (P.estado === 'error') nota('No se pudieron leer los puntos al armar el reporte.')
+    else {
+      tabla(['Se ganaron', 'Quitados al anular', 'Gastados en premios'],
+        [[num(P.ganados), num(P.quitados), num(P.canjeados)]], { tableWidth: 130 })
+      subtitulo('Por qué se dieron')
+      tabla(['Concepto', 'Veces', 'Puntos'],
+        P.porConcepto.map(c => [c.concepto, String(c.veces), (c.puntos > 0 ? '+' : '') + c.puntos]), { tableWidth: 130 })
+      subtitulo('Por cliente')
+      tabla(['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios', 'Le quedan de aquí'],
+        P.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados, k.netos - k.canjeados].map(String)))
+      nota('Son los puntos que dio este complejo en el período (reservas, partidos, torneos y reseñas) y los que se gastaron ' +
+        'en sus premios. Los de todo el complejo, aunque se elija una sola cancha.')
+    }
   }
 
   titulo('Lo que el sistema no registra')
