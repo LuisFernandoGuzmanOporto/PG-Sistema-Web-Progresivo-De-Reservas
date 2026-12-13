@@ -499,6 +499,7 @@ async function traerYLlenar() {
       const s = r.torneo_id && solicitudPorTorneo.get(r.torneo_id)
       if (!s || !(Number(s.costo_total) > 0)) continue
       r.pagaElCliente = true
+      r.pagoDelTorneo = Number(s.costo_total)   // un solo pago por todas sus horas
       r.comprobante = r.comprobante || s.comprobante_url || null
     }
 

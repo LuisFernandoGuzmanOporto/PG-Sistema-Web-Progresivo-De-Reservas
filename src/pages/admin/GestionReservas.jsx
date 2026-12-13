@@ -289,14 +289,22 @@ export function GestionReservas() {
             <div className="modal-header">
               <div>
                 <h2 className="modal-title">Comprobante de pago</h2>
-                <p style={{ color: '#666', fontSize: '0.8rem' }}>{comprobante.nro} · {comprobante.cliente}</p>
+                <p style={{ color: '#a3a3a3', fontSize: '0.8rem' }}>{comprobante.nro} · {comprobante.torneo || comprobante.cliente}</p>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => setComprob(null)}>✕</button>
             </div>
             <VisorComprobante ruta={comprobante.comprobante} />
             <div style={{ textAlign: 'center', marginBottom: 14 }}>
-              <p style={{ fontSize: '0.72rem', color: '#666' }}>El cliente dice haber pagado</p>
-              <p style={{ color: '#f59e0b', fontFamily: 'Bebas Neue', fontSize: '1.6rem' }}>Bs. {montoBs(comprobante.monto)}</p>
+              {/* El organizador de un torneo paga una sola vez por todas sus horas */}
+              <p style={{ fontSize: '0.72rem', color: '#a3a3a3' }}>
+                {comprobante.pagaElCliente ? 'El organizador pagó la cancha de todo el torneo' : 'El cliente dice haber pagado'}
+              </p>
+              <p style={{ color: '#f59e0b', fontFamily: 'Bebas Neue', fontSize: '1.6rem' }}>
+                Bs. {montoBs(comprobante.pagaElCliente ? comprobante.pagoDelTorneo : comprobante.monto)}
+              </p>
+              {comprobante.pagaElCliente && (
+                <p style={{ fontSize: '0.72rem', color: '#a3a3a3' }}>De eso, esta jornada: Bs. {montoBs(comprobante.monto)}</p>
+              )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
               {[

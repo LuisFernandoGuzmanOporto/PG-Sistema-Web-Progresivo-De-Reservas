@@ -125,12 +125,17 @@ export default function ReservasGlobales() {
             <div className="modal-header">
               <div>
                 <h2 className="modal-title">Comprobante de pago</h2>
-                <p style={{ color: '#666', fontSize: '0.8rem' }}>{comprobante.nro} · {comprobante.cliente} · {nombreDeComplejo(comprobante.empresa_id)}</p>
+                <p style={{ color: '#666', fontSize: '0.8rem' }}>{comprobante.nro} · {comprobante.torneo || comprobante.cliente} · {nombreDeComplejo(comprobante.empresa_id)}</p>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => setComprobante(null)}>✕</button>
             </div>
             <VisorComprobante ruta={comprobante.comprobante} />
-            <p style={{ textAlign: 'center', color: '#f59e0b', fontFamily: 'Bebas Neue', fontSize: '1.5rem' }}>Bs. {montoBs(comprobante.monto)}</p>
+            <p style={{ textAlign: 'center', color: '#f59e0b', fontFamily: 'Bebas Neue', fontSize: '1.5rem' }}>Bs. {montoBs(comprobante.pagaElCliente ? comprobante.pagoDelTorneo : comprobante.monto)}</p>
+            {comprobante.pagaElCliente && (
+              <p style={{ textAlign: 'center', color: '#a3a3a3', fontSize: '0.75rem' }}>
+                Lo pagó el organizador por todas las horas del torneo; esta jornada: Bs. {montoBs(comprobante.monto)}
+              </p>
+            )}
           </div>
         </div>
       )}
