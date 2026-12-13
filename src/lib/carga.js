@@ -491,6 +491,17 @@ async function traerYLlenar() {
     // ── Torneos: equipos, jugadores, partidos y eventos ──────────────────
     const solicitudPorTorneo = new Map((solicitudes.data || []).map(s => [s.torneo_id, s]))
 
+    // Las horas del torneo de un CLIENTE sí se cobran: el organizador le paga
+    // la cancha al complejo con su comprobante (migraciones/050). Se marcan
+    // para que en Reservas tengan monto y comprobante, y sumen en los
+    // ingresos. Las de un torneo del propio complejo siguen sin cobrarse.
+    for (const r of D.RESERVAS_EMPRESA) {
+      const s = r.torneo_id && solicitudPorTorneo.get(r.torneo_id)
+      if (!s || !(Number(s.costo_total) > 0)) continue
+      r.pagaElCliente = true
+      r.comprobante = r.comprobante || s.comprobante_url || null
+    }
+
     // Quien no organiza el torneo ni trabaja en el complejo no puede leer la
     // solicitud de cancha (RLS). Sin ella, el torneo de un cliente se veia
     // siempre «esperando la aprobacion» y nadie se podia inscribir. La base
@@ -735,7 +746,8 @@ function calcularEstadisticas() {
 
   for (const e of D.EMPRESAS) {
     const delMes      = D.RESERVAS_EMPRESA.filter(r => r.empresa_id === e.id && (r.fechaISO || '').startsWith(mes))
-    const reservas    = delMes.filter(r => r.origen !== 'torneo')
+    // Las horas de torneo no se cobran, salvo las del torneo de un cliente
+    const reservas    = delMes.filter(r => r.origen !== 'torneo' || r.pagaElCliente)
     const confirmadas = reservas.filter(r => r.estado === 'confirmada')
 
     const porDia = DIAS.map(d => ({ dia: d, reservas: 0 }))
@@ -777,7 +789,7 @@ function calcularEstadisticas() {
       ocupacion: capacidad ? Math.min(100, Math.round((horasVendidas / capacidad) * 1000) / 10) : 0,
       ingresoMes: confirmadas.reduce((a, r) => a + (Number(r.monto) || 0), 0),
       // Jornadas de torneo: ocupan la cancha pero no se cobran
-      horasDeTorneo: delMes.filter(r => r.origen === 'torneo' && D.ocupaLaCancha(r)).length,
+      horasDeTorneo: delMes.filter(r => r.origen === 'torneo' && !r.pagaElCliente && D.ocupaLaCancha(r)).length,
       porDia, porHora,
       porCancha: porCancha.sort((a, b) => b.horas - a.horas),
       noShow: confirmadas.filter(r => r.asistencia === 'ausente').length,

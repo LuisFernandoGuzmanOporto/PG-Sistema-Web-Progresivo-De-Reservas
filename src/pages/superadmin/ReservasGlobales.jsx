@@ -94,7 +94,7 @@ export default function ReservasGlobales() {
                     <td style={{ color: '#888', fontSize: '0.85rem' }}>{r.cancha}</td>
                     <td style={{ color: '#888', fontSize: '0.85rem' }}>{r.fecha}</td>
                     <td style={{ color: '#00BCD4', fontSize: '0.85rem' }}>{r.horaInicio}-{r.horaFin}</td>
-                    <td style={{ color: r.torneo ? '#555' : '#f59e0b', fontWeight: 700 }}>{r.torneo ? '—' : 'Bs. ' + montoBs(r.monto)}</td>
+                    <td style={{ color: r.torneo && !r.pagaElCliente ? '#555' : '#f59e0b', fontWeight: 700 }}>{r.torneo && !r.pagaElCliente ? '—' : 'Bs. ' + montoBs(r.monto)}</td>
                     <td>
                       {r.comprobante
                         ? <button className="btn btn-ghost btn-sm" onClick={() => setComprobante(r)}>📎 Ver</button>

@@ -217,8 +217,14 @@ export function GestionReservas() {
                     <td style={{ color: '#888', fontSize: '0.85rem' }}>{r.horaInicio}-{r.horaFin}</td>
                     {/* La hora de torneo no se cobra: poner un monto ahi hacia
                         pensar que era plata cobrada */}
-                    <td style={{ color: r.torneo ? '#555' : '#f59e0b', fontWeight: 700 }}>
-                      {r.torneo ? '—' : 'Bs. ' + montoBs(r.monto)}
+                    <td style={{ color: r.torneo && !r.pagaElCliente ? '#555' : '#f59e0b', fontWeight: 700 }}>
+                      {r.torneo && !r.pagaElCliente ? '—' : 'Bs. ' + montoBs(r.monto)}
+                      {/* El torneo de un cliente sí paga la cancha */}
+                      {r.pagaElCliente && (
+                        <p style={{ color: '#a3a3a3', fontSize: '0.66rem', fontWeight: 600, marginTop: 2 }}>
+                          lo pagó el organizador
+                        </p>
+                      )}
                       {/* Sin esto el complejo veia una reserva mas barata que
                           las demas y no sabia por que */}
                       {r.codigoDescuento && (

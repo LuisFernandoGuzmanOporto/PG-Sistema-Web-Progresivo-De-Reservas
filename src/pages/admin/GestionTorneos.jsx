@@ -116,9 +116,11 @@ export default function GestionTorneos() {
   // puede jugar. Antes contaba y seguía ofreciendo «Aprobar la cancha».
   const vencida = (t) => (t.solicitud?.estado || 'pendiente') === 'pendiente' && yaTermino(t)
   const pendientes = solicitudes.filter(s => s.solicitud?.estado === 'pendiente' && !vencida(s))
-  // Las que esperan respuesta van primero
+  // Las que esperan respuesta van primero; después, la más reciente arriba
+  // (la que se acababa de aprobar se iba al final, debajo de las de noviembre)
   const solicitudesEnOrden = [...solicitudes].sort((a, b) =>
-    (pendientes.includes(b) ? 1 : 0) - (pendientes.includes(a) ? 1 : 0))
+    ((pendientes.includes(b) ? 1 : 0) - (pendientes.includes(a) ? 1 : 0)) ||
+    String(b.creadoEl || '').localeCompare(String(a.creadoEl || '')))
 
   // ── Formulario de torneo propio del complejo ──────────────────────────
   const EMOJI = { 'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓' }
