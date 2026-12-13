@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import IconoDeporte from '../components/IconoDeporte'
 
 
 const FEATURES = [
@@ -36,7 +37,7 @@ const FEATURES = [
 
 // Los deportes que el sistema maneja hoy. Si se agrega uno nuevo,
 // se agrega aqui y en las canchas de datos.js.
-const SPORTS = ['⚽ Fútbol', '🎾 Wally', '🏓 Pádel', '🏀 Básquetbol', '🏐 Voleibol', '🎾 Tenis']
+const SPORTS = ['Fútbol', 'Wally', 'Pádel', 'Básquetbol', 'Voleibol', 'Tenis']
 
 // ── «Así se ve»: tres pantallas dibujadas con datos de ejemplo ──────────────
 // La portada es pública: una captura real mostraría nombres y reservas de
@@ -159,7 +160,9 @@ export default function LandingPage() {
       </nav>
 
       {/* HERO */}
-      <section className="hero-bg" style={{ paddingTop: 140, paddingBottom: 100, minHeight: '92vh', display: 'flex', alignItems: 'center' }}>
+      {/* Lo de arriba entra en la primera pantalla también en una laptop con
+          barra de favoritos: el título se achica según el alto de la ventana */}
+      <section className="hero-bg" style={{ paddingTop: 'clamp(84px, 14vh, 104px)', paddingBottom: 64, minHeight: '92vh', display: 'flex', alignItems: 'center' }}>
         <div className="container portada-hero-grid" style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'center' }}>
           <div style={{ animation: 'fadeIn 0.7s ease' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 100, padding: '6px 16px', marginBottom: 24 }}>
@@ -167,13 +170,13 @@ export default function LandingPage() {
               <span style={{ fontSize: '0.8rem', color: '#00BCD4', fontWeight: 600 }}>Cochabamba, Bolivia</span>
             </div>
 
-            <h1 className="display-xl" style={{ color: '#f5f5f5', marginBottom: 8, fontFamily: 'Bebas Neue, sans-serif', lineHeight: 0.9 }}>
+            <h1 className="display-xl portada-titulo" style={{ color: '#f5f5f5', marginBottom: 8, fontFamily: 'Bebas Neue, sans-serif', lineHeight: 0.9 }}>
               EL DEPORTE
             </h1>
-            <h1 className="display-xl gradient-text" style={{ marginBottom: 8, lineHeight: 0.9 }}>
+            <h1 className="display-xl portada-titulo gradient-text" style={{ marginBottom: 8, lineHeight: 0.9 }}>
               EN TUS
             </h1>
-            <h1 className="display-xl" style={{ color: '#f5f5f5', marginBottom: 24, lineHeight: 0.9 }}>
+            <h1 className="display-xl portada-titulo" style={{ color: '#f5f5f5', marginBottom: 24, lineHeight: 0.9 }}>
               MANOS
             </h1>
 
@@ -193,13 +196,7 @@ export default function LandingPage() {
               </button>
             </div>
 
-            <div className="portada-deportes" style={{ marginTop: 32 }} aria-label="Deportes">
-              {SPORTS.map(sport => (
-                <span key={sport}><span style={{ fontSize: '1.15rem' }}>{sport.split(' ')[0]}</span>{sport.split(' ')[1]}</span>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: 32, marginTop: 28, minHeight: 58 }}>
+            <div style={{ display: 'flex', gap: 32, marginTop: 30, minHeight: 58 }}>
               {(cifras || []).map(([n, l]) => (
                 <div key={l}>
                   <div style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', color: '#f5f5f5' }}>{n}</div>
@@ -213,6 +210,24 @@ export default function LandingPage() {
               hacían nada. Los deportes pasaron abajo, en una fila. */}
           <div className="portada-hero-telefono" style={{ animation: 'fadeIn 0.9s ease' }}>
             <div className="telefono"><PantallaCalendario /></div>
+          </div>
+        </div>
+      </section>
+
+      {/* DEPORTES: una franja propia, ordenada (en la portada quedaban 4 y 2,
+          desparejos, y empujaban las cifras fuera de la pantalla) */}
+      <section style={{ padding: '36px 0', background: '#0c0c0c', borderTop: '1px solid #1c1c1c', borderBottom: '1px solid #1c1c1c' }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+          <p style={{ textAlign: 'center', color: '#a3a3a3', fontSize: '0.8rem', fontWeight: 600, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 20 }}>
+            Seis deportes en un solo lugar
+          </p>
+          <div className="portada-deportes" aria-label="Deportes">
+            {SPORTS.map(d => (
+              <div key={d}>
+                <IconoDeporte deporte={d} tamano={36} />
+                <span>{d}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>

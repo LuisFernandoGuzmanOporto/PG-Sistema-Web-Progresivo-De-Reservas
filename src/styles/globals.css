@@ -806,12 +806,25 @@ img, video { max-width: 100%; }
   padding: 7px 10px; border-radius: 9px; background: #1c1c1c; border: 1px solid #262626; }
 .portada-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .portada-celulares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; }
-.portada-deportes { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Los seis deportes: seis columnas iguales en la computadora, tres en la
+   tableta y el celular (nunca 4 + 2) */
+.portada-deportes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
 .solo-celular { display: none; }
+/* El título de la portada: también según el alto de la ventana, para que con
+   barras de favoritos no empuje las cifras fuera de la primera pantalla */
+.portada-titulo { font-size: min(clamp(3rem, 8vw, 7rem), 10.5vh) !important; }
+/* El celular de arriba también se achica en pantallas bajas */
+.portada-hero-telefono .telefono { width: min(250px, 34vh); }
 .portada-deportes > * {
-  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 100px;
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-  color: #d4d4d4; font-size: 0.86rem; font-weight: 500;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 18px 8px; border-radius: 16px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  color: #e5e5e5; font-size: 0.9rem; font-weight: 600; text-align: center;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.portada-deportes > *:hover { border-color: rgba(0,188,212,0.35); transform: translateY(-2px); }
+@media (max-width: 760px) {
+  .portada-deportes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }
 @media (max-width: 900px) {
   /* Los tres celulares en una fila que se desliza de costado: uno debajo del
@@ -828,9 +841,7 @@ img, video { max-width: 100%; }
   .portada-hero-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 560px) {
-  /* Los deportes de a tres por fila, no uno debajo del otro */
-  .portada-deportes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .portada-deportes > * { justify-content: center; flex-direction: column; gap: 2px; padding: 8px 4px; border-radius: 12px; font-size: 0.74rem; }
+  .portada-deportes > * { padding: 14px 4px; gap: 8px; font-size: 0.8rem; }
   /* Las tarjetas de la portada, más cortas: el detalle ya lo cuentan los celulares */
   .portada-tarjeta ul { display: none !important; }
   .portada-tarjeta { padding: 20px !important; }
