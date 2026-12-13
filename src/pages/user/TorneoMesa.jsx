@@ -9,7 +9,8 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
          partidoTercerPuesto, campeonDelTorneo, resultadosDeLlave, marcadorPorSets, setsGanados,
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
          tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo,
-         instanteBolivia } from '../../lib/torneo'
+         instanteBolivia, etiquetaMinuto, tramoDelBasquet, nombreTramo, inicioDelTramoSiguiente,
+         MINUTOS_CUARTO, MINUTOS_PRORROGA, CUARTOS } from '../../lib/torneo'
 import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
@@ -29,7 +30,8 @@ const Dorsal = ({ n, color = '#8B0000' }) => (
 
 const DEPORTE_CONFIG = {
   'Futbol':     { metricaLabel: 'Goles',  metricaIcon: 'GOL', tieneMinuto: true,  tieneAmarillas: true,  tieneRojas: true  },
-  'Basquetbol': { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
+  // Por tiempo, en cuartos de 10 (FIBA), y canastas de 1, 2 o 3 puntos
+  'Basquetbol': { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: true, porCuartos: true, valores: [1, 2, 3], tieneAmarillas: false, tieneRojas: false },
   // Cada «+» es un punto: los sets se cuentan solos a partir de los puntos
   // (antes decía «Sets» y en la mesa parecía que se cargaba el set entero).
   // Sin tarjetas: en vóley la amarilla es solo una advertencia dentro del
@@ -329,7 +331,7 @@ export default function TorneoMesa() {
   const registrarAccion = (desc) =>
     setUltimaAccion({ texto: desc, tiempo: new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })
 
-  const abrirModalJugador = (tipo, equipoId, campoMetrica) => {
+  const abrirModalJugador = (tipo, equipoId, campoMetrica, valor = 1) => {
     const eq = EQUIPOS_MOCK[equipoId]
     if (!eq) return
 
@@ -370,7 +372,7 @@ export default function TorneoMesa() {
       .filter(j => j.amarillas > 0 && (j.amarillas + 1) % AMARILLAS_PARA_SUSPENDER === 0)
 
     setModalJugador({
-      tipo, equipoId, campoMetrica, jugadores, equipoNombre: eq.nombre, expulsados, conUnaAmarillaHoy,
+      tipo, equipoId, campoMetrica, valor, jugadores, equipoNombre: eq.nombre, expulsados, conUnaAmarillaHoy,
       suspendidos: eq.jugadores
         .filter(j => idsSuspendidos.includes(String(j.id)))
         .map(j => ({ ...j, motivo: motivoDe[String(j.id)] })),
@@ -381,23 +383,27 @@ export default function TorneoMesa() {
   const confirmarJugador = async (jugador) => {
     if (!modalJugador || !partido) return
     const { tipo, equipoId, campoMetrica } = modalJugador
+    // Una canasta de 2 o de 3 son 2 o 3 puntos: un evento por punto, así la
+    // tabla de anotadores y los parciales por cuarto suman bien
+    const n = tipo === 'gol' ? Math.max(1, Number(modalJugador.valor) || 1) : 1
     const p = partido
     const esEq1 = equipoId === p.equipo1_id
     // El minuto del reloj en el momento en que se carga
     const minuto = minutoDelPartido(p, Date.now())
+    const nuevo = (x) => ({
+      tipo,
+      jugador_id: jugador.id,
+      jugador: jugador.nombre,
+      dorsal: jugador.dorsal,
+      equipo_id: equipoId,
+      equipo: esEq1 ? x.equipo1 : x.equipo2,
+      minuto,
+    })
 
     actualizarPartido(p.id, x => ({
             ...x,
-            [campoMetrica]: Math.max(0, (x[campoMetrica] || 0) + 1),
-            eventos: [...(x.eventos || []), {
-              tipo,
-              jugador_id: jugador.id,
-              jugador: jugador.nombre,
-              dorsal: jugador.dorsal,
-              equipo_id: equipoId,
-              equipo: esEq1 ? x.equipo1 : x.equipo2,
-              minuto,
-            }],
+            [campoMetrica]: Math.max(0, (x[campoMetrica] || 0) + n),
+            eventos: [...(x.eventos || []), ...Array.from({ length: n }, () => nuevo(x))],
     }))
 
     // Vale igual para grupos que para la llave: si es de la llave y todavia no
@@ -408,17 +414,26 @@ export default function TorneoMesa() {
       // Se guarda el id que devuelve la base: es lo que permite deshacer el
       // gol despues. Sin el, corregir el marcador dejaba el gol anotado y el
       // jugador quedaba con un gol fantasma en la tabla de goleadores.
-      guardarEventoPartido({
-        partidoId: filaId, equipoId, jugadorEquipoId: jugador.id, tipo, minuto,
-      }).then(res => {
-        if (!res.evento) return
-        actualizarPartido(p.id, x => ({
-          ...x,
-          eventos: (x.eventos || []).map(ev =>
-            ev.jugador_id === jugador.id && ev.tipo === tipo && ev.minuto === minuto && !ev.id
-              ? { ...ev, id: res.evento.id } : ev),
-        }))
-      })
+      for (let k = 0; k < n; k++) {
+        const res = await guardarEventoPartido({
+          partidoId: filaId, equipoId, jugadorEquipoId: jugador.id, tipo, minuto,
+        })
+        if (!res.evento) continue
+        // Le pone el id al primero de los suyos que todavía no lo tiene
+        actualizarPartido(p.id, x => {
+          let puesto = false
+          return {
+            ...x,
+            eventos: (x.eventos || []).map(ev => {
+              if (!puesto && ev.jugador_id === jugador.id && ev.tipo === tipo && ev.minuto === minuto && !ev.id) {
+                puesto = true
+                return { ...ev, id: res.evento.id }
+              }
+              return ev
+            }),
+          }
+        })
+      }
       // El marcador se guarda aparte del evento: la tabla de posiciones se arma
       // con el, sin tener que recorrer todos los eventos.
       //
@@ -427,7 +442,7 @@ export default function TorneoMesa() {
       // pasaba en los partidos de la llave— cada gol volvia a escribir el
       // mismo valor. Ahora se lee la fila y se acomoda la pantalla al
       // resultado, no al reves.
-      const r = await sumarAlMarcador(filaId, campoMetrica, +1)
+      const r = await sumarAlMarcador(filaId, campoMetrica, +n)
       if (r.error) registrarAccion('No se guardó el marcador. ' + r.error)
       else actualizarPartido(p.id, x => ({ ...x, [campoMetrica]: r.valor }))
     }
@@ -436,7 +451,8 @@ export default function TorneoMesa() {
     // no hay minuto que mostrar.
     const tipoLabel = tipo === 'gol' ? ({ Goles: 'Gol', Juegos: 'Juego' }[config.metricaLabel] || 'Punto')
       : tipo === 'amarilla' ? 'Amarilla' : 'Roja'
-    registrarAccion(etiquetaJugador(jugador) + ' - ' + tipoLabel + (config.tieneMinuto ? ' ' + minuto + "'" : ''))
+    registrarAccion(etiquetaJugador(jugador) + ' - ' + (n > 1 ? '+' + n + ' ' : '') + tipoLabel
+      + (config.tieneMinuto ? ' ' + etiquetaMinuto(TORNEO?.deporte, minuto) : ''))
     setModalJugador(null)
   }
 
@@ -511,7 +527,12 @@ export default function TorneoMesa() {
     const cambios = {
       tiempoExtra: numero,
       descansoHasta: descansoElegido > 0 ? hasta : null,
-      ...(config.tieneMinuto ? { minuto: minutoDelPartido(partido, Date.now()), relojDesde: hasta } : {}),
+      ...(config.tieneMinuto ? {
+        // En básquet cada prórroga empieza en su minuto (40, 45, 50...), aunque
+        // el reloj de la mesa se haya adelantado o atrasado
+        minuto: config.porCuartos ? CUARTOS * MINUTOS_CUARTO + (numero - 1) * MINUTOS_PRORROGA
+          : minutoDelPartido(partido, Date.now()),
+        relojDesde: hasta } : {}),
     }
     const filaId = await filaEnLaBase(partido)
     if (filaId) await guardarPartidoTorneo(filaId, cambios)
@@ -549,6 +570,24 @@ export default function TorneoMesa() {
     const cambios = { minuto, ...(relojCorriendo(partido, ya) ? { relojDesde: new Date(ya).toISOString() } : {}) }
     actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
     setAhora(ya)
+    const filaId = await filaEnLaBase(partido)
+    if (filaId) await guardarPartidoTorneo(filaId, cambios)
+  }
+
+  /**
+   * Básquet: terminó el cuarto. El reloj de la mesa corre con el tiempo de
+   * verdad y en básquet se para en cada falta, así que al terminar un cuarto
+   * se lo pone al comienzo del siguiente y queda en pausa hasta que se largue.
+   */
+  const finDelCuarto = async () => {
+    if (!partido) return
+    const ya = Date.now()
+    const actual = tramoDelBasquet(minutoDelPartido(partido, ya))
+    const cambios = { minuto: inicioDelTramoSiguiente(minutoDelPartido(partido, ya)), relojDesde: null }
+    actualizarPartido(partidoSeleccionado, p => ({ ...p, ...cambios }))
+    setAhora(ya)
+    registrarAccion('Terminó el ' + (actual.cuarto ? actual.cuarto + 'º cuarto' : 'la prórroga') +
+      ` (${partido.g1}-${partido.g2}). Descanso: larga el reloj para seguir.`)
     const filaId = await filaEnLaBase(partido)
     if (filaId) await guardarPartidoTorneo(filaId, cambios)
   }
@@ -859,9 +898,16 @@ export default function TorneoMesa() {
                         </button>
                         <button onClick={() => cambiarMinuto(-1)} aria-label="Restar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>−</button>
                         <span style={{ fontFamily: 'Bebas Neue', fontSize: '1.1rem', color: corriendo ? '#ef4444' : '#888', minWidth: 52, textAlign: 'center' }}
-                          title={corriendo ? 'El reloj está corriendo' : 'Reloj en pausa'}>{minutoActual}&apos;{!corriendo && !enDescanso ? ' ⏸' : ''}</span>
+                          title={corriendo ? 'El reloj está corriendo' : 'Reloj en pausa'}>{etiquetaMinuto(TORNEO?.deporte, minutoActual)}{!corriendo && !enDescanso ? ' ⏸' : ''}</span>
                         <button onClick={() => cambiarMinuto(1)} aria-label="Sumar un minuto" style={{ width: 26, height: 26, borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700 }}>+</button>
                         <button onClick={() => cambiarMinuto(5)} aria-label="Sumar cinco minutos" style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid #333', background: '#222', color: '#aaa', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem' }}>+5</button>
+                        {config.porCuartos && (
+                          <button onClick={finDelCuarto} aria-label="Terminó el cuarto"
+                            title="Pone el reloj al comienzo del cuarto siguiente, en pausa"
+                            style={{ height: 26, padding: '0 8px', borderRadius: 8, border: '1px solid rgba(0,188,212,0.4)', background: 'rgba(0,188,212,0.1)', color: '#00BCD4', cursor: 'pointer', fontWeight: 700, fontSize: '0.72rem', fontFamily: 'Outfit' }}>
+                            ⏭ Fin del {tramoDelBasquet(minutoActual).cuarto ? 'cuarto' : 'tramo'}
+                          </button>
+                        )}
                       </span>
                     )}
                   </div>
@@ -902,6 +948,12 @@ export default function TorneoMesa() {
                         </span>
                       )}
                     </div>
+                    {/* Terminó un set y el siguiente no empezó: descanso */}
+                    {!ms.ganador && ms.sets.length > 0 && ms.actual.a === 0 && ms.actual.b === 0 && partido.estado === 'en_vivo' && (
+                      <p style={{ fontSize: '0.8rem', color: '#f59e0b', fontWeight: 700, marginTop: 8 }}>
+                        ☕ Terminó el set {ms.sets.length} ({ms.sets[ms.sets.length - 1].a}-{ms.sets[ms.sets.length - 1].b}). Descanso: el set {ms.setEnJuego} empieza con el primer punto que cargues.
+                      </p>
+                    )}
                     {ms.sets.length > 0 && (
                       <p style={{ fontSize: '0.74rem', color: '#666', marginTop: 6 }}>
                         {ms.sets.map((x, i) => 'Set ' + (i + 1) + ': ' + x.a + '-' + x.b + (x.tieBreak ? ' (tie-break)' : '')).join(' · ')}
@@ -972,6 +1024,19 @@ export default function TorneoMesa() {
                               fontSize: '1.3rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
                             }}>+</button>
                           </div>
+                          {/* Básquet: tiro libre, doble o triple de un toque */}
+                          {config.valores && (
+                            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 10 }}>
+                              {config.valores.filter(v => v > 1).map(v => (
+                                <button key={v} onClick={() => abrirModalJugador('gol', equipoId, campo, v)}
+                                  aria-label={'Sumar ' + v + ' puntos a ' + nombre}
+                                  style={{ padding: '5px 12px', borderRadius: 20, border: '1px solid rgba(34,197,94,0.35)',
+                                    background: 'rgba(34,197,94,0.1)', color: '#22c55e', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
+                                  +{v}{v === 3 ? ' triple' : ''}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           <p style={{ fontSize: '0.68rem', color: '#555', marginBottom: 10 }}>{config.metricaLabel}</p>
 
                           {config.tieneAmarillas && (
@@ -1011,7 +1076,7 @@ export default function TorneoMesa() {
                               </div>
                               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                                 <span style={{ fontSize: '0.7rem', color: '#555' }}>{ev.equipo}</span>
-                                {config.tieneMinuto && ev.minuto != null && <span style={{ fontSize: '0.7rem', color: '#ef4444', marginLeft: 8 }}>{ev.minuto}&apos;</span>}
+                                {config.tieneMinuto && ev.minuto != null && <span style={{ fontSize: '0.7rem', color: '#ef4444', marginLeft: 8 }}>{etiquetaMinuto(TORNEO?.deporte, ev.minuto)}</span>}
                               </div>
                             </div>
                           )
@@ -1085,7 +1150,9 @@ export default function TorneoMesa() {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
             <div className="modal-header">
               <h2 className="modal-title">
-                {modalJugador.tipo === 'gol' ? (config.metricaLabel === 'Goles' ? '¿Quién marcó?' : config.metricaLabel === 'Juegos' ? '¿Quién ganó el juego?' : '¿Quién anotó el punto?') : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
+                {modalJugador.tipo === 'gol' ? (config.metricaLabel === 'Goles' ? '¿Quién marcó?' : config.metricaLabel === 'Juegos' ? '¿Quién ganó el juego?'
+                  : config.valores ? (modalJugador.valor > 1 ? `¿Quién hizo el ${modalJugador.valor === 3 ? 'triple' : 'doble'} (+${modalJugador.valor})?` : '¿Quién anotó? (+1)')
+                  : '¿Quién anotó el punto?') : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
               </h2>
               <button className="btn btn-ghost btn-sm" onClick={() => setModalJugador(null)}>X</button>
             </div>

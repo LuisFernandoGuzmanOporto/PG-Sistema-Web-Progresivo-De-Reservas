@@ -720,7 +720,8 @@ export const etiquetaJugador = (j) =>
 // (TorneoMesa, DEPORTE_CONFIG).
 const PRESENTACION = {
   'Futbol':     { icono: '⚽', anotacion: 'Gol',   anotaciones: 'Goles',  ranking: 'Goleadores', tieneMinuto: true,  tieneAmarillas: true,  tieneRojas: true  },
-  'Basquetbol': { icono: '🏀', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Anotadores', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
+  // El básquet se juega por tiempo (FIBA: 4 cuartos de 10 min; prórrogas de 5)
+  'Basquetbol': { icono: '🏀', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Anotadores', tieneMinuto: true, porCuartos: true, tieneAmarillas: false, tieneRojas: false },
   // Cada anotación de la mesa es un punto (los sets salen de los puntos), y
   // sin tarjetas: la amarilla del vóley no suspende. Decía «Set» en cada punto.
   'Voleibol':   { icono: '🏐', anotacion: 'Punto', anotaciones: 'Puntos', ranking: 'Destacados', tieneMinuto: false, tieneAmarillas: false, tieneRojas: false },
@@ -925,6 +926,63 @@ export function minutoDelPartido(p, ahora = Date.now()) {
 }
 
 /** Si el reloj está corriendo en este momento (no en pausa ni en el descanso). */
+// ── El básquet, por cuartos (FIBA) ──────────────────────────────────────────
+// El reloj de la mesa cuenta minutos corridos (0 a 40); cada 10 es un cuarto
+// y después vienen prórrogas de 5. Pedido de Fernando (13/12/2026): el básquet
+// se juega por tiempo y cada canasta tiene que decir en qué cuarto fue.
+export const MINUTOS_CUARTO = 10
+export const MINUTOS_PRORROGA = 5
+export const CUARTOS = 4
+
+/** En qué tramo va un minuto: { cuarto: 1..4 } o { prorroga: 1, 2... } y el minuto dentro del tramo. */
+export function tramoDelBasquet(minuto) {
+  const m = Math.max(0, Number(minuto) || 0)
+  const regular = CUARTOS * MINUTOS_CUARTO
+  if (m < regular) return { cuarto: Math.floor(m / MINUTOS_CUARTO) + 1, dentro: m % MINUTOS_CUARTO }
+  const extra = m - regular
+  return { prorroga: Math.floor(extra / MINUTOS_PRORROGA) + 1, dentro: extra % MINUTOS_PRORROGA }
+}
+
+/** Nombre corto del tramo: «1º C», «4º C», «Prórroga», «Prórroga 2». */
+export function nombreTramo(t) {
+  if (t.cuarto) return t.cuarto + 'º C'
+  return 'Prórroga' + (t.prorroga > 1 ? ' ' + t.prorroga : '')
+}
+
+/** El minuto como se dice en cada deporte: «35'» en fútbol, «2º C · 3'» en básquet. */
+export function etiquetaMinuto(deporte, minuto) {
+  if (minuto == null) return ''
+  if (presentacionDeporte(deporte).porCuartos) {
+    const t = tramoDelBasquet(minuto)
+    return nombreTramo(t) + ' · ' + t.dentro + "'"
+  }
+  return minuto + "'"
+}
+
+/** El minuto en que empieza el tramo siguiente (para «Fin del cuarto»). */
+export function inicioDelTramoSiguiente(minuto) {
+  const t = tramoDelBasquet(minuto)
+  if (t.cuarto) return t.cuarto * MINUTOS_CUARTO
+  return CUARTOS * MINUTOS_CUARTO + t.prorroga * MINUTOS_PRORROGA
+}
+
+/**
+ * Los puntos de cada equipo por cuarto, desde los eventos: [{ nombre, a, b }].
+ * Cada evento «gol» es un punto (un triple son tres eventos).
+ */
+export function parcialesPorCuarto(eventos = [], equipo1Id) {
+  const tramos = new Map()
+  for (const ev of eventos) {
+    if (ev.tipo !== 'gol') continue
+    const t = tramoDelBasquet(ev.minuto)
+    const k = nombreTramo(t)
+    const fila = tramos.get(k) || { nombre: k, orden: t.cuarto || CUARTOS + t.prorroga, a: 0, b: 0 }
+    if (String(ev.equipo_id) === String(equipo1Id)) fila.a++; else fila.b++
+    tramos.set(k, fila)
+  }
+  return [...tramos.values()].sort((x, y) => x.orden - y.orden)
+}
+
 export const relojCorriendo = (p, ahora = Date.now()) =>
   Boolean(p?.relojDesde && p.estado === 'en_vivo' && new Date(p.relojDesde).getTime() <= ahora)
 

@@ -1,4 +1,4 @@
-import { iconoEvento, presentacionDeporte, marcadorPorSets } from '../../../lib/torneo'
+import { iconoEvento, presentacionDeporte, marcadorPorSets, parcialesPorCuarto, etiquetaMinuto } from '../../../lib/torneo'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Quien anoto y quien vio tarjeta en un partido, para el que lo sigue.
@@ -41,9 +41,59 @@ export default function EventosPartido({ partido, deporte, sets, compacto = fals
         <p style={{ textAlign: 'center', fontSize: '0.82rem', color: '#888', marginBottom: 8 }}>
           Sets <strong style={{ color: '#f5f5f5', fontSize: '1rem' }}>{ms.ganados1} - {ms.ganados2}</strong>
           {!ms.ganador && <> · <span style={{ color: '#00BCD4' }}>Set {ms.setEnJuego}: {ms.actual.a}-{ms.actual.b}</span></>}
+          {/* Terminó un set y el siguiente todavía no empezó */}
+          {!ms.ganador && ms.sets.length > 0 && ms.actual.a === 0 && ms.actual.b === 0 && partido.estado === 'en_vivo' && (
+            <span style={{ display: 'block', color: '#f59e0b', fontWeight: 700, marginTop: 4 }}>
+              ☕ Descanso · terminó el set {ms.sets.length}: {ms.sets[ms.sets.length - 1].a}-{ms.sets[ms.sets.length - 1].b}
+            </span>
+          )}
           {ms.sets.length > 0 && <span style={{ display: 'block', fontSize: '0.72rem', color: '#666', marginTop: 2 }}>
             {ms.sets.map((x, i) => 'Set ' + (i + 1) + ': ' + x.a + '-' + x.b).join(' · ')}</span>}
         </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          {col(partido.equipo1_id, 'right')}
+          {col(partido.equipo2_id, 'left')}
+        </div>
+      </div>
+    )
+  }
+
+  // Básquet (por cuartos): cada canasta son 1, 2 o 3 renglones de un punto.
+  // Se muestran los parciales de cada cuarto y los puntos de cada jugador,
+  // como en la planilla de un partido (13/12/2026).
+  if (pres.porCuartos) {
+    const parciales = parcialesPorCuarto(eventos, partido.equipo1_id)
+    const porJugador = (equipoId) => {
+      const cuenta = new Map()
+      for (const ev of eventos) {
+        if (ev.tipo !== 'gol' || String(ev.equipo_id) !== String(equipoId)) continue
+        const k = ev.jugador + (ev.dorsal != null ? ' (' + ev.dorsal + ')' : '')
+        cuenta.set(k, (cuenta.get(k) || 0) + 1)
+      }
+      return [...cuenta.entries()].sort((a, b) => b[1] - a[1])
+    }
+    const col = (equipoId, alinear) => (
+      <div style={{ textAlign: alinear, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {porJugador(equipoId).map(([j, n]) => (
+          <span key={j} style={{ fontSize: compacto ? '0.72rem' : '0.78rem', color: '#bbb' }}>
+            {j} · <strong style={{ color: '#f5f5f5' }}>{n}</strong> pt{n > 1 ? 's' : ''}
+          </span>
+        ))}
+      </div>
+    )
+    const ultimo = eventos.filter(ev => ev.tipo === 'gol').slice(-1)[0]
+    return (
+      <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        {parciales.length > 0 && (
+          <p style={{ textAlign: 'center', fontSize: '0.74rem', color: '#9a9a9a', marginBottom: 8 }}>
+            {parciales.map(x => x.nombre.replace(' C', ' cuarto') + ': ' + x.a + '-' + x.b).join(' · ')}
+          </p>
+        )}
+        {ultimo && !compacto && (
+          <p style={{ textAlign: 'center', fontSize: '0.72rem', color: '#666', marginBottom: 8 }}>
+            Última canasta: {ultimo.jugador} · {etiquetaMinuto(deporte, ultimo.minuto)}
+          </p>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {col(partido.equipo1_id, 'right')}
           {col(partido.equipo2_id, 'left')}
@@ -57,8 +107,8 @@ export default function EventosPartido({ partido, deporte, sets, compacto = fals
       {eventos.filter(ev => String(ev.equipo_id) === String(equipoId)).map(ev => (
         <span key={ev.id} style={{ fontSize: compacto ? '0.72rem' : '0.78rem', color: '#bbb' }}>
           {alinear === 'right'
-            ? <>{ev.jugador}{ev.dorsal != null ? ` (${ev.dorsal})` : ''}{pres.tieneMinuto && ev.minuto != null ? ` ${ev.minuto}'` : ''} {iconoEvento(ev.tipo, deporte)}</>
-            : <>{iconoEvento(ev.tipo, deporte)} {ev.jugador}{ev.dorsal != null ? ` (${ev.dorsal})` : ''}{pres.tieneMinuto && ev.minuto != null ? ` ${ev.minuto}'` : ''}</>}
+            ? <>{ev.jugador}{ev.dorsal != null ? ` (${ev.dorsal})` : ''}{pres.tieneMinuto && ev.minuto != null ? ' ' + etiquetaMinuto(deporte, ev.minuto) : ''} {iconoEvento(ev.tipo, deporte)}</>
+            : <>{iconoEvento(ev.tipo, deporte)} {ev.jugador}{ev.dorsal != null ? ` (${ev.dorsal})` : ''}{pres.tieneMinuto && ev.minuto != null ? ' ' + etiquetaMinuto(deporte, ev.minuto) : ''}</>}
         </span>
       ))}
     </div>
