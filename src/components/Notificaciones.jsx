@@ -93,7 +93,7 @@ export default function Notificaciones() {
     <div style={{ position: 'relative' }} ref={caja}>
       <button
         onClick={() => { setAbrir(a => !a); if (!abierta) recargar() }}
-        aria-label={sinLeer ? sinLeer + ' notificaciones sin leer' : 'Notificaciones'}
+        aria-label={sinLeer ? sinLeer + (sinLeer === 1 ? ' notificación sin leer' : ' notificaciones sin leer') : 'Notificaciones'}
         style={{
           position: 'relative', width: 36, height: 36, borderRadius: 8,
           background: abierta ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
