@@ -19,12 +19,15 @@ import { diaConFecha } from '../../lib/fecha'
 import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
          suspensionesPara, calcularTabla, sortearCuadro, tamanoCuadro } from '../../lib/torneo'
 
-import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
+import { TORNEOS, USUARIO_ACTUAL, SESION, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
          ESTADO_SOLICITUD, mismo, empresaPorId,
          miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar, minutosParaPagar, apartadoVigente } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
 import PodioTorneo from '../../components/PodioTorneo'
+import LogoTorneo, { revisarLogo } from '../../components/LogoTorneo'
+import { subirPublico, borrarPublico } from '../../lib/archivos'
+import { guardarLogoTorneo } from '../../lib/guardar'
 import { montoBs } from '../../lib/dinero'
 
 export default function TorneoDetalle() {
@@ -52,12 +55,44 @@ export default function TorneoDetalle() {
   const [sinPago, setSinPago] = useState(null)
   const faltaPago = (eq) => Number(torneoData.precio) > 0 && !eq.comprobante && !eq.codigoCanje
   const [confirmSorteo, setConfirmSorteo] = useState(false)
+  // El logo del torneo (migraciones/081): quien organiza lo sube o lo cambia
+  // desde aquí, también en los torneos que ya existían antes del logo
+  const [subiendoLogo, setSubiendoLogo] = useState(false)
+  const [errorLogo, setErrorLogo] = useState(null)
 
   if (!torneoData) {
     return <NoEncontrado que="Este torneo" volverA="/app/torneos" textoVolver="Ver los torneos" />
   }
 
   const soyCreador = torneoData.creador_id === USUARIO_ACTUAL.id
+  // Pueden cambiar el logo quien creó el torneo y el administrador del complejo
+  // que lo organiza (los mismos que pueden subir su QR)
+  const puedeCambiarLogo = soyCreador ||
+    (SESION.rol === 'admin_empresa' && torneoData.creador_tipo !== 'cliente' && mismo(SESION.empresaId, torneoData.empresa_id))
+
+  const cambiarLogo = async (archivo) => {
+    setErrorLogo(null)
+    if (archivo) {
+      const aviso = revisarLogo(archivo)
+      if (aviso) { setErrorLogo(aviso); return }
+    }
+    setSubiendoLogo(true)
+    const anterior = torneoData.logo
+    let ruta = null
+    if (archivo) {
+      const sub = await subirPublico({ carpeta: 'torneos/' + torneoData.id, archivo })
+      if (sub.error) { setSubiendoLogo(false); setErrorLogo(sub.error); return }
+      ruta = sub.ruta
+    }
+    const g = await guardarLogoTorneo({ torneoId: torneoData.id, logo: ruta })
+    setSubiendoLogo(false)
+    if (g.error) { setErrorLogo(g.error); if (ruta) borrarPublico(ruta); return }
+    // El anterior se borra recién cuando el nuevo quedó guardado
+    if (anterior && anterior !== ruta) borrarPublico(anterior)
+    const real = TORNEOS.find(x => mismo(x.id, torneoData.id))
+    if (real) real.logo = ruta
+    setTorneoData(prev => ({ ...prev, logo: ruta }))
+  }
   const miEquipo   = miEquipoEn(torneoData)
   const enCurso    = torneoData.estado === 'en_curso'
   // Pasada la fecha límite dice «Inscripciones cerradas», no «Abierto»
@@ -403,8 +438,24 @@ export default function TorneoDetalle() {
         {/* En el celular la imagen va arriba: al costado dejaba el nombre en
             una columna tan angosta que se partía letra por letra */}
         <div className="cabecera-torneo" style={{ display: 'flex', gap: 0 }}>
-          <div className="cabecera-torneo-imagen" style={{ width: 160, minHeight: 140, background: 'linear-gradient(135deg,#1a1a1a 0%,#2a2a2a 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRight: '1px solid #2a2a2a' }}>
-            <span style={{ fontSize: '4rem' }}>{torneoData.emoji}</span>
+          <div className="cabecera-torneo-imagen" style={{ width: 160, minHeight: 140, background: 'linear-gradient(135deg,#1a1a1a 0%,#2a2a2a 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 0', flexShrink: 0, borderRight: '1px solid #2a2a2a' }}>
+            <LogoTorneo torneo={torneoData} tam={104} tamEmoji={64} redondo={16} />
+            {puedeCambiarLogo && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#00BCD4', border: '1px solid rgba(0,188,212,0.4)', background: 'rgba(0,188,212,0.08)', borderRadius: 8, padding: '4px 8px', cursor: subiendoLogo ? 'wait' : 'pointer', fontFamily: 'Outfit' }}>
+                  {subiendoLogo ? 'Subiendo…' : torneoData.logo ? '🖼️ Cambiar logo' : '🖼️ Poner logo'}
+                  <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} disabled={subiendoLogo}
+                    onChange={e => { const a = e.target.files?.[0]; e.target.value = ''; if (a) cambiarLogo(a) }} />
+                </label>
+                {torneoData.logo && !subiendoLogo && (
+                  <button onClick={() => cambiarLogo(null)} aria-label="Quitar el logo"
+                    style={{ fontSize: '0.7rem', color: '#888', border: '1px solid #333', background: 'transparent', borderRadius: 8, padding: '4px 8px', cursor: 'pointer', fontFamily: 'Outfit' }}>
+                    Quitar
+                  </button>
+                )}
+              </div>
+            )}
+            {errorLogo && <p role="alert" style={{ color: '#ef4444', fontSize: '0.7rem', padding: '0 8px', textAlign: 'center' }}>{errorLogo}</p>}
           </div>
           <div style={{ padding: '18px 22px', flex: 1 }}>
             <div className="cabecera-torneo-titulo" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 8 }}>

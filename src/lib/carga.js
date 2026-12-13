@@ -570,6 +570,8 @@ async function traerYLlenar() {
         // Si se juega el partido por el tercer puesto (migraciones/068)
         tercerPuesto: t.tercer_puesto !== false,
         qrPago: t.qr_pago_url || null,
+        // El logo que subió el organizador (migraciones/081); sin él, el emoji
+        logo: t.logo_url || null,
         sorteadoEl: t.sorteado_at || null,
         solicitud: solicitudPorTorneo.get(t.id)
           ? { estado: solicitudPorTorneo.get(t.id).estado,

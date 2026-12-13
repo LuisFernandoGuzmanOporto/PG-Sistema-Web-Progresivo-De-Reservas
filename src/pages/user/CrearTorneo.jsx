@@ -5,7 +5,8 @@ import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
 import { TORNEOS, USUARIO_ACTUAL, empresaPorId, canchasDeEmpresa } from '../../lib/datos'
-import { guardarTorneo, guardarQRTorneo } from '../../lib/guardar'
+import { guardarTorneo, guardarQRTorneo, guardarLogoTorneo } from '../../lib/guardar'
+import { CampoLogoTorneo, revisarLogo } from '../../components/LogoTorneo'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
 import NoEncontrado from '../../components/NoEncontrado'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha, reglasParaLaCancha } from '../../lib/deportes'
@@ -115,6 +116,9 @@ export default function CrearTorneo() {
   const quitarRegla = (i) => setForm(f => ({ ...f, reglas: f.reglas.filter((_, idx) => idx !== i) }))
 
   const [errorQR, setErrorQR] = useState(null)
+  // El logo del torneo (opcional, migraciones/081)
+  const [logo, setLogo] = useState(null)
+  const [errorLogo, setErrorLogo] = useState(null)
 
   /**
    * La imagen se revisa ahora y se sube recién al final: la ruta del archivo
@@ -298,6 +302,17 @@ export default function CrearTorneo() {
       }
     }
 
+    // El logo, igual que el QR: su carpeta lleva el id del torneo
+    let rutaLogo = null
+    if (logo) {
+      const sub = await subirPublico({ carpeta: 'torneos/' + g.torneo.id, archivo: logo })
+      if (sub.error) setErrorLogo('El torneo se creó, pero el logo no se pudo subir: ' + sub.error + ' Puedes ponerlo desde la ficha del torneo.')
+      else {
+        rutaLogo = sub.ruta
+        await guardarLogoTorneo({ torneoId: g.torneo.id, logo: rutaLogo })
+      }
+    }
+
     // El comprobante de la cancha va despues por lo mismo. Si falla, la
     // solicitud igual llego y se puede volver a subir desde la ficha del torneo.
     let rutaPago = null
@@ -310,7 +325,7 @@ export default function CrearTorneo() {
     setCreando(false)
 
     const nuevo = {
-      id: g.torneo.id, qrPago: rutaQR,
+      id: g.torneo.id, qrPago: rutaQR, logo: rutaLogo,
       creador_id: USUARIO_ACTUAL.id, creador: USUARIO_ACTUAL.nombre, creador_tipo: 'cliente',
       solicitud: { estado: 'pendiente', fecha: fechaLegible(hoyBolivia()), resueltaPor: null, motivo: null,
                    cancha: form.cancha, cancha_id: canchaElegida?.id, dias: form.dias,
@@ -371,6 +386,9 @@ export default function CrearTorneo() {
           </div>
           {avisoPago && (
             <p style={{ color: '#f59e0b', fontSize: '0.82rem', marginTop: -16, marginBottom: 24 }}>⚠ {avisoPago}</p>
+          )}
+          {errorLogo && (
+            <p style={{ color: '#f59e0b', fontSize: '0.82rem', marginTop: -16, marginBottom: 24 }}>⚠ {errorLogo}</p>
           )}
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
             <button
@@ -536,6 +554,14 @@ export default function CrearTorneo() {
               />
               {mc('nombre')}
             </div>
+
+            <CampoLogoTorneo archivo={logo} error={errorLogo} emoji={cfg?.emoji || '🏆'}
+              onElegir={a => {
+                if (!a) { setLogo(null); setErrorLogo(null); return }
+                const aviso = revisarLogo(a)
+                if (aviso) { setErrorLogo(aviso); return }
+                setErrorLogo(null); setLogo(a)
+              }} />
 
             <div className="form-group">
               <label className="form-label">Descripción breve</label>

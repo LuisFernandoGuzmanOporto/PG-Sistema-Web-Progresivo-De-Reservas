@@ -993,6 +993,12 @@ export async function guardarQRTorneo({ torneoId, qrPago }) {
     .update({ qr_pago_url: qrPago || null }).eq('id', torneoId).select())
 }
 
+/** El logo del torneo (migraciones/081). Vacío: vuelve a mostrarse el emoji del deporte. */
+export async function guardarLogoTorneo({ torneoId, logo }) {
+  return cambio(await supabase.from('torneos')
+    .update({ logo_url: logo || null }).eq('id', torneoId).select())
+}
+
 // ── Recompensas del complejo ───────────────────────────────────────────────
 
 export async function guardarRecompensa({ id, empresaId, emoji, nombre, descripcion,

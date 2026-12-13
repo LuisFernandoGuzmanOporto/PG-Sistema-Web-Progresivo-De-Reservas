@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import LogoTorneo from '../../components/LogoTorneo'
 import { TORNEOS, estadoDeTorneo, equiposAprobados, solicitudesPendientes, solicitudDe, torneoActivo, seJuegaAhora, yaTermino } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 import { Titulo, FiltroComplejo, Tarjetas, nombreDeComplejo, Vacio } from './comun'
@@ -66,7 +67,7 @@ export default function TorneosGlobales() {
                   return (
                     <tr key={t.id}>
                       <td>
-                        <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.88rem' }}>{t.emoji} {t.nombre}</p>
+                        <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.88rem' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                         <p style={{ color: '#555', fontSize: '0.72rem' }}>{t.deporte}{t.cancha ? ' · ' + t.cancha : ''}</p>
                       </td>
                       <td style={{ color: '#ccc', fontSize: '0.84rem' }}>{nombreDeComplejo(t.empresa_id)}</td>

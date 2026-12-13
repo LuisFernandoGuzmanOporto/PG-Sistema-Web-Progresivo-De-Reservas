@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { errorEnTelefono, errorEnNombre } from '../../lib/validaciones'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import LogoTorneo from '../../components/LogoTorneo'
 import Confirmar from '../../components/Confirmar'
 import { seccionesDelEmpleado } from '../../lib/seccionesEmpleado'
 import VisorComprobante from '../../components/VisorComprobante'
@@ -916,7 +917,7 @@ export default function PanelEmpleado() {
                   {mesaHabilitada.map(t => (
                     <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid #2a2a2a', borderRadius: 10, flexWrap: 'wrap' }}>
                       <div>
-                        <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.9rem' }}>{t.emoji} {t.nombre}</p>
+                        <p style={{ color: '#f5f5f5', fontWeight: 600, fontSize: '0.9rem' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                         <p style={{ color: '#666', fontSize: '0.78rem' }}>
                           {t.formato} · organiza {t.creador}
                         </p>
@@ -936,7 +937,7 @@ export default function PanelEmpleado() {
                   {mesaDeClientes.map(t => (
                     <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.015)', border: '1px dashed #2a2a2a', borderRadius: 10, marginBottom: 8, flexWrap: 'wrap' }}>
                       <div>
-                        <p style={{ color: '#888', fontWeight: 600, fontSize: '0.88rem' }}>{t.emoji} {t.nombre}</p>
+                        <p style={{ color: '#888', fontWeight: 600, fontSize: '0.88rem' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                         <p style={{ color: '#555', fontSize: '0.76rem' }}>Lo organiza {t.creador}, un cliente</p>
                       </div>
                       <span style={{ color: '#555', fontSize: '0.75rem' }}>🔒 Mesa del organizador</span>

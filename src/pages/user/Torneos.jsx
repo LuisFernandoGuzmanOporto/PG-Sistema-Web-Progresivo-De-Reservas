@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import LogoTorneo from '../../components/LogoTorneo'
 import { TORNEOS, ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, torneosCreadosPor,
          torneosDondeParticipa, miEquipoEn, solicitudesPendientes,
          SOLICITUD_BADGE, aceptaInscripciones, solicitudDe,
@@ -84,7 +85,7 @@ export default function Torneos() {
             {disponibles.map(t => (
               <div key={t.id} className="card">
                 <div className="cancha-img" style={{ height: 140 }}>
-                  <span style={{ fontSize: '3rem' }}>{t.emoji}</span>
+                  <LogoTorneo torneo={t} tam={96} tamEmoji={48} redondo={16} />
                 </div>
                 <div className="card-body">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
@@ -136,7 +137,7 @@ export default function Torneos() {
                 return (
                   <div key={t.id} className="card">
                     <div className="cancha-img" style={{ height: 140 }}>
-                      <span style={{ fontSize: '3rem' }}>{t.emoji}</span>
+                      <LogoTorneo torneo={t} tam={96} tamEmoji={48} redondo={16} />
                     </div>
                     <div className="card-body">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
@@ -183,7 +184,7 @@ export default function Torneos() {
                 <div key={t.id} className="card" style={{ padding: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                     <div>
-                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f5f5f5' }}>{t.emoji} {t.nombre}</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f5f5f5' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                       <p style={{ fontSize: '0.78rem', color: '#666' }}>{t.empresa}</p>
                     </div>
                     <span className="badge" style={{ background: estadoDeTorneo(t).bg, color: estadoDeTorneo(t).color, flexShrink: 0 }}>
@@ -234,7 +235,7 @@ export default function Torneos() {
                 <div key={t.id} className="card" style={{ padding: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                     <div>
-                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f5f5f5' }}>{t.emoji} {t.nombre}</p>
+                      <p style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f5f5f5' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                       <p style={{ fontSize: '0.78rem', color: '#666' }}>{t.empresa} • {t.formato}</p>
                     </div>
                     <span className="badge" style={{ background: estadoDeTorneo(t).bg, color: estadoDeTorneo(t).color, flexShrink: 0 }}>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
+import LogoTorneo from '../../components/LogoTorneo'
 import {
   FORMATOS, calcularTabla, marcarClasificados, generarCuadro, resultadosDeLlave,
   gruposFinalizados, criteriosDeDesempate, puntajePorDeporte,
@@ -301,8 +302,9 @@ export default function TorneoEnVivo() {
                 lista de torneos si se había entrado por «Resultados» */}
             ← Ver la ficha del torneo
           </button>
-          <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5' }}>
-            {terminado ? '🏆 RESULTADOS' : '🔴 EN VIVO'} — {TORNEO.nombre}
+          <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {TORNEO.logo && <LogoTorneo torneo={TORNEO} tam={44} />}
+            <span>{terminado ? '🏆 RESULTADOS' : '🔴 EN VIVO'} — {TORNEO.nombre}</span>
           </h1>
           <p style={{ color: '#666', fontSize: '0.8rem' }}>
             {TORNEO.empresa} • Formato: {TORNEO.formato}

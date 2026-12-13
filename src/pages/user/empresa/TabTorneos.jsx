@@ -1,5 +1,6 @@
 import { ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, aceptaInscripciones } from '../../../lib/datos'
 import { campeonDe } from '../../../lib/podio'
+import LogoTorneo from '../../../components/LogoTorneo'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pestaña «Torneos» de la ficha de un complejo.
@@ -30,7 +31,7 @@ export default function TabTorneos({ torneos, empresaId, navigate, handleAccion 
             <div key={t.id} className="card">
               <div className="card-body">
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:8 }}>
-                  <h3 style={{ fontSize:'0.9rem', fontWeight:700, color:'#f5f5f5', lineHeight:1.3 }}>{t.nombre}</h3>
+                  <h3 style={{ fontSize:'0.9rem', fontWeight:700, color:'#f5f5f5', lineHeight:1.3 }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</h3>
                   <span className="badge" style={{ flexShrink:0, marginLeft:8, background:estadoDeTorneo(t).bg, color:estadoDeTorneo(t).color }}>{estadoDeTorneo(t).corto}</span>
                 </div>
                 <p style={{ fontSize:'0.78rem', color:'#666', marginBottom:10 }}>{t.desc}</p>

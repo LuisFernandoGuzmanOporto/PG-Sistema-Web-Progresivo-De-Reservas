@@ -5,6 +5,7 @@ import { useActualizarSolo } from '../../lib/useActualizarSolo'
 import Layout from '../../components/layout/Layout'
 import AvisoFaltantes from '../../components/AvisoFaltantes'
 import VisorComprobante from '../../components/VisorComprobante'
+import LogoTorneo, { CampoLogoTorneo, revisarLogo } from '../../components/LogoTorneo'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
 import {
   torneosDelComplejo, solicitudesDeCancha, conteoEquipos, solicitudesPendientes,
@@ -12,6 +13,7 @@ import {
   TORNEOS, EMPRESAS, SESION, USUARIO_ACTUAL, yaTermino, seJuegaAhora,
   deportesConCancha,
 } from '../../lib/datos'
+import { guardarLogoTorneo } from '../../lib/guardar'
 import { resolverSolicitudCancha, registrarEnBitacora, guardarTorneo,
          guardarQRTorneo } from '../../lib/guardar'
 import { jornadasDelTorneo, horarioDeJuego } from '../../lib/jornadas'
@@ -162,6 +164,9 @@ export default function GestionTorneos() {
   const [errores, setErrores] = useState({})
   const [qr, setQr]           = useState(null)        // el archivo elegido
   const [errorQR, setErrorQR] = useState(null)
+  // El logo del torneo (opcional, migraciones/081)
+  const [logo, setLogo]       = useState(null)
+  const [errorLogo, setErrorLogo] = useState(null)
   const [creando, setCreando] = useState(false)
   const [errorCrear, setErrorCrear] = useState(null)
   const [misTorneos, setMis]  = useState(torneosDelComplejo(SESION.empresaId))
@@ -198,7 +203,7 @@ export default function GestionTorneos() {
   const atiende = horarioDeJuego(empresa, canchas.find(c => c.nombre === form.cancha))
 
   const abrirCrear = () => {
-    setForm(FORM_VACIO); setErrores({}); setQr(null)
+    setForm(FORM_VACIO); setErrores({}); setQr(null); setLogo(null); setErrorLogo(null)
     setErrorQR(null); setErrorCrear(null); setShowModal(true)
   }
 
@@ -312,10 +317,21 @@ export default function GestionTorneos() {
       rutaQR = empresa.qrPago
       await guardarQRTorneo({ torneoId: g.torneo.id, qrPago: rutaQR })
     }
+    // El logo, igual que el QR: su carpeta lleva el id del torneo
+    let rutaLogo = null
+    let faltoLogo = null
+    if (logo) {
+      const sub = await subirPublico({ carpeta: 'torneos/' + g.torneo.id, archivo: logo })
+      if (sub.error) faltoLogo = sub.error
+      else {
+        rutaLogo = sub.ruta
+        await guardarLogoTorneo({ torneoId: g.torneo.id, logo: rutaLogo })
+      }
+    }
     setCreando(false)
 
     const nuevo = {
-      id: g.torneo.id, qrPago: rutaQR,
+      id: g.torneo.id, qrPago: rutaQR, logo: rutaLogo,
       creador_id: SESION.usuarioId, creador: empresa.nombre, creador_tipo: 'complejo',
       nombre: form.nombre.trim(), emoji: EMOJI[form.deporte] || '🏆',
       deporte: form.deporte, deporteKey: form.deporte,
@@ -353,7 +369,8 @@ export default function GestionTorneos() {
     setMis(torneosDelComplejo(SESION.empresaId))
     setShowModal(false)
     avisar('«' + nuevo.nombre + '» ya está publicado. La cancha quedó tomada ' +
-           (g.jornadas?.length || 0) + ' ' + ((g.jornadas?.length === 1) ? 'jornada' : 'jornadas') + '.')
+           (g.jornadas?.length || 0) + ' ' + ((g.jornadas?.length === 1) ? 'jornada' : 'jornadas') + '.' +
+           (faltoLogo ? ' El logo no se subió (' + faltoLogo + '): ponlo desde la ficha del torneo.' : ''))
   }
 
   return (
@@ -401,7 +418,7 @@ export default function GestionTorneos() {
                 <div key={t.id} className="card" style={{ padding: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
                     <div>
-                      <p style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.95rem' }}>{t.emoji} {t.nombre}</p>
+                      <p style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.95rem' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                       <p style={{ color: '#666', fontSize: '0.78rem' }}>{t.deporte} · {t.formato}</p>
                     </div>
                     <span className="badge" style={{ background: est.bg, color: est.color, flexShrink: 0 }}>{est.corto}</span>
@@ -465,7 +482,7 @@ export default function GestionTorneos() {
                   <div key={t.id} className="card" style={{ padding: 20, borderLeft: '3px solid ' + es.color }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                       <div>
-                        <p style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.95rem' }}>{t.emoji} {t.nombre}</p>
+                        <p style={{ color: '#f5f5f5', fontWeight: 700, fontSize: '0.95rem' }}><LogoTorneo torneo={t} enLinea /> {t.nombre}</p>
                         <p style={{ color: '#666', fontSize: '0.8rem' }}>
                           Lo organiza <strong style={{ color: '#00BCD4' }}>{t.creador}</strong> · solicitado el {sol.fecha}
                         </p>
@@ -643,6 +660,14 @@ export default function GestionTorneos() {
                   {...propsCampo('nombre', errores.nombre)} />
                 <MensajeCampo nombre="nombre" error={errores.nombre} />
               </div>
+
+              <CampoLogoTorneo archivo={logo} error={errorLogo} emoji={EMOJI[form.deporte] || '🏆'}
+                onElegir={a => {
+                  if (!a) { setLogo(null); setErrorLogo(null); return }
+                  const aviso = revisarLogo(a)
+                  if (aviso) { setErrorLogo(aviso); return }
+                  setErrorLogo(null); setLogo(a)
+                }} />
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className="form-group">
