@@ -461,7 +461,7 @@ export default function GestionTorneos() {
                         ['Cancha pedida', sol.cancha || t.cancha || '—'],
                         ['Fechas', t.fechaInicio + ' — ' + t.fechaFin],
                         ...(t.calendarioRondas ? [
-                          ['Días de juego', t.calendarioRondas.filter(f => f.partidos > 0).length + ' (por rondas)'],
+                          ['Días de juego', new Set(t.calendarioRondas.filter(f => f.partidos > 0).map(f => f.fecha)).size + ' (por rondas)'],
                           ['Horas de cancha', t.calendarioRondas.reduce((s, f) => s + (Number(f.horaFin.slice(0, 2)) - Number(f.horaInicio.slice(0, 2))), 0) + ' h'],
                         ] : [
                           ['Días que se juega', sol.dias?.length ? diasLegibles(sol.dias) : 'Todos los del rango'],
