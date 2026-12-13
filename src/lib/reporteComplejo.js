@@ -209,10 +209,25 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
   const atendidasPorAdmin = lista.filter(r => r.atendidoPor && r.atendidoPor === empresa?.admin).length
 
   // ── Lo demás que pasó en el período ──
+  // Lo que dejó cada torneo en el período, contado como las reservas: por
+  // cuándo se juega (13/12/2026, pedido de Fernando).
+  //  · La cancha que pagó el organizador de un torneo de CLIENTE: sus
+  //    jornadas confirmadas que caen en el período.
+  //  · La inscripción de los equipos en un torneo del PROPIO complejo: la de
+  //    los aprobados (sin código de canje), si el torneo empieza en el período.
+  //    (La de un torneo de cliente se la cobra el organizador, no el complejo.)
+  const canchaPagada = (t) => suma(deTorneo.filter(r => r.pagaElCliente && r.estado === 'confirmada' &&
+    D.mismo(r.torneo_id, t.id)), r => r.monto)
+  const inscripcionesDe = (t) => t.creador_tipo === 'cliente' || !(Number(t.precio) > 0) ||
+    !dentro(t.fechaInicioISO, desde, hasta) ? 0
+    : (t.equipos || []).filter(q => q.estado === 'aprobado' && !q.codigoCanje).length * Number(t.precio)
   const torneosPeriodo = torneos.filter(t => {
     const ini = t.fechaInicioISO, fin = t.fechaFinISO || t.fechaInicioISO
     return ini && ini <= hasta && fin >= desde
-  })
+  }).map(t => ({ ...t, ingresoCancha: canchaPagada(t), ingresoInscripciones: inscripcionesDe(t) }))
+    .map(t => ({ ...t, ingreso: t.ingresoCancha + t.ingresoInscripciones }))
+  const cobroCanchaTorneos = suma(torneosPeriodo, t => t.ingresoCancha)
+  const cobroInscripciones = suma(torneosPeriodo, t => t.ingresoInscripciones)
   const partidosPeriodo = partidos
     .map(p => ({ ...p, fechaISO: fechaDeBolivia(p.fechaHora), hora: horaDeBolivia(p.fechaHora) }))
     .filter(p => dentro(p.fechaISO, desde, hasta) && (!cancha || p.cancha === cancha))
@@ -253,7 +268,12 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
     ticketPromedio: confirmadas.length ? redondear(ingresos / confirmadas.length, 2) : 0,
     promedioDiario: dias ? redondear(ingresos / dias, 2) : 0,
     clientes: clientes.length,
-    horasDeTorneo: redondear(suma(deTorneo.filter(D.ocupaLaCancha), horasDe)),
+    // Las del torneo del propio complejo: ocupan la cancha y no se cobran
+    horasDeTorneo: redondear(suma(deTorneo.filter(r => !r.pagaElCliente && D.ocupaLaCancha(r)), horasDe)),
+    // Lo que dejaron los torneos (ver arriba) y el total con las reservas
+    cobroCanchaTorneos, cobroInscripciones,
+    ingresosTorneos: cobroCanchaTorneos + cobroInscripciones,
+    ingresosTotales: ingresos + cobroCanchaTorneos + cobroInscripciones,
     calificacion: promedio(calificaciones),
     calificacionPeriodo: promedio(calificacionesPeriodo),
     diaPico: pico(porDia),

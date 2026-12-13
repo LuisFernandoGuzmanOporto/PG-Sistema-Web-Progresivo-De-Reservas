@@ -209,12 +209,12 @@ function Hoja({ rep, ver }) {
           <h2>Resumen del período</h2>
           <div className="cajas">
             {[
-              ['Ingresos confirmados', bs(r.ingresos)],
+              ['Ingresos totales', bs(r.ingresosTotales)],
+              ['De reservas', bs(r.ingresos)],
+              ['De torneos', bs(r.ingresosTorneos)],
               ['Reservas confirmadas', r.confirmadas + ' de ' + r.reservas],
-              ['Horas vendidas', num(r.horasVendidas)],
-              ['Ocupación', num(r.ocupacion) + '%'],
+              ['Horas vendidas', num(r.horasVendidas) + ' · ' + num(r.ocupacion) + '%'],
               ['Mejor cancha', rep.mejorCancha?.nombre || '—'],
-              ['Clientes distintos', r.clientes],
             ].map(([k, v]) => <div key={k} className="caja"><span>{k}</span><strong>{v}</strong></div>)}
           </div>
           <Tabla head={['Dato', 'Valor', 'Dato', 'Valor']} filas={[
@@ -227,9 +227,14 @@ function Hoja({ rep, ver }) {
             ['Ingreso promedio por reserva', bs(r.ticketPromedio), 'Ingreso promedio por día', bs(r.promedioDiario)],
             ['Día con más reservas', r.diaPico ? r.diaPico.dia + ' (' + r.diaPico.reservas + ')' : '—',
              'Hora con más uso', r.horaPico ? r.horaPico.hora + ' (' + r.horaPico.reservas + ')' : '—'],
-            ['Horas usadas por torneos (no se cobran)', num(r.horasDeTorneo), 'Calificación',
-             r.calificacion == null ? 'Sin reseñas' : num(r.calificacion) + ' de 5'],
+            ['Cancha pagada por organizadores de torneos', bs(r.cobroCanchaTorneos), 'Inscripciones de tus torneos', bs(r.cobroInscripciones)],
+            ['Horas de tus torneos (no se cobran)', num(r.horasDeTorneo), 'Clientes distintos', r.clientes],
+            ['Calificación', r.calificacion == null ? 'Sin reseñas' : num(r.calificacion) + ' de 5', '', ''],
           ]} />
+          <p className="nota">
+            Todo se cuenta por cuándo se juega: las reservas y las horas que pagó el organizador de un torneo, por su
+            fecha; la inscripción de los equipos de tus torneos, si el torneo empieza en el período.
+          </p>
         </>
       )}
 
@@ -343,9 +348,9 @@ function Hoja({ rep, ver }) {
         <>
           <h2>Torneos, entrenamientos y partidos</h2>
           <h3>Torneos en el período</h3>
-          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado']}
+          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado', 'Ingreso']}
             filas={rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-              t.cancha || '—', t.creador || '—', t.estado || '—'])} />
+              t.cancha || '—', t.creador || '—', t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'])} />
           <h3>Entrenamientos fijos</h3>
           <Tabla head={['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio']}
             filas={rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),

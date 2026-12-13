@@ -147,12 +147,12 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
   if (secciones.resumen) {
     titulo('Resumen del período')
     const cajas = [
-      ['Ingresos confirmados', bs(r.ingresos)],
+      ['Ingresos totales', bs(r.ingresosTotales)],
+      ['De reservas', bs(r.ingresos)],
+      ['De torneos', bs(r.ingresosTorneos)],
       ['Reservas confirmadas', String(r.confirmadas) + ' de ' + r.reservas],
-      ['Horas vendidas', num(r.horasVendidas)],
-      ['Ocupación', num(r.ocupacion) + '%'],
+      ['Horas vendidas', num(r.horasVendidas) + ' · ' + num(r.ocupacion) + '%'],
       ['Mejor cancha', rep.mejorCancha?.nombre || '—'],
-      ['Clientes distintos', String(r.clientes)],
     ]
     const w = (ANCHO - 2 * M - 10) / 3
     cajas.forEach(([label, valor], i) => {
@@ -174,9 +174,12 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
       ['Ingreso promedio por reserva', bs(r.ticketPromedio), 'Ingreso promedio por día', bs(r.promedioDiario)],
       ['Día con más reservas', r.diaPico ? r.diaPico.dia + ' (' + r.diaPico.reservas + ')' : '—',
        'Hora con más uso', r.horaPico ? r.horaPico.hora + ' (' + r.horaPico.reservas + ')' : '—'],
-      ['Horas usadas por torneos (no se cobran)', num(r.horasDeTorneo), 'Calificación',
-       r.calificacion == null ? 'Sin reseñas' : num(r.calificacion) + ' de 5'],
+      ['Cancha pagada por organizadores de torneos', bs(r.cobroCanchaTorneos), 'Inscripciones de tus torneos', bs(r.cobroInscripciones)],
+      ['Horas de tus torneos (no se cobran)', num(r.horasDeTorneo), 'Clientes distintos', r.clientes],
+      ['Calificación', r.calificacion == null ? 'Sin reseñas' : num(r.calificacion) + ' de 5', '', ''],
     ].map(f => f.map(String)), { columnStyles: { 0: { fontStyle: 'bold' }, 2: { fontStyle: 'bold' } } })
+    nota('Todo se cuenta por cuándo se juega: las reservas y las horas que pagó el organizador de un torneo, por su fecha; ' +
+      'la inscripción de los equipos de tus torneos, si el torneo empieza en el período.')
   }
 
   // ── Canchas ──
@@ -277,9 +280,9 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
   if (secciones.actividades) {
     titulo('Torneos, entrenamientos y partidos')
     subtitulo('Torneos en el período')
-    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado'],
+    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado', 'Ingreso'],
       rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-        t.cancha || '—', t.creador || '—', t.estado || '—']))
+        t.cancha || '—', t.creador || '—', t.estado || '—', t.ingreso ? bs(t.ingreso) : '—']))
     subtitulo('Entrenamientos fijos')
     tabla(['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio'],
       rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
