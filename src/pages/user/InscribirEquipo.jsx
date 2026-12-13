@@ -8,7 +8,7 @@ import AvisoFaltantes from '../../components/AvisoFaltantes'
 import { propsCampo, MensajeCampo, irAlPrimerError } from '../../components/Validacion'
 import { validarDorsales } from '../../lib/torneo'
 import { torneoPorId, aceptaInscripciones, inscripcionVencida, USUARIO_ACTUAL,
-         yaInscritoEn, SESION, mismo } from '../../lib/datos'
+         yaInscritoEn, SESION, mismo, cupoLleno } from '../../lib/datos'
 import { guardarEquipo, guardarComprobanteEquipo, revisarCodigoCanje } from '../../lib/guardar'
 import { subirComprobante, subirPublico, urlPublica,
          revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
@@ -111,8 +111,12 @@ export default function InscribirEquipo() {
 
   // Si el torneo ya no recibe equipos (pasó la fecha límite, ya empezó o el
   // complejo todavía no aprobó la cancha), se dice antes de llenar el formulario
-  if (!aceptaInscripciones(torneo)) {
-    const motivo = torneo.estado !== 'inscripciones'
+  // Cupos llenos: también antes del formulario, para que nadie pague la cuota
+  const lleno = aceptaInscripciones(torneo) && cupoLleno(torneo) && !yaInscritoEn(torneo)
+  if (!aceptaInscripciones(torneo) || lleno) {
+    const motivo = lleno
+      ? `Ya tiene sus ${torneo.maxEquipos} equipos aprobados: no quedan cupos.`
+      : torneo.estado !== 'inscripciones'
       ? 'Este torneo ya empezó o terminó.'
       : inscripcionVencida(torneo)
         ? `Las inscripciones cerraron el ${torneo.inscripcionHasta}.`
