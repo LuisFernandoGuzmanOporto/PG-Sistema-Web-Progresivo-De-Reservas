@@ -16,9 +16,15 @@ export default function LoginPage() {
   // Al volver de Google, el navegador aterriza en esta pantalla con la sesion
   // ya establecida. Sin esto se quedaba mirando el formulario de login aunque
   // ya estuviera dentro.
+  // A dónde iba antes de que le pidieran la cuenta: un enlace compartido por
+  // WhatsApp («Síguelo en vivo»). Con Google el navegador sale del sitio y el
+  // estado de la ruta se pierde, por eso se guarda también en la pestaña.
+  const VOLVER = 'sportika:volverA'
+  const volverA = rutaInterna(lugar.state?.volverA) || rutaInterna(sessionStorage.getItem(VOLVER))
   useEffect(() => {
     if (!cargando && autenticado && perfil) {
-      navigate(INICIO_POR_ROL[perfil.rol] || '/app/dashboard', { replace: true })
+      sessionStorage.removeItem(VOLVER)
+      navigate(volverA || INICIO_POR_ROL[perfil.rol] || '/app/dashboard', { replace: true })
     }
   }, [cargando, autenticado, perfil])
   const [loading, setLoading] = useState(false)
@@ -111,7 +117,8 @@ export default function LoginPage() {
 
     // El rol lo define la base, no el navegador
     const rol = r.usuario?.app_metadata?.rol || r.usuario?.user_metadata?.rol || 'cliente'
-    const destino = rutaInterna(lugar.state?.volverA) || INICIO_POR_ROL[rol] || '/app/dashboard'
+    sessionStorage.removeItem(VOLVER)
+    const destino = volverA || INICIO_POR_ROL[rol] || '/app/dashboard'
     navigate(destino, { replace: true })
   }
 
@@ -131,6 +138,7 @@ export default function LoginPage() {
     // AceptarTerminos, en RutaProtegida).
     setLoading(true)
     setErrorServidor(null)
+    if (volverA) sessionStorage.setItem(VOLVER, volverA)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin + '/login' },
@@ -189,9 +197,18 @@ export default function LoginPage() {
               <h2 style={{ fontFamily: 'Bebas Neue', fontSize: '1.8rem', color: '#f5f5f5', marginBottom: 6 }}>
                 BIENVENIDO DE VUELTA
               </h2>
-              <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: 28 }}>
+              <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: volverA ? 12 : 28 }}>
                 Ingresa a tu cuenta para continuar
               </p>
+              {/* Llegó por un enlace (un torneo en vivo que le compartieron):
+                  se le dice por qué le piden la cuenta y que vuelve ahí mismo */}
+              {volverA && (
+                <p style={{ color: '#00BCD4', fontSize: '0.8rem', lineHeight: 1.5, marginBottom: 20, padding: '10px 12px',
+                  background: 'rgba(0,188,212,0.08)', border: '1px solid rgba(0,188,212,0.25)', borderRadius: 10 }}>
+                  {volverA.includes('/torneos/') ? '🏆 Para ver ese torneo' : 'Para ver esa página'}, inicia sesión o crea tu cuenta gratis.
+                  Al entrar vuelves ahí directamente.
+                </p>
+              )}
             </div>
           ) : (
             <div>
