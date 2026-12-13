@@ -135,7 +135,7 @@ describe.skipIf(!hayBase)('Concurrencia: varias personas al mismo tiempo', () =>
     expect(anotados).toHaveLength(2)
   })
 
-  it('PS-48 · El administrador aprueba seis equipos a la vez desde dos dispositivos en un torneo de cuatro: quedan cuatro', async () => {
+  it('PS-48 · Seis capitanes se inscriben a la vez en un torneo de cuatro: solo cuatro apartan su cupo y el administrador los aprueba desde dos dispositivos', async () => {
     // Arrange
     const admin = await entrar('admin')
     const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: SPORT_CENTER, creador_id: admin.id,
@@ -143,23 +143,24 @@ describe.skipIf(!hayBase)('Concurrencia: varias personas al mismo tiempo', () =>
       max_equipos: 4, estado: 'inscripciones' }).select().single()
     torneo = t
     const capitanes = await Promise.all(['juan', 'marco', 'luisa', 'ana', 'juanr', 'diego'].map(entrar))
-    const equipos = []
-    for (const [i, s] of capitanes.entries()) {
-      const { data: e } = await s.sb.from('equipos').insert({ torneo_id: torneo.id, nombre: 'Concurrente ' + (i + 1),
-        capitan_id: s.id, capitan_nombre: s.nombre, estado: 'pendiente' }).select().single()
-      equipos.push(e)
-    }
     // El mismo administrador con dos sesiones: la compu y el celular
     const celular = await entrarComo('pedro@sportcenter.com')
 
-    // Act
-    const r = await Promise.all(equipos.map((e, i) => (i % 2 ? celular.sb : admin.sb)
+    // Act: las seis inscripciones en el mismo instante (migraciones/070: la
+    // inscripción aparta el cupo); después, las aprobaciones desde los dos equipos
+    const inscripciones = await Promise.all(capitanes.map((s, i) => s.sb.from('equipos').insert({
+      torneo_id: torneo.id, nombre: 'Concurrente ' + (i + 1), capitan_id: s.id, capitan_nombre: s.nombre,
+      estado: 'pendiente' }).select().single()))
+    const entraron = inscripciones.filter(x => !x.error).map(x => x.data)
+    const r = await Promise.all(entraron.map((e, i) => (i % 2 ? celular.sb : admin.sb)
       .from('equipos').update({ estado: 'aprobado' }).eq('id', e.id).select()))
 
     // Assert
+    expect(entraron).toHaveLength(4)
+    expect(inscripciones.filter(x => x.error).every(x => /No quedan cupos: los 4 lugares/.test(x.error.message))).toBe(true)
+    expect(r.every(x => !x.error)).toBe(true)
     const { data: aprobados } = await admin.sb.from('equipos').select('id')
       .eq('torneo_id', torneo.id).eq('estado', 'aprobado')
     expect(aprobados).toHaveLength(4)
-    expect(r.filter(x => x.error).every(x => /ya tiene sus 4 equipos/.test(x.error.message))).toBe(true)
   })
 })

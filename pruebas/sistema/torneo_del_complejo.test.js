@@ -58,7 +58,7 @@ async function partidosDe(torneoId, equipos) {
 }
 
 describe.skipIf(!hayBase)('Torneo del complejo con ocho equipos', () => {
-  let torneo, equipos = [], equipoDeCarlos, cuadro
+  let torneo, equipos = [], cuadro
 
   beforeAll(async () => {
     for (const q of [...CAPITANES, 'carlos']) puntosAntes[q] = await puntosDe(q)
@@ -118,20 +118,20 @@ describe.skipIf(!hayBase)('Torneo del complejo con ocho equipos', () => {
     expect(await puntosDe('juan')).toBe(antes + 15)
   })
 
-  it('PS-13 · Un capitán que intenta inscribirse ya «aprobado» queda pendiente igual', async () => {
-    // Arrange
+  it('PS-13 · Con los ocho cupos apartados por inscripciones pendientes, un noveno equipo no puede inscribirse', async () => {
+    // Arrange: los ocho de PS-12 esperan aprobación y ya ocupan su lugar
+    // (migraciones/070: la inscripción aparta el cupo, como la reserva la hora)
     const carlos = await como('carlos')
 
-    // Act: lo que mandaria desde la consola del navegador
+    // Act: lo que mandaria desde la consola del navegador, ademas «aprobado»
     const { data, error } = await carlos.sb.from('equipos').insert({
       torneo_id: torneo.id, nombre: 'Equipo 9', capitan_id: carlos.id,
       capitan_nombre: carlos.nombre, estado: 'aprobado',
     }).select().single()
 
     // Assert
-    expect(error).toBeNull()
-    equipoDeCarlos = data
-    expect(data.estado).toBe('pendiente')
+    expect(data).toBeNull()
+    expect(error.message).toMatch(/No quedan cupos: los 8 lugares/)
   })
 
   it('PS-14 · El administrador aprueba a los ocho equipos', async () => {
@@ -148,16 +148,18 @@ describe.skipIf(!hayBase)('Torneo del complejo con ocho equipos', () => {
     expect(equipos.every(e => e.estado === 'aprobado')).toBe(true)
   })
 
-  it('PS-15 · Con el cupo lleno, aprobar un noveno equipo se rechaza', async () => {
+  it('PS-15 · Con el cupo lleno, la base rechaza un noveno equipo aunque lo cargue el organizador ya aprobado', async () => {
     // Arrange
-    await como('admin')
+    const admin = await como('admin')
 
     // Act
-    const r = await resolverEquipo(equipoDeCarlos.id, 'aprobado')
+    const { data, error } = await admin.sb.from('equipos').insert({
+      torneo_id: torneo.id, nombre: 'Equipo 9', capitan_nombre: 'Noveno', estado: 'aprobado',
+    }).select().single()
 
     // Assert
-    expect(r.ok).toBeUndefined()
-    expect(r.error).toMatch(/ya completó sus 8 equipos/)
+    expect(data).toBeNull()
+    expect(error.message).toMatch(/No quedan cupos: los 8 lugares/)
   })
 
   it('PS-16 · El administrador sortea: 2 grupos de 4 y 12 partidos; el torneo pasa a «en curso»', async () => {

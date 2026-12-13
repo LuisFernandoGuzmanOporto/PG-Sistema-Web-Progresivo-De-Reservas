@@ -659,13 +659,18 @@ export const torneoActivo = (t) =>
  * cliente que no lo organiza y que todavía no tiene un equipo en él: el
  * administrador veía «Inscribir mi Equipo» en su propio torneo.
  */
+/** Equipos que esperan que el organizador revise su pago. */
+export const equiposPorAprobar = (t) => (t?.equipos || []).filter(e => e.estado === 'pendiente')
+
 /**
- * Ya tiene todos sus cupos aprobados. La base no deja aprobar uno más, así
- * que inscribirse ahí era pagar la cuota por un lugar que no existe: el
- * cliente veía «Inscribirse» en torneos 8/8 (revisión del 12/12/2026).
+ * No quedan lugares. Un equipo pendiente también aparta su cupo mientras el
+ * organizador revisa el comprobante, como una reserva aparta la hora
+ * (migraciones/070): el primero que se inscribe se queda con el lugar y nadie
+ * paga la cuota por un cupo que no existe. Si lo rechazan, el lugar se libera.
  */
 export const cupoLleno = (t) =>
-  Number(t?.maxEquipos) > 0 && equiposAprobados(t).length >= Number(t.maxEquipos)
+  Number(t?.maxEquipos) > 0 &&
+  equiposAprobados(t).length + equiposPorAprobar(t).length >= Number(t.maxEquipos)
 
 export const puedeInscribirseEn = (t) =>
   SESION.rol === 'cliente' && !mismo(t.creador_id, USUARIO_ACTUAL.id) &&

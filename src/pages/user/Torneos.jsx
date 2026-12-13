@@ -4,7 +4,7 @@ import Layout from '../../components/layout/Layout'
 import { TORNEOS, ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, torneosCreadosPor,
          torneosDondeParticipa, miEquipoEn, solicitudesPendientes,
          SOLICITUD_BADGE, aceptaInscripciones, solicitudDe,
-         ESTADO_SOLICITUD, yaInscritoEn, puedeInscribirseEn, empresasConCanchas, cupoLleno,
+         ESTADO_SOLICITUD, yaInscritoEn, puedeInscribirseEn, empresasConCanchas, cupoLleno, equiposPorAprobar,
          mismo, USUARIO_ACTUAL, SESION, seJuegaAhora } from '../../lib/datos'
 import { montoBs } from '../../lib/dinero'
 
@@ -354,7 +354,8 @@ function Inscripcion({ torneo, chico, onInscribir, children }) {
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8,
           padding: chico ? '6px 10px' : '10px 14px', fontSize: chico ? '0.78rem' : '0.86rem', fontWeight: 700,
           color: '#888', background: 'rgba(255,255,255,0.04)', border: '1px solid #333', marginTop: chico ? 0 : 8 }}>
-        🔒 Cupos llenos
+        {/* Si hay equipos por aprobar, un rechazo vuelve a abrir el lugar */}
+        🔒 {equiposPorAprobar(torneo).length ? `Sin cupos · ${equiposPorAprobar(torneo).length} por aprobar` : 'Cupos llenos'}
       </div>
     )
   }

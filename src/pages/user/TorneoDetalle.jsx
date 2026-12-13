@@ -784,7 +784,14 @@ export default function TorneoDetalle() {
                           )}
                           {eq.estado === 'pendiente' && (
                             <>
+                              {/* Con los aprobados ya completos la base no deja aprobar
+                                  otro (pasaba con inscripciones anteriores a la 070):
+                                  en vez del error, se dice qué hacer */}
+                              {equiposAprobados.length >= Number(torneoData.maxEquipos || Infinity) ? (
+                                <span style={{ fontSize: '0.74rem', color: '#f59e0b' }}>Cupos completos: recházalo y devuelve la cuota</span>
+                              ) : (
                               <button onClick={() => aprobarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 8, color: '#22c55e', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✓ Aprobar</button>
+                              )}
                               <button onClick={() => rechazarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✗ Rechazar</button>
                             </>
                           )}

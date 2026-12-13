@@ -37,6 +37,7 @@ const MENSAJES_DE_LA_BASE = [
   [/ese canje no sirve para inscribir un equipo/, () => 'Ese canje no sirve para pagar una inscripción.'],
   [/este torneo lo organiza un cliente/, () => 'Este torneo lo organiza un cliente: la inscripción se paga directamente al organizador.'],
   [/este torneo permite hasta (\d+) jugadores/, (_, n) => `Este torneo permite como máximo ${n} jugadores por equipo.`],
+  [/no quedan cupos: los (\d+) lugares/, (_, n) => `Ya no quedan cupos: los ${n} lugares están ocupados o esperando que el organizador revise el pago. Si rechazan a un equipo, el lugar se vuelve a abrir.`],
   [/el torneo ya tiene sus (\d+) equipos aprobados/, (_, n) => `El torneo ya completó sus ${n} equipos. No quedan cupos.`],
   [/este torneo todav[ií]a no recibe inscripciones/, () => 'Este torneo aún no recibe inscripciones: el complejo todavía no aprobó la cancha.'],
   [/este torneo ya no recibe inscripciones/, () => 'Las inscripciones de este torneo ya cerraron.'],
