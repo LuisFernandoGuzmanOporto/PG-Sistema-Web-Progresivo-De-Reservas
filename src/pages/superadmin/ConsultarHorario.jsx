@@ -170,11 +170,16 @@ export default function ConsultarHorario() {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <EstadoReserva r={r} />
+                      {/* La asistencia es de las reservas de clientes, y solo
+                          cuando ya pasó: en un torneo o en un día que todavía no
+                          llega, «No se marcó la asistencia» parecía una falta */}
+                      {!r.torneo && fecha <= hoyBolivia() && (
                       <p style={{ fontSize: '0.76rem', marginTop: 6, color: r.asistencia === 'presente' ? '#22c55e' : r.asistencia === 'ausente' ? '#ef4444' : '#666' }}>
                         {r.asistencia === 'presente' ? '✓ Se marcó que llegó'
                           : r.asistencia === 'ausente' ? '✕ Se marcó que no se presentó'
                           : 'No se marcó la asistencia'}
                       </p>
+                      )}
                     </div>
                   </div>
                   {NO_OCUPO[r.estado] && <p style={{ color: '#888', fontSize: '0.76rem', marginTop: 6 }}>⚠ {NO_OCUPO[r.estado]}: no estaba en la cancha por esta reserva.</p>}
