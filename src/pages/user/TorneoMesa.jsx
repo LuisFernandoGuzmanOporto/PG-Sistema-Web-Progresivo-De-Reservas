@@ -13,7 +13,7 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
 import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
-         cerrarTorneo } from '../../lib/guardar'
+         cerrarTorneo, registrarEnBitacora } from '../../lib/guardar'
 import { TORNEOS, torneoPorId, equiposPorGrupo, plantillasDe,
          USUARIO_ACTUAL, SESION, EMPLEADO_ACTUAL, puede, mismo } from '../../lib/datos'
 
@@ -452,6 +452,15 @@ export default function TorneoMesa() {
       : 'Correccion realizada')
   }
 
+  // La bitácora del complejo: lo que hace su personal en la mesa queda con su
+  // nombre y la hora, como las reservas o la asistencia. Antes la mesa no
+  // anotaba nada y «Mi turno» del empleado salía vacío (revisión del 13/12/2026).
+  // En el torneo de un cliente no hay personal del complejo de por medio.
+  const anotarEnBitacora = (accion, detalle) => {
+    if (SESION.rol !== 'admin_empresa' && SESION.rol !== 'empleado') return
+    registrarEnBitacora({ tipo: 'torneo', accion, detalle: TORNEO.nombre + ' · ' + detalle })
+  }
+
   const iniciarPartido = async () => {
     // En fútbol el reloj arranca con el partido; en los demás no hay reloj
     const reloj = config.tieneMinuto ? new Date().toISOString() : null
@@ -462,6 +471,7 @@ export default function TorneoMesa() {
     actualizarPartido(partidoSeleccionado, p => ({ ...p, estado: 'en_vivo', minuto: 0, relojDesde: reloj }))
     setAhora(Date.now())
     registrarAccion('Partido iniciado')
+    anotarEnBitacora('Inició un partido', partido.equipo1 + ' vs ' + partido.equipo2)
   }
 
   /** Empate: descanso para hidratarse y después el tiempo extra (o la prórroga). */
@@ -561,6 +571,9 @@ export default function TorneoMesa() {
     setTanda([])
     setEligioPenales(false)
     registrarAccion('Partido finalizado: ' + p.equipo1 + ' ' + p.g1 + ' - ' + p.g2 + ' ' + p.equipo2)
+    anotarEnBitacora('Finalizó un partido', p.equipo1 + ' ' + p.g1 + ' - ' + p.g2 + ' ' + p.equipo2
+      + (requierePenales ? ` (${tandaEstado.a}-${tandaEstado.b} pen.)` : '')
+      + (setsDelPartido?.ganador ? ` · sets ${setsDelPartido.ganados1}-${setsDelPartido.ganados2}` : ''))
     setConfirmFinalizar(false)
 
     // Si la que termino es la final, el torneo termino: hay campeon y no queda
