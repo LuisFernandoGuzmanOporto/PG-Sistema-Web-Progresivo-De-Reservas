@@ -21,7 +21,7 @@ import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
 import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
          ESTADO_SOLICITUD, mismo, empresaPorId,
-         miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar, minutosParaPagar } from '../../lib/datos'
+         miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar, minutosParaPagar, apartadoVigente } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
 import { montoBs } from '../../lib/dinero'
 
@@ -418,6 +418,11 @@ export default function TorneoDetalle() {
                 {torneoData.estado === 'inscripciones' && equiposPorAprobar(torneoData).length > 0 && (
                   <p style={{ fontSize: '0.72rem', color: '#f59e0b', marginTop: 2 }}>
                     + {equiposPorAprobar(torneoData).length} por aprobar
+                  </p>
+                )}
+                {torneoData.estado === 'inscripciones' && torneoData.equipos.filter(apartadoVigente).length > 0 && (
+                  <p style={{ fontSize: '0.72rem', color: '#00BCD4', marginTop: 2 }}>
+                    + {torneoData.equipos.filter(apartadoVigente).length} pagando
                   </p>
                 )}
               </div>
