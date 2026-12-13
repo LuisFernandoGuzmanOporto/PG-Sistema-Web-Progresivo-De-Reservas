@@ -571,7 +571,7 @@ export const torneosCreadosPor = (usuarioId = USUARIO_ACTUAL.id) =>
  */
 export const miEquipoEn = (t, usuarioId = USUARIO_ACTUAL.id) => {
   const mios = (t?.equipos || []).filter(e => (e.integrantes_ids || []).some(x => mismo(x, usuarioId)))
-  return mios.find(e => e.estado !== 'rechazado') || mios[0] || null
+  return mios.find(e => e.estado !== 'rechazado' && e.estado !== 'vencido') || mios[0] || null
 }
 
 /**
@@ -580,7 +580,8 @@ export const miEquipoEn = (t, usuarioId = USUARIO_ACTUAL.id) => {
  */
 export const yaInscritoEn = (t, usuarioId = USUARIO_ACTUAL.id) => {
   const eq = miEquipoEn(t, usuarioId)
-  return eq && eq.estado !== 'rechazado' ? eq : null
+  // Vencido (no pagó a tiempo): puede volver a inscribirse, como el rechazado
+  return eq && eq.estado !== 'rechazado' && eq.estado !== 'vencido' ? eq : null
 }
 
 export const torneosDondeParticipa = (usuarioId = USUARIO_ACTUAL.id) =>
@@ -674,7 +675,8 @@ export const equiposPorAprobar = (t) => (t?.equipos || []).filter(e => e.estado 
  */
 export const cupoLleno = (t) =>
   Number(t?.maxEquipos) > 0 &&
-  equiposAprobados(t).length + equiposPorAprobar(t).length >= Number(t.maxEquipos)
+  equiposAprobados(t).length + equiposPorAprobar(t).length +
+    (t?.equipos || []).filter(apartadoVigente).length >= Number(t.maxEquipos)
 
 export const puedeInscribirseEn = (t) =>
   SESION.rol === 'cliente' && !mismo(t.creador_id, USUARIO_ACTUAL.id) &&
@@ -684,7 +686,18 @@ export const SOLICITUD_BADGE = {
   aprobado:  { label: 'Aprobado',  color: '#22c55e' },
   pendiente: { label: 'Pendiente', color: '#f59e0b' },
   rechazado: { label: 'Rechazado', color: '#ef4444' },
+  // migraciones/078: apartado 15 minutos mientras paga; vencido si no pagó
+  apartado:  { label: 'Pagando',   color: '#00BCD4' },
+  vencido:   { label: 'Venció sin pagar', color: '#9a9a9a' },
 }
+
+/** Un equipo apartado que todavía está dentro de sus 15 minutos para pagar. */
+export const apartadoVigente = (e) =>
+  e?.estado === 'apartado' && (!e.apartaHasta || new Date(e.apartaHasta) > new Date())
+
+/** Minutos que le quedan para pagar (redondeado hacia arriba), o 0. */
+export const minutosParaPagar = (e) =>
+  apartadoVigente(e) && e.apartaHasta ? Math.max(0, Math.ceil((new Date(e.apartaHasta) - new Date()) / 60000)) : 0
 
 // ── Canchas por complejo ────────────────────────
 export const CANCHAS_POR_EMPRESA = {

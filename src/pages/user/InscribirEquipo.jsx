@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { digitosDe, errorEnTelefono, errorEnNombre, errorEnNombreDeAlgo } from '../../lib/validaciones'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
@@ -70,6 +70,17 @@ export default function InscribirEquipo() {
   const [subiendoComp, setSubiendoComp]   = useState(false)
   const [errorComp, setErrorComp]         = useState(null)
   const [equipoId, setEquipoId]           = useState(null)
+  // Cómo quedó la inscripción (migraciones/078): «apartado» 15 minutos
+  // mientras paga, «pendiente» cuando subió el comprobante, «vencido» si se
+  // le pasó el tiempo. Antes decía «¡Equipo inscrito!» antes de pagar.
+  const [estadoEquipo, setEstadoEquipo]   = useState(null)
+  const [apartaHasta, setApartaHasta]     = useState(null)
+  const [ahora, setAhora]                 = useState(Date.now())
+  useEffect(() => {
+    if (!apartaHasta) return
+    const reloj = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(reloj)
+  }, [apartaHasta])
   // El que inscribe suele ser el capitán: sus datos ya vienen de su cuenta y
   // los puede cambiar si el capitán es otro. Antes había que escribirlos.
   const [capitan, setCapitan] = useState({
@@ -163,7 +174,14 @@ export default function InscribirEquipo() {
   // Ya tiene un equipo pendiente o aprobado en este torneo: no se inscribe
   // dos veces. Pasaba al volver atrás o al entrar otra vez por el enlace.
   const yaInscrito = yaInscritoEn(torneo)
-  if (yaInscrito && !submitted) {
+  // Volvió a entrar para pagar su apartado: se le muestra el paso del pago
+  const retomaPago = yaInscrito?.estado === 'apartado' && !submitted
+  if (retomaPago) {
+    setEquipoId(yaInscrito.id); setNombreEquipo(yaInscrito.nombre)
+    setEstadoEquipo('apartado'); setApartaHasta(yaInscrito.apartaHasta || null)
+    setSubmitted(true)
+  }
+  if (yaInscrito && !submitted && !retomaPago) {
     return (
       <Layout role="user">
         <div className="empty-state" style={{ padding: '48px 20px' }}>
@@ -297,13 +315,15 @@ export default function InscribirEquipo() {
     // participaciones» lo muestran como pendiente sin recargar la página.
     const e = g.equipo
     torneo.equipos.push({
-      id: e.id, nombre: e.nombre, capitan: e.capitan_nombre, estado: e.estado,
+      id: e.id, nombre: e.nombre, capitan: e.capitan_nombre, estado: e.estado, apartaHasta: e.aparta_hasta || null,
       comprobante: e.comprobante_url, capitan_id: e.capitan_id, integrantes_ids: [e.capitan_id],
       creadoEl: e.created_at,
       escudo: e.escudo_url || null, codigoCanje: e.codigo_canje || null,
       jugadores: g.jugadores,
     })
     setEquipoId(e.id)
+    setEstadoEquipo(e.estado)
+    setApartaHasta(e.aparta_hasta || null)
     setSubmitted(true)
     recargarPerfil?.()
   }
@@ -329,25 +349,51 @@ export default function InscribirEquipo() {
     setSubiendoComp(false)
     if (g.error) { setErrorComp(g.error); setComprobante(null); return }
 
+    // La base decide cómo queda: a tiempo, pendiente; tarde, pendiente si
+    // quedaba lugar o vencido si no (migraciones/078)
+    const fila = g.filas?.[0]
     const enMemoria = torneo.equipos.find(e => e.id === equipoId)
-    if (enMemoria) enMemoria.comprobante = r.ruta
+    if (enMemoria) { enMemoria.comprobante = r.ruta; if (fila) { enMemoria.estado = fila.estado; enMemoria.apartaHasta = null } }
+    if (fila) { setEstadoEquipo(fila.estado); setApartaHasta(null) }
 
     setCompRuta(r.ruta)
   }
 
   // ── PANTALLA DE CONFIRMACIÓN ──
   if (submitted) {
+    // Apartado: cuánto le queda; si llegó a cero, ya se venció
+    const resta = apartaHasta ? Math.max(0, new Date(apartaHasta).getTime() - ahora) : 0
+    const fase = estadoEquipo === 'apartado' ? (resta > 0 ? 'apartado' : 'vencidoSinPago')
+      : estadoEquipo === 'vencido' ? (compRuta ? 'vencidoPagado' : 'vencidoSinPago')
+      : 'inscrito'
+    const reloj = String(Math.floor(resta / 60000)).padStart(2, '0') + ':' + String(Math.floor(resta / 1000) % 60).padStart(2, '0')
+    const CABECERA = {
+      apartado:       { icono: '⏳', color: '#00BCD4', titulo: 'Cupo apartado',
+        texto: <>Tu equipo <strong style={{ color: '#f5f5f5' }}>{nombreEquipo}</strong> tiene su lugar guardado en <strong style={{ color: '#f5f5f5' }}>{torneo.nombre}</strong>. Paga con el QR y sube el comprobante antes de que se acabe el tiempo para quedar inscrito.</> },
+      vencidoSinPago: { icono: '⌛', color: '#f59e0b', titulo: 'Se venció el tiempo para pagar',
+        texto: <>Pasaron los 15 minutos sin el comprobante. Si ya pagaste, súbelo igual: si todavía queda un lugar, tu equipo entra; si no, el organizador te devuelve la inscripción.</> },
+      vencidoPagado:  { icono: '💸', color: '#f59e0b', titulo: 'Pagaste fuera de tiempo',
+        texto: <>El cupo de <strong style={{ color: '#f5f5f5' }}>{nombreEquipo}</strong> ya lo tomó otro equipo. El organizador ya tiene tu comprobante y te devolverá la inscripción.</> },
+      inscrito:       { icono: '✅', color: '#22c55e', titulo: '¡Equipo Inscrito!',
+        texto: <>Tu equipo <strong style={{ color: '#f5f5f5' }}>{nombreEquipo}</strong> quedó inscrito en <strong style={{ color: '#f5f5f5' }}>{torneo.nombre}</strong>{Number(torneo.precio) > 0 && !canjeAplicado ? ' con su comprobante' : ''}. El organizador revisa y aprueba la inscripción.</> },
+    }[fase]
     return (
       <Layout role="user">
         <div style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center' }}>
-          <div style={{ fontSize: '4rem', marginBottom: 16 }}>✅</div>
-          <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', color: '#22c55e', marginBottom: 8 }}>
-            ¡Equipo Inscrito!
+          <div style={{ fontSize: '4rem', marginBottom: 16 }}>{CABECERA.icono}</div>
+          <h1 style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', color: CABECERA.color, marginBottom: 8 }}>
+            {CABECERA.titulo}
           </h1>
-          <p style={{ color: '#888', fontSize: '0.88rem', lineHeight: 1.7, marginBottom: 24 }}>
-            Tu equipo <strong style={{ color: '#f5f5f5' }}>{nombreEquipo}</strong> ha sido inscrito correctamente en{' '}
-            <strong style={{ color: '#f5f5f5' }}>{torneo.nombre}</strong>.
+          <p style={{ color: '#b0b0b0', fontSize: '0.88rem', lineHeight: 1.7, marginBottom: fase === 'apartado' ? 12 : 24 }}>
+            {CABECERA.texto}
           </p>
+          {fase === 'apartado' && (
+            <div role="timer" aria-live="polite" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', padding: '10px 22px',
+              borderRadius: 14, border: '1px solid rgba(0,188,212,0.35)', background: 'rgba(0,188,212,0.08)', marginBottom: 24 }}>
+              <span style={{ fontSize: '0.72rem', color: '#9a9a9a' }}>Tiempo para pagar</span>
+              <span style={{ fontFamily: 'Bebas Neue', fontSize: '2.2rem', color: resta < 120000 ? '#f59e0b' : '#00BCD4', lineHeight: 1 }}>{reloj}</span>
+            </div>
+          )}
 
           {/* Cubierta con puntos: no hay nada que pagar ni que subir */}
           {canjeAplicado && (
@@ -370,7 +416,7 @@ export default function InscribirEquipo() {
             </div>
           )}
 
-          {!canjeAplicado && Number(torneo.precio) > 0 && (
+          {!canjeAplicado && Number(torneo.precio) > 0 && fase !== 'vencidoPagado' && (fase !== 'inscrito' || compRuta) && (
           <div style={{ padding: 20, background: 'rgba(0,188,212,0.08)', border: '1px solid rgba(0,188,212,0.2)', borderRadius: 14, marginBottom: 24, textAlign: 'left' }}>
             <p style={{ color: '#00BCD4', fontWeight: 700, fontSize: '0.88rem', marginBottom: 12 }}>💳 Siguiente paso — Pago con QR</p>
             <p style={{ color: '#888', fontSize: '0.82rem', lineHeight: 1.6, marginBottom: 12 }}>
@@ -407,7 +453,7 @@ export default function InscribirEquipo() {
                 onChange={e => { elegirComprobante(e.target.files?.[0]); e.target.value = '' }} />
             </label>
 
-            {compRuta && (
+            {compRuta && fase === 'inscrito' && (
               <p style={{ color: '#22c55e', fontSize: '0.75rem', marginTop: 6, textAlign: 'center' }}>
                 Comprobante guardado. El organizador ya puede revisarlo.
               </p>
@@ -418,8 +464,10 @@ export default function InscribirEquipo() {
               </p>
             )}
             {!compRuta && !errorComp && !subiendoComp && (
-              <p style={{ color: '#666', fontSize: '0.75rem', marginTop: 6, textAlign: 'center' }}>
-                Sin el comprobante el organizador no podrá aprobar tu equipo
+              <p style={{ color: '#9a9a9a', fontSize: '0.75rem', marginTop: 6, textAlign: 'center' }}>
+                {fase === 'apartado'
+                  ? 'Si pasan los 15 minutos sin el comprobante, el cupo se libera para otro equipo.'
+                  : 'Sin el comprobante el organizador no podrá aprobar tu equipo'}
               </p>
             )}
           </div>

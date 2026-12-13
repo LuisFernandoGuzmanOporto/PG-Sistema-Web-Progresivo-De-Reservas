@@ -592,7 +592,12 @@ async function traerYLlenar() {
         grupos: Object.keys(grupos).length ? grupos : null,
 
         equipos: misEquipos.map(e => ({
-          id: e.id, nombre: e.nombre, capitan: e.capitan_nombre, estado: e.estado,
+          id: e.id, nombre: e.nombre, capitan: e.capitan_nombre,
+          // Apartado mientras paga, 15 minutos (migraciones/078). Uno al que
+          // ya se le pasó el tiempo se muestra vencido aunque la base todavía
+          // no lo haya marcado (lo marca cuando alguien quiere ese cupo).
+          estado: e.estado === 'apartado' && e.aparta_hasta && new Date(e.aparta_hasta) <= new Date() ? 'vencido' : e.estado,
+          apartaHasta: e.aparta_hasta || null,
           comprobante: e.comprobante_url, capitan_id: e.capitan_id, creadoEl: e.created_at,
           telefono: telefonoDeEquipo.get(e.id) || null,
           // Quienes con cuenta son parte del equipo: el capitan que lo inscribio

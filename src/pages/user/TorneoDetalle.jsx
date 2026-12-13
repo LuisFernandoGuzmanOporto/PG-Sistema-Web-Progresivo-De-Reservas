@@ -21,7 +21,7 @@ import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
 import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
          ESTADO_SOLICITUD, mismo, empresaPorId,
-         miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar } from '../../lib/datos'
+         miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar, minutosParaPagar } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
 import { montoBs } from '../../lib/dinero'
 
@@ -460,10 +460,29 @@ export default function TorneoDetalle() {
                 background: SOLICITUD_BADGE[miEquipo.estado].color + '14',
                 border: '1px solid ' + SOLICITUD_BADGE[miEquipo.estado].color + '44' }}>
                 <p style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 4, color: SOLICITUD_BADGE[miEquipo.estado].color }}>
-                  {miEquipo.estado === 'pendiente' ? '⏳ Tu equipo está por aprobar'
+                  {miEquipo.estado === 'apartado' ? '💳 Tu cupo está apartado: falta pagar'
+                    : miEquipo.estado === 'vencido' ? (miEquipo.comprobante ? '💸 Pagaste fuera de tiempo' : '⌛ Se venció el tiempo para pagar')
+                    : miEquipo.estado === 'pendiente' ? '⏳ Tu equipo está por aprobar'
                     : miEquipo.estado === 'aprobado' ? '✓ Tu equipo está inscrito'
                     : '✕ El organizador rechazó tu inscripción'}
                 </p>
+                {miEquipo.estado === 'apartado' ? (
+                  <>
+                    <p style={{ color: '#b0b0b0', fontSize: '0.8rem', lineHeight: 1.5, marginBottom: 8 }}>
+                      <strong style={{ color: '#f5f5f5' }}>{miEquipo.nombre}</strong> tiene su lugar guardado
+                      {minutosParaPagar(miEquipo) ? ' ' + minutosParaPagar(miEquipo) + ' min más' : ''}. Paga con el QR y sube el comprobante para quedar inscrito.
+                    </p>
+                    <button className="btn btn-accent btn-sm" style={{ color: '#000' }}
+                      onClick={() => navigate(`/app/torneos/${torneoData.id}/inscribir`)}>💳 Pagar ahora</button>
+                  </>
+                ) : miEquipo.estado === 'vencido' ? (
+                  <p style={{ color: '#b0b0b0', fontSize: '0.8rem', lineHeight: 1.5 }}>
+                    <strong style={{ color: '#f5f5f5' }}>{miEquipo.nombre}</strong>
+                    {miEquipo.comprobante
+                      ? ' · El cupo ya lo tomó otro equipo. El organizador te devolverá la inscripción.'
+                      : ' · Pasaron los 15 minutos sin el comprobante y el cupo se liberó. Si quedan lugares, puedes inscribirte de nuevo.'}
+                  </p>
+                ) : (
                 <p style={{ color: '#888', fontSize: '0.8rem', lineHeight: 1.5 }}>
                   <strong style={{ color: '#f5f5f5' }}>{miEquipo.nombre}</strong>
                   {miEquipo.estado === 'pendiente'
@@ -474,6 +493,7 @@ export default function TorneoDetalle() {
                       ? ' · Ya tienes tu lugar en el torneo.'
                       : ' · Puedes volver a inscribirlo mientras las inscripciones sigan abiertas.'}
                 </p>
+                )}
               </div>
             )}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -796,6 +816,18 @@ export default function TorneoDetalle() {
                             <button onClick={() => setModalComprobante(eq)} style={{ padding: '7px 14px', background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 8, color: '#00BCD4', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>
                               🧾 Comprobante
                             </button>
+                          )}
+                          {eq.estado === 'apartado' && (
+                            <span style={{ fontSize: '0.74rem', color: '#00BCD4', alignSelf: 'center' }}>
+                              💳 Está pagando{minutosParaPagar(eq) ? ' · le quedan ' + minutosParaPagar(eq) + ' min' : ''}. Cuando suba el comprobante lo puedes aprobar.
+                            </span>
+                          )}
+                          {eq.estado === 'vencido' && (
+                            <span style={{ fontSize: '0.74rem', color: eq.comprobante ? '#f59e0b' : '#9a9a9a', alignSelf: 'center' }}>
+                              {eq.comprobante
+                                ? '💸 Pagó fuera de tiempo y ya no había cupo: devuélvele Bs. ' + montoBs(torneoData.precio)
+                                : '⌛ No pagó en los 15 minutos: su cupo se liberó'}
+                            </span>
                           )}
                           {eq.estado === 'pendiente' && faltaPago(eq) && (
                             <span style={{ fontSize: '0.74rem', color: '#f59e0b', alignSelf: 'center' }}>⏳ Aún no subió el comprobante</span>
