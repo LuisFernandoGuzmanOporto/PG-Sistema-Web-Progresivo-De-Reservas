@@ -782,3 +782,56 @@ img, video { max-width: 100%; }
 .panel-fila > * { min-width: 0; }
 @media (max-width: 1200px) { .panel-fila { grid-template-columns: minmax(0, 1fr); } }
 .barra-mes:hover > div { filter: brightness(1.25); }
+
+/* ── Portada (revisión del 13/12/2026) ─────────────────────────────────────
+   Los celulares dibujados de «Así se ve», los pasos de «Cómo funciona» y los
+   deportes en fila. Con datos de ejemplo: la portada es pública y una
+   captura real mostraría nombres de personas. */
+.telefono {
+  width: 250px; max-width: 100%; aspect-ratio: 9 / 18.5; border-radius: 34px; padding: 10px;
+  background: #050505; border: 1px solid #2c2c2c;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 4px #161616;
+  margin: 0 auto; position: relative;
+}
+.telefono::before {               /* la cámara */
+  content: ''; position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+  width: 64px; height: 6px; border-radius: 6px; background: #1d1d1d;
+}
+.telefono-pantalla {
+  height: 100%; border-radius: 26px; background: #121212; overflow: hidden;
+  padding: 30px 14px 14px; display: flex; flex-direction: column; gap: 8px;
+  font-size: 0.72rem; color: #d4d4d4;
+}
+.telefono-hora { display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 10px; border-radius: 9px; background: #1c1c1c; border: 1px solid #262626; }
+.portada-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.portada-celulares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; }
+.portada-deportes { display: flex; flex-wrap: wrap; gap: 10px; }
+.solo-celular { display: none; }
+.portada-deportes > * {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 100px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  color: #d4d4d4; font-size: 0.86rem; font-weight: 500;
+}
+@media (max-width: 900px) {
+  /* Los tres celulares en una fila que se desliza de costado: uno debajo del
+     otro alargaban la página a más de 6.000 px */
+  .portada-celulares {
+    display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: 4px 24px 12px; margin: 0 -24px; scrollbar-width: none;
+  }
+  .portada-celulares::-webkit-scrollbar { display: none; }
+  .solo-celular { display: block; }
+  .portada-celulares > * { flex: 0 0 72%; max-width: 260px; scroll-snap-align: center; }
+  .portada-pasos { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .portada-hero-telefono { display: none; }    /* abajo están los tres celulares */
+  .portada-hero-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 560px) {
+  /* Los deportes de a tres por fila, no uno debajo del otro */
+  .portada-deportes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .portada-deportes > * { justify-content: center; flex-direction: column; gap: 2px; padding: 8px 4px; border-radius: 12px; font-size: 0.74rem; }
+  /* Las tarjetas de la portada, más cortas: el detalle ya lo cuentan los celulares */
+  .portada-tarjeta ul { display: none !important; }
+  .portada-tarjeta { padding: 20px !important; }
+}

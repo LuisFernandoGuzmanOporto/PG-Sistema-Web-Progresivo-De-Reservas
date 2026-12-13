@@ -38,6 +38,80 @@ const FEATURES = [
 // se agrega aqui y en las canchas de datos.js.
 const SPORTS = ['⚽ Fútbol', '🎾 Wally', '🏓 Pádel', '🏀 Básquetbol', '🏐 Voleibol', '🎾 Tenis']
 
+// ── «Así se ve»: tres pantallas dibujadas con datos de ejemplo ──────────────
+// La portada es pública: una captura real mostraría nombres y reservas de
+// personas. Estas imitan las pantallas de la aplicación con datos inventados.
+const HORAS = [
+  ['17:00', 'Libre', '#22c55e'], ['18:00', '✓ Elegida', '#00BCD4'], ['19:00', '✓ Elegida', '#00BCD4'],
+  ['20:00', 'Reservado', '#888'], ['21:00', '🏆 Torneo', '#f59e0b'],
+]
+
+function PantallaCalendario() {
+  return (
+    <div className="telefono-pantalla">
+      <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.05rem', color: '#f5f5f5', letterSpacing: 0.5 }}>Cancha de Fútbol 5</p>
+      <p style={{ color: '#9a9a9a', marginTop: -6 }}>Jueves 18 · Bs. 90 la hora</p>
+      {HORAS.map(([h, t, c]) => (
+        <div key={h} className="telefono-hora" style={c === '#00BCD4' ? { borderColor: 'rgba(0,188,212,0.5)', background: 'rgba(0,188,212,0.1)' } : null}>
+          <span style={{ color: '#bdbdbd' }}>{h}</span><span style={{ color: c, fontWeight: 600 }}>{t}</span>
+        </div>
+      ))}
+      <div style={{ marginTop: 'auto', padding: '9px 10px', borderRadius: 10, background: '#8B0000', color: '#fff', textAlign: 'center', fontWeight: 700 }}>
+        Apartar 18:00 – 20:00 · Bs. 180
+      </div>
+    </div>
+  )
+}
+
+function PantallaQR() {
+  // Un QR de mentira: un patrón fijo de cuadritos, no lleva a ningún pago
+  // con los tres cuadrados de las esquinas, como uno de verdad
+  const celdas = Array.from({ length: 121 }, (_, i) => {
+    const f = Math.floor(i / 11), c = i % 11
+    const esquina = (f < 3 && c < 3) || (f < 3 && c > 7) || (f > 7 && c < 3)
+    if (esquina) return true
+    if (f === 3 || c === 3 || (f < 4 && c === 7) || (f === 7 && c < 4)) return false
+    return ((f * 31 + c * 17 + f * c * 7) % 5) < 2
+  })
+  return (
+    <div className="telefono-pantalla" style={{ alignItems: 'center', textAlign: 'center' }}>
+      <p style={{ fontFamily: 'Bebas Neue', fontSize: '1.05rem', color: '#f5f5f5' }}>Paga con el QR del complejo</p>
+      <p style={{ color: '#9a9a9a', marginTop: -6 }}>La hora queda a tu nombre</p>
+      <div style={{ fontFamily: 'Bebas Neue', fontSize: '1.9rem', color: '#f59e0b', lineHeight: 1 }}>09:42</div>
+      <div style={{ background: '#fff', padding: 8, borderRadius: 10, display: 'grid', gridTemplateColumns: 'repeat(11, 9px)', gap: 1 }} aria-hidden="true">
+        {celdas.map((n, i) => <span key={i} style={{ width: 9, height: 9, background: n ? '#111' : '#fff' }} />)}
+      </div>
+      <p style={{ color: '#bdbdbd' }}>Total: <strong style={{ color: '#f5f5f5' }}>Bs. 180</strong></p>
+      <div style={{ marginTop: 'auto', width: '100%', padding: '9px 10px', borderRadius: 10, border: '1px dashed #3a3a3a', color: '#bdbdbd' }}>
+        📎 Adjuntar comprobante
+      </div>
+    </div>
+  )
+}
+
+function PantallaEnVivo() {
+  return (
+    <div className="telefono-pantalla">
+      <p style={{ color: '#ef4444', fontWeight: 700 }}>🔴 EN VIVO · Final</p>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', textAlign: 'center', padding: '10px 0' }}>
+        <span style={{ color: '#f5f5f5', fontWeight: 600 }}>Club Arocagua</span>
+        <span style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', color: '#f5f5f5', padding: '0 8px' }}>2 - 1</span>
+        <span style={{ color: '#f5f5f5', fontWeight: 600 }}>Atlético Pacata</span>
+      </div>
+      {[['⚽', 'Gol · #9 Arocagua', "14'"], ['🟨', 'Amarilla · #5 Pacata', "22'"], ['⚽', 'Gol · #7 Pacata', "30'"], ['⚽', 'Gol · #9 Arocagua', "41'"]].map(([i, t, m]) => (
+        <div key={t + m} className="telefono-hora"><span>{i} {t}</span><span style={{ color: '#ef4444' }}>{m}</span></div>
+      ))}
+      <p style={{ marginTop: 'auto', color: '#9a9a9a', textAlign: 'center' }}>Se actualiza solo cada 15 segundos</p>
+    </div>
+  )
+}
+
+const PASOS = [
+  ['1', 'Elige cancha y hora', 'Mira las horas libres de cada complejo, del día que quieras.'],
+  ['2', 'Paga con el QR', 'La hora queda apartada a tu nombre mientras pagas y subes el comprobante.'],
+  ['3', 'Juega y suma puntos', 'El complejo confirma, te llega el aviso y cada reserva te da puntos.'],
+]
+
 export default function LandingPage() {
   const navigate = useNavigate()
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -86,7 +160,7 @@ export default function LandingPage() {
 
       {/* HERO */}
       <section className="hero-bg" style={{ paddingTop: 140, paddingBottom: 100, minHeight: '92vh', display: 'flex', alignItems: 'center' }}>
-        <div className="container" style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'center' }}>
+        <div className="container portada-hero-grid" style={{ maxWidth: 1200, margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 60, alignItems: 'center' }}>
           <div style={{ animation: 'fadeIn 0.7s ease' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,188,212,0.1)', border: '1px solid rgba(0,188,212,0.3)', borderRadius: 100, padding: '6px 16px', marginBottom: 24 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#00BCD4', display: 'inline-block', animation: 'pulse 2s infinite' }}></span>
@@ -111,38 +185,74 @@ export default function LandingPage() {
               <button className="btn btn-accent btn-lg" onClick={() => navigate('/login')}>
                 🚀 Comenzar Gratis
               </button>
-              <button className="btn btn-outline btn-lg" onClick={() => navigate('/login')}>
-                Ver Canchas
+              {/* Antes «Ver Canchas», que mandaba al login sin decir por qué:
+                  sin cuenta no se ven las canchas. Ahora baja a explicarlo. */}
+              <button className="btn btn-outline btn-lg"
+                onClick={() => document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth' })}>
+                Cómo funciona
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: 32, marginTop: 40, minHeight: 58 }}>
+            <div className="portada-deportes" style={{ marginTop: 32 }} aria-label="Deportes">
+              {SPORTS.map(sport => (
+                <span key={sport}><span style={{ fontSize: '1.15rem' }}>{sport.split(' ')[0]}</span>{sport.split(' ')[1]}</span>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: 32, marginTop: 28, minHeight: 58 }}>
               {(cifras || []).map(([n, l]) => (
                 <div key={l}>
                   <div style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', color: '#f5f5f5' }}>{n}</div>
-                  <div style={{ fontSize: '0.8rem', color: '#666', fontWeight: 500 }}>{l}</div>
+                  <div style={{ fontSize: '0.8rem', color: '#9a9a9a', fontWeight: 500 }}>{l}</div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Hero right - Sports grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, animation: 'fadeIn 0.9s ease' }}>
-            {SPORTS.map((sport, i) => (
-              <div key={sport} className="card" style={{
-                padding: '16px 20px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                background: i % 3 === 0 ? 'rgba(139,0,0,0.15)' : i % 3 === 1 ? 'rgba(0,188,212,0.08)' : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${i % 3 === 0 ? 'rgba(139,0,0,0.3)' : i % 3 === 1 ? 'rgba(0,188,212,0.2)' : 'rgba(255,255,255,0.06)'}`,
-                fontSize: '0.95rem',
-                fontWeight: 500,
-                cursor: 'default',
-                animationDelay: `${i * 0.05}s`
-              }}>
-                <span style={{ fontSize: '1.3rem' }}>{sport.split(' ')[0]}</span>
-                <span style={{ color: '#ccc' }}>{sport.split(' ')[1]}</span>
+          {/* A la derecha, cómo se ve: antes eran seis botones de deportes que no
+              hacían nada. Los deportes pasaron abajo, en una fila. */}
+          <div className="portada-hero-telefono" style={{ animation: 'fadeIn 0.9s ease' }}>
+            <div className="telefono"><PantallaCalendario /></div>
+          </div>
+        </div>
+      </section>
+
+      {/* CÓMO FUNCIONA: el sistema en tres pasos */}
+      <section id="como-funciona" style={{ padding: '90px 0 40px', background: '#0f0f0f', scrollMarginTop: 70 }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+          <div style={{ textAlign: 'center', marginBottom: 44 }}>
+            <h2 className="display-md" style={{ fontFamily: 'Bebas Neue', color: '#f5f5f5', marginBottom: 12 }}>CÓMO FUNCIONA</h2>
+            <p style={{ color: '#a3a3a3', fontSize: '1rem' }}>Reservar una cancha te toma menos de un minuto</p>
+          </div>
+          <div className="portada-pasos">
+            {PASOS.map(([n, t, d]) => (
+              <div key={n} className="card" style={{ padding: 24, display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+                <span style={{ flexShrink: 0, width: 40, height: 40, borderRadius: '50%', background: 'rgba(0,188,212,0.12)', border: '1px solid rgba(0,188,212,0.4)', color: '#00BCD4', fontFamily: 'Bebas Neue', fontSize: '1.4rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
+                <div>
+                  <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.25rem', letterSpacing: 0.8, color: '#f5f5f5', marginBottom: 4 }}>{t}</h3>
+                  <p style={{ color: '#a3a3a3', fontSize: '0.88rem', lineHeight: 1.6 }}>{d}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ASÍ SE VE: tres pantallas de la aplicación, con datos de ejemplo */}
+      <section style={{ padding: '60px 0 40px', background: '#0f0f0f' }}>
+        <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+          <div style={{ textAlign: 'center', marginBottom: 44 }}>
+            <h2 className="display-md" style={{ fontFamily: 'Bebas Neue', color: '#f5f5f5', marginBottom: 12 }}>ASÍ SE VE</h2>
+            <p style={{ color: '#a3a3a3', fontSize: '1rem' }}>En tu celular o en la computadora: se instala desde el navegador, sin tiendas</p>
+            <p className="solo-celular" style={{ color: '#9a9a9a', fontSize: '0.8rem', marginTop: 6 }}>Desliza para ver las tres →</p>
+          </div>
+          <div className="portada-celulares">
+            {[['Las horas libres al día', <PantallaCalendario key="c" />],
+              ['El pago con QR, sin efectivo', <PantallaQR key="q" />],
+              ['Los torneos en vivo', <PantallaEnVivo key="v" />]].map(([t, pantalla]) => (
+              <div key={t} style={{ textAlign: 'center' }}>
+                <div className="telefono">{pantalla}</div>
+                <p style={{ color: '#d4d4d4', fontWeight: 600, marginTop: 18 }}>{t}</p>
               </div>
             ))}
           </div>
@@ -156,20 +266,20 @@ export default function LandingPage() {
             <h2 className="display-md" style={{ fontFamily: 'Bebas Neue', color: '#f5f5f5', marginBottom: 12 }}>
               TODO LO QUE NECESITAS
             </h2>
-            <p style={{ color: '#666', fontSize: '1rem' }}>Una plataforma completa para el deporte en Cochabamba</p>
+            <p style={{ color: '#a3a3a3', fontSize: '1rem' }}>Una plataforma completa para el deporte en Cochabamba</p>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20 }}>
             {FEATURES.map((f, i) => (
-              <div key={f.title} className="card" style={{ padding: 28, animationDelay: `${i * 0.1}s` }}>
+              <div key={f.title} className="card portada-tarjeta" style={{ padding: 28, animationDelay: `${i * 0.1}s` }}>
                 <div style={{ width: 52, height: 52, borderRadius: 14, background: f.color + '22', border: `1px solid ${f.color}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.6rem', marginBottom: 16 }}>
                   {f.icon}
                 </div>
                 <h3 style={{ fontFamily: 'Bebas Neue', fontSize: '1.3rem', letterSpacing: 1, color: '#f5f5f5', marginBottom: 8 }}>{f.title}</h3>
-                <p style={{ color: '#777', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: 16 }}>{f.desc}</p>
+                <p style={{ color: '#a8a8a8', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: 16 }}>{f.desc}</p>
                 <ul style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {f.items.map(item => (
-                    <li key={item} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: '#999' }}>
+                    <li key={item} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', color: '#b5b5b5' }}>
                       <span style={{ color: f.color, fontWeight: 700 }}>✓</span> {item}
                     </li>
                   ))}
@@ -186,7 +296,7 @@ export default function LandingPage() {
           <h2 className="display-md" style={{ fontFamily: 'Bebas Neue', color: '#f5f5f5', marginBottom: 16 }}>
             ¿LISTO PARA JUGAR?
           </h2>
-          <p style={{ color: '#777', marginBottom: 36, fontSize: '1rem' }}>
+          <p style={{ color: '#a8a8a8', marginBottom: 36, fontSize: '1rem' }}>
             Únete a Sportika y sé parte de la comunidad deportiva de Cochabamba
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -211,12 +321,12 @@ export default function LandingPage() {
               <h2 style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', color: '#f5f5f5', marginBottom: 12, lineHeight: 1 }}>
                 ¿TIENES UN COMPLEJO DEPORTIVO?
               </h2>
-              <p style={{ color: '#888', fontSize: '1rem', lineHeight: 1.7, maxWidth: 520, marginBottom: 20 }}>
+              <p style={{ color: '#b0b0b0', fontSize: '1rem', lineHeight: 1.7, maxWidth: 520, marginBottom: 20 }}>
                 Registra tu empresa en Sportika y llega a los jugadores de Cochabamba. Gestiona tus canchas, reservas, torneos y entrenamientos desde un solo panel.
               </p>
               <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
                 {['Gestión de reservas y pagos QR', 'Panel de administración completo', 'Visibilidad ante toda la comunidad'].map(b => (
-                  <span key={b} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: '#666' }}>
+                  <span key={b} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: '#a3a3a3' }}>
                     <span style={{ color: '#22c55e', fontWeight: 700 }}>✓</span> {b}
                   </span>
                 ))}
@@ -230,7 +340,8 @@ export default function LandingPage() {
               >
                 🏢 Registrar mi empresa
               </button>
-              <p style={{ color: '#444', fontSize: '0.75rem', textAlign: 'center' }}>Gratis — el equipo Sportika lo revisará</p>
+              {/* Casi no se leía (contraste 1,97); ahora pasa el mínimo de 4,5 */}
+              <p style={{ color: '#a3a3a3', fontSize: '0.78rem', textAlign: 'center' }}>Gratis — el equipo Sportika lo revisará</p>
             </div>
           </div>
         </div>
@@ -239,18 +350,23 @@ export default function LandingPage() {
       {/* FOOTER */}
       <footer style={{ padding: '40px 24px', background: '#0a0a0a', borderTop: '1px solid #1a1a1a' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div className="logo" style={{ fontSize: '1.4rem' }}>SPORT<span>IKA</span></div>
-          <p style={{ color: '#444', fontSize: '0.8rem' }}>© {new Date().getFullYear()} Sportika · Cochabamba, Bolivia</p>
+          <div>
+            <div className="logo" style={{ fontSize: '1.4rem' }}>SPORT<span>IKA</span></div>
+            <p style={{ color: '#9a9a9a', fontSize: '0.8rem', marginTop: 4 }}>Hecho en Cochabamba para el deporte boliviano</p>
+          </div>
+          <p style={{ color: '#9a9a9a', fontSize: '0.8rem' }}>© {new Date().getFullYear()} Sportika · Cochabamba, Bolivia</p>
           {/* Enlaces que llevan a algo de verdad, ninguno a '#' */}
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+            <a onClick={() => document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth' })}
+              style={{ color: '#a3a3a3', fontSize: '0.82rem', cursor: 'pointer' }}>Cómo funciona</a>
             <a onClick={() => navigate('/login')}
-              style={{ color: '#555', fontSize: '0.82rem', cursor: 'pointer' }}>Iniciar sesión</a>
+              style={{ color: '#a3a3a3', fontSize: '0.82rem', cursor: 'pointer' }}>Iniciar sesión</a>
             <a onClick={() => navigate('/registro-empresa')}
-              style={{ color: '#555', fontSize: '0.82rem', cursor: 'pointer' }}>Registrar mi complejo</a>
+              style={{ color: '#a3a3a3', fontSize: '0.82rem', cursor: 'pointer' }}>Registrar mi complejo</a>
             <a onClick={() => navigate('/privacidad')}
-              style={{ color: '#555', fontSize: '0.82rem', cursor: 'pointer' }}>Privacidad</a>
+              style={{ color: '#a3a3a3', fontSize: '0.82rem', cursor: 'pointer' }}>Privacidad</a>
             <a onClick={() => navigate('/terminos')}
-              style={{ color: '#555', fontSize: '0.82rem', cursor: 'pointer' }}>Términos</a>
+              style={{ color: '#a3a3a3', fontSize: '0.82rem', cursor: 'pointer' }}>Términos</a>
           </div>
         </div>
       </footer>
