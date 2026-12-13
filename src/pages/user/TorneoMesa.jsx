@@ -339,8 +339,28 @@ export default function TorneoMesa() {
     const idsSuspendidos = suspensiones.map(x => String(x.jugador_id))
     const motivoDe = Object.fromEntries(suspensiones.map(x => [String(x.jugador_id), x.detalle]))
 
+    // Expulsados EN ESTE partido: el que vio la roja, o dos amarillas en el
+    // mismo partido, ya no hace goles ni recibe más tarjetas (Fernando,
+    // 13/12/2026: antes seguía apareciendo en la lista)
+    const delPartido = (partido?.eventos || []).filter(ev => ev.jugador_id != null)
+    const expulsion = {}
+    const amarillasHoy = {}
+    for (const ev of delPartido) {
+      const k = String(ev.jugador_id)
+      if (ev.tipo === 'roja' && !expulsion[k]) expulsion[k] = 'Roja' + (ev.minuto != null ? ' a los ' + ev.minuto + "'" : '')
+      if (ev.tipo === 'amarilla') {
+        amarillasHoy[k] = (amarillasHoy[k] || 0) + 1
+        if (amarillasHoy[k] >= 2 && !expulsion[k]) expulsion[k] = 'Dos amarillas' + (ev.minuto != null ? ' (la segunda a los ' + ev.minuto + "')" : '')
+      }
+    }
+
     const jugadores = eq.jugadores.filter(j =>
-      j.habilitado && !idsSuspendidos.includes(String(j.id)))
+      j.habilitado && !idsSuspendidos.includes(String(j.id)) && !expulsion[String(j.id)])
+    const expulsados = eq.jugadores
+      .filter(j => expulsion[String(j.id)])
+      .map(j => ({ ...j, motivo: expulsion[String(j.id)] }))
+    // Con una amarilla en este partido, otra lo expulsa: se avisa antes
+    const conUnaAmarillaHoy = jugadores.filter(j => amarillasHoy[String(j.id)] === 1)
 
     // Los que estan a una amarilla de perderse el proximo: al que lleva la
     // planilla le sirve saberlo ANTES de sacar la tarjeta
@@ -350,7 +370,7 @@ export default function TorneoMesa() {
       .filter(j => j.amarillas > 0 && (j.amarillas + 1) % AMARILLAS_PARA_SUSPENDER === 0)
 
     setModalJugador({
-      tipo, equipoId, campoMetrica, jugadores, equipoNombre: eq.nombre,
+      tipo, equipoId, campoMetrica, jugadores, equipoNombre: eq.nombre, expulsados, conUnaAmarillaHoy,
       suspendidos: eq.jugadores
         .filter(j => idsSuspendidos.includes(String(j.id)))
         .map(j => ({ ...j, motivo: motivoDe[String(j.id)] })),
@@ -1112,6 +1132,29 @@ export default function TorneoMesa() {
                 </div>
               )}
 
+              {modalJugador.expulsados?.length > 0 && (
+                <div style={{ marginBottom: 10, padding: '8px 10px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 8 }}>
+                  <p style={{ color: '#ef4444', fontSize: '0.74rem', fontWeight: 700, marginBottom: 4 }}>
+                    🟥 Expulsados en este partido
+                  </p>
+                  {modalJugador.expulsados.map(j => (
+                    <p key={j.id} style={{ color: '#9a9a9a', fontSize: '0.73rem' }}>
+                      #{j.dorsal} {j.nombre} — {j.motivo}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {modalJugador.tipo === 'amarilla' && modalJugador.conUnaAmarillaHoy?.length > 0 && (
+                <div style={{ marginBottom: 10, padding: '8px 10px', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8 }}>
+                  <p style={{ color: '#f87171', fontSize: '0.74rem', fontWeight: 700, marginBottom: 4 }}>
+                    Con otra amarilla hoy quedan expulsados
+                  </p>
+                  {modalJugador.conUnaAmarillaHoy.map(j => (
+                    <p key={j.id} style={{ color: '#9a9a9a', fontSize: '0.73rem' }}>#{j.dorsal} {j.nombre}</p>
+                  ))}
+                </div>
+              )}
+
               {/* Aviso antes de sacar la tarjeta, no despues */}
               {modalJugador.tipo === 'amarilla' && modalJugador.enRiesgo?.length > 0 && (
                 <div style={{ marginBottom: 10, padding: '8px 10px', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', borderRadius: 8 }}>
@@ -1126,7 +1169,7 @@ export default function TorneoMesa() {
                 </div>
               )}
               <p style={{ color: '#555', fontSize: '0.74rem' }}>
-                Los jugadores no habilitados o suspendidos no aparecen en esta lista.
+                Los jugadores no habilitados, suspendidos o expulsados no aparecen en esta lista.
               </p>
             </div>
           </div>
