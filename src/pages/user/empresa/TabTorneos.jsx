@@ -1,4 +1,5 @@
 import { ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, aceptaInscripciones } from '../../../lib/datos'
+import { campeonDe } from '../../../lib/podio'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pestaña «Torneos» de la ficha de un complejo.
@@ -37,6 +38,7 @@ export default function TabTorneos({ torneos, empresaId, navigate, handleAccion 
                   <p style={{ fontSize:'0.78rem', color:'#666' }}>{t.fechaInicio} - {t.fechaFin}</p>
                   <p style={{ fontSize:'0.78rem', color:'#666' }}>{conteoEquipos(t)} equipos</p>
                   <p style={{ fontSize:'0.78rem', color:'#666' }}>Hasta {t.inscripcionHasta}</p>
+                  {campeonDe(t) && <p style={{ fontSize:'0.82rem', color:'#f59e0b', fontWeight:700 }}>🏆 Campeón: {campeonDe(t)}</p>}
                 </div>
                 <div style={{ padding:'6px 10px', background:'rgba(245,158,11,0.08)', borderRadius:8, marginBottom:12 }}>
                   <p style={{ fontSize:'0.75rem', color:'#f59e0b', fontWeight:600 }}>{t.premios.primero}</p>

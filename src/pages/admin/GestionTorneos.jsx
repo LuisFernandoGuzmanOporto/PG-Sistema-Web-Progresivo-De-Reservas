@@ -20,6 +20,7 @@ import CampoFecha from '../../components/CampoFecha'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles, noAntesDe } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha, reglasParaLaCancha } from '../../lib/deportes'
+import { campeonDe } from '../../lib/podio'
 import { notaDeSets } from '../../lib/torneo'
 import { montoBs } from '../../lib/dinero'
 
@@ -403,6 +404,7 @@ export default function GestionTorneos() {
                     <p style={{ color: '#666', fontSize: '0.78rem' }}>📅 {t.fechaInicio} — {t.fechaFin}</p>
                     <p style={{ color: '#666', fontSize: '0.78rem' }}>👥 {conteoEquipos(t)} equipos aprobados</p>
                     {t.cancha && <p style={{ color: '#666', fontSize: '0.78rem' }}>📍 {t.cancha}</p>}
+                    {campeonDe(t) && <p style={{ color: '#f59e0b', fontSize: '0.82rem', fontWeight: 700 }}>🏆 Campeón: {campeonDe(t)}</p>}
                   </div>
 
                   {pend > 0 && (

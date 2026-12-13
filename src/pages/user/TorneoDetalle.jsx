@@ -23,6 +23,7 @@ import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          ESTADO_SOLICITUD, mismo, empresaPorId,
          miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar, minutosParaPagar, apartadoVigente } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
+import PodioTorneo from '../../components/PodioTorneo'
 import { montoBs } from '../../lib/dinero'
 
 export default function TorneoDetalle() {
@@ -428,6 +429,11 @@ export default function TorneoDetalle() {
               </div>
             </div>
             <p style={{ fontSize: '0.82rem', color: '#888', lineHeight: 1.6, marginBottom: 12 }}>{torneoData.desc}</p>
+
+            {/* Terminado: quién ganó, a la vista apenas se entra (13/12/2026) */}
+            {torneoData.estado === 'finalizado' && (
+              <PodioTorneo torneo={torneoData} onVerResultados={() => navigate(`/app/torneos/${torneoData.id}/en-vivo`)} />
+            )}
 
             {/* Un torneo de un cliente necesita que el complejo apruebe la cancha */}
             {torneoData.creador_tipo === 'cliente' && solicitudDe(torneoData).estado !== 'aprobada' && (

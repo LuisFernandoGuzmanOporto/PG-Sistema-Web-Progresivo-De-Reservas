@@ -6,6 +6,7 @@ import { TORNEOS, ESTADO_TORNEO, estadoDeTorneo, conteoEquipos, torneosCreadosPo
          SOLICITUD_BADGE, aceptaInscripciones, solicitudDe,
          ESTADO_SOLICITUD, yaInscritoEn, puedeInscribirseEn, empresasConCanchas, cupoLleno, equiposPorAprobar,
          mismo, USUARIO_ACTUAL, SESION, seJuegaAhora } from '../../lib/datos'
+import { campeonDe } from '../../lib/podio'
 import { montoBs } from '../../lib/dinero'
 
 export default function Torneos() {
@@ -146,6 +147,9 @@ export default function Torneos() {
                         <p style={{ fontSize: '0.78rem', color: '#666' }}>📅 {t.fechaInicio} — {t.fechaFin}</p>
                         <p style={{ fontSize: '0.78rem', color: '#666' }}>🏢 {t.empresa}</p>
                         <p style={{ fontSize: '0.78rem', color: '#666' }}>👥 {conteoEquipos(t)} equipos</p>
+                        {campeonDe(t) && (
+                          <p style={{ fontSize: '0.82rem', color: '#f59e0b', fontWeight: 700 }}>🏆 Campeón: {campeonDe(t)}</p>
+                        )}
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button className="btn btn-outline btn-sm w-full" style={{ justifyContent: 'center' }} onClick={() => navigate(`/app/torneos/${t.id}`)}>Ver Detalles</button>
@@ -189,7 +193,14 @@ export default function Torneos() {
                   <div style={{ padding: '10px 12px', background: 'rgba(0,188,212,0.06)', borderRadius: 8, marginBottom: 12 }}>
                     <p style={{ fontSize: '0.72rem', color: '#666', marginBottom: 2 }}>Mi equipo</p>
                     <p style={{ fontSize: '0.88rem', color: '#00BCD4', fontWeight: 700 }}>{eq.nombre}</p>
-                    <p style={{ fontSize: '0.75rem', color: sb.color, marginTop: 4 }}>Inscripción: {sb.label}</p>
+                    {campeonDe(t) === eq.nombre ? (
+                      <p style={{ fontSize: '0.8rem', color: '#f59e0b', fontWeight: 700, marginTop: 4 }}>🏆 ¡Campeones del torneo!</p>
+                    ) : (
+                      <p style={{ fontSize: '0.75rem', color: sb.color, marginTop: 4 }}>Inscripción: {sb.label}</p>
+                    )}
+                    {campeonDe(t) && campeonDe(t) !== eq.nombre && (
+                      <p style={{ fontSize: '0.74rem', color: '#a3a3a3', marginTop: 2 }}>Campeón: {campeonDe(t)}</p>
+                    )}
                   </div>
                   <p style={{ fontSize: '0.78rem', color: '#666', marginBottom: 12 }}>👥 {conteoEquipos(t)} equipos • 📅 desde {t.fechaInicio}</p>
                   <div style={{ display: 'flex', gap: 8 }}>
