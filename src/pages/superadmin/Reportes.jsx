@@ -57,36 +57,43 @@ function CompararComplejos({ onVer }) {
         prom: cals.length ? Number(promedioEstrellas(cals)) : null,
       }
     })
-    .sort((a, b) => b.est.ingresoMes - a.est.ingresoMes)
+    .sort((a, b) => (b.est.cobradoMes - a.est.cobradoMes) || (b.est.ingresoMes - a.est.ingresoMes))
 
   const total = (f) => filas.reduce((s, x) => s + (Number(f(x)) || 0), 0)
   const periodo = filas[0]?.est.periodo || 'Este mes'
-  const maxIngreso = Math.max(1, ...filas.map(x => x.est.ingresoMes))
+  // Lo mismo que el dashboard de cada complejo: lo cobrado en el mes (para el
+  // día que sea) y lo que deja lo que se juega en el mes (13/12/2026)
+  const maxIngreso = Math.max(1, ...filas.map(x => x.est.cobradoMes))
 
   return (
     <>
       <p style={{ color: '#888', fontSize: '0.8rem', marginBottom: 14 }}>{periodo}</p>
 
       <Tarjetas items={[
-        { label: 'Ingresos del mes', value: 'Bs. ' + montoBs(total(x => x.est.ingresoMes)), icon: '💰', sub: 'reservas confirmadas de todos' },
-        { label: 'Reservas confirmadas', value: total(x => x.est.totalReservas), icon: '✅' },
-        { label: 'Horas vendidas', value: String(Math.round(total(x => x.est.horasVendidas) * 10) / 10).replace('.', ','), icon: '⏱️' },
+        { label: 'Cobrado este mes', value: 'Bs. ' + montoBs(total(x => x.est.cobradoMes)), icon: '💰',
+          sub: 'Reservas Bs. ' + montoBs(total(x => x.est.cobradoReservas)) + ' · Torneos Bs. ' + montoBs(total(x => x.est.cobradoTorneos)) },
+        { label: 'Ingresos de lo jugado', value: 'Bs. ' + montoBs(total(x => x.est.ingresoMes)), icon: '📅', sub: 'reservas que se juegan este mes' },
+        { label: 'Reservas confirmadas', value: total(x => x.est.totalReservas), icon: '✅',
+          sub: String(Math.round(total(x => x.est.horasVendidas) * 10) / 10).replace('.', ',') + ' horas vendidas' },
         { label: 'No se presentaron', value: total(x => x.est.noShow), icon: '🚫', sub: total(x => x.est.canceladas) + ' canceladas o rechazadas' },
       ]} />
 
       <div className="card" style={{ padding: 20, marginBottom: 20 }}>
-        <h3 className="section-title" style={{ fontSize: '1rem', marginBottom: 14 }}>💰 Ingresos del mes por complejo</h3>
+        <h3 className="section-title" style={{ fontSize: '1rem', marginBottom: 14 }}>💰 Cobrado este mes por complejo</h3>
         {filas.length === 0 ? <Vacio texto="Todavía no hay complejos aprobados" /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {filas.map(x => (
               <div key={x.e.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
                   <span style={{ fontSize: '0.84rem', color: '#f5f5f5', fontWeight: 600 }}>{x.e.nombre}</span>
-                  <span style={{ fontSize: '0.84rem', color: '#f59e0b', fontWeight: 700 }}>Bs. {montoBs(x.est.ingresoMes)}</span>
+                  <span style={{ fontSize: '0.84rem', color: '#f59e0b', fontWeight: 700 }}>Bs. {montoBs(x.est.cobradoMes)}</span>
                 </div>
                 <div style={{ height: 8, background: '#2a2a2a', borderRadius: 4, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: (x.est.ingresoMes / maxIngreso * 100) + '%', borderRadius: 4, background: 'linear-gradient(90deg,#8B0000,#f59e0b)' }} />
+                  <div style={{ height: '100%', width: (x.est.cobradoMes / maxIngreso * 100) + '%', borderRadius: 4, background: 'linear-gradient(90deg,#8B0000,#f59e0b)' }} />
                 </div>
+                <p style={{ fontSize: '0.72rem', color: '#9a9a9a', marginTop: 4 }}>
+                  Reservas Bs. {montoBs(x.est.cobradoReservas)} · Torneos Bs. {montoBs(x.est.cobradoTorneos)} · De lo jugado Bs. {montoBs(x.est.ingresoMes)}
+                </p>
               </div>
             ))}
           </div>
@@ -98,7 +105,7 @@ function CompararComplejos({ onVer }) {
           <table>
             <thead>
               <tr><th>Complejo</th><th>Canchas</th><th>Reservas del mes</th><th>Horas vendidas</th><th>Ocupación</th>
-                  <th>Ingresos</th><th>No se presentaron</th><th>Torneos activos</th><th>Calificación</th></tr>
+                  <th>Cobrado</th><th>De lo jugado</th><th>No se presentaron</th><th>Torneos activos</th><th>Calificación</th></tr>
             </thead>
             <tbody>
               {filas.map(x => (
@@ -115,7 +122,8 @@ function CompararComplejos({ onVer }) {
                   <td style={{ color: x.est.ocupacion >= 50 ? '#22c55e' : x.est.ocupacion >= 20 ? '#f59e0b' : '#888', fontWeight: 700 }}>
                     {String(x.est.ocupacion).replace('.', ',')}%
                   </td>
-                  <td style={{ color: '#f59e0b', fontWeight: 700 }}>Bs. {montoBs(x.est.ingresoMes)}</td>
+                  <td style={{ color: '#f59e0b', fontWeight: 700 }}>Bs. {montoBs(x.est.cobradoMes)}</td>
+                  <td style={{ color: '#ccc' }}>Bs. {montoBs(x.est.ingresoMes)}</td>
                   <td style={{ color: x.est.noShow ? '#ef4444' : '#666' }}>{x.est.noShow}</td>
                   <td style={{ color: '#ccc' }}>{x.torneos}</td>
                   <td style={{ color: x.prom === null ? '#666' : x.prom < 3 ? '#ef4444' : '#f59e0b' }}>{x.prom === null ? '—' : '★ ' + String(x.prom).replace('.', ',')}</td>
@@ -125,8 +133,10 @@ function CompararComplejos({ onVer }) {
           </table>
         </div>
       </div>
-      <p style={{ color: '#555', fontSize: '0.78rem', marginTop: 12 }}>
-        Se cuenta solo lo confirmado y lo que pagó un cliente: las horas que ocupa un torneo no son ingreso.
+      <p style={{ color: '#9a9a9a', fontSize: '0.78rem', marginTop: 12, lineHeight: 1.6 }}>
+        <strong>Cobrado</strong>: lo que cada complejo aprobó este mes, sea para el día que sea (reservas, la cancha que
+        pagan los torneos de clientes y las inscripciones de sus torneos). <strong>De lo jugado</strong>: las reservas
+        que se juegan este mes. Las horas de un torneo del propio complejo no son ingreso.
         La ocupación compara las horas vendidas con las que cada complejo podría vender en el mes.
       </p>
     </>
