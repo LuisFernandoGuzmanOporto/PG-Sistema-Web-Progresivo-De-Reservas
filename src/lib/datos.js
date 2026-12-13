@@ -1006,6 +1006,7 @@ export const ESTADISTICAS = {
 const SIN_ESTADISTICAS = {
   periodo: 'Sin datos todavía', totalReservas: 0, horasVendidas: 0,
   ocupacion: 0, ingresoMes: 0, horasDeTorneo: 0, noShow: 0, canceladas: 0,
+  cobradoMes: 0, cobradoReservas: 0, cobradoTorneos: 0, cobrosDeTorneo: 0,
   porDia: ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].map(dia => ({ dia, reservas: 0 })),
   porHora: [], porCancha: [],
 }

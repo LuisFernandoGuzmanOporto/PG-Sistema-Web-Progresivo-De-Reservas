@@ -62,13 +62,16 @@ export default function DashboardAdmin() {
     { label: 'Reservas Hoy', value: String(RESERVAS_HOY.length),
       change: (n => n + (n === 1 ? ' confirmada' : ' confirmadas'))(RESERVAS_HOY.filter(r => r.estado === 'confirmada').length),
       up: null, icon: '📅' },
-    { label: 'Ingresos del mes', value: 'Bs. ' + montoBs(EST.ingresoMes),
-      change: cuantas(EST.totalReservas, 'reserva') + (EST.totalReservas === 1 ? ' confirmada' : ' confirmadas')
-        + (EST.horasDeTorneo ? ' · ' + EST.horasDeTorneo + (EST.horasDeTorneo === 1 ? ' jornada de torneo' : ' jornadas de torneo') : ''),
+    // Dos formas de contar la plata (pedido de Fernando, 13/12/2026): lo que
+    // entró este mes, para el día que sea, y lo que deja lo que se juega este
+    // mes. Una reserva de marzo pagada hoy cuenta hoy en la primera.
+    { label: 'Cobrado este mes', value: 'Bs. ' + montoBs(EST.cobradoMes),
+      change: 'Reservas Bs. ' + montoBs(EST.cobradoReservas) + ' · Torneos Bs. ' + montoBs(EST.cobradoTorneos),
       up: null, icon: '💰' },
-    { label: 'Canchas publicadas', value: String(canchas.length),
-      change: canchas.filter(c => c.disponible).length + ' disponibles',
-      up: null, icon: '🏟️' },
+    { label: 'Ingresos de lo jugado', value: 'Bs. ' + montoBs(EST.ingresoMes),
+      change: cuantas(EST.totalReservas, 'reserva') + ' que se ' + (EST.totalReservas === 1 ? 'juega' : 'juegan') + ' este mes'
+        + (EST.horasDeTorneo ? ' · ' + EST.horasDeTorneo + (EST.horasDeTorneo === 1 ? ' jornada de torneo' : ' jornadas de torneo') : ''),
+      up: null, icon: '📅' },
     { label: 'Pagos pendientes', value: String(porConfirmar.length),
       change: porConfirmar.length ? 'Requieren validación' : 'Nada por revisar',
       up: porConfirmar.length ? false : null, icon: '⏳' },
@@ -119,12 +122,17 @@ export default function DashboardAdmin() {
               <span style={{ fontSize: '1.5rem' }}>{s.icon}</span>
             </div>
             <div className="stat-value">{s.value}</div>
-            <div className={`stat-change ${s.up === true ? 'stat-up' : s.up === false ? 'stat-down' : ''}`} style={s.up === null ? { color: '#666' } : {}}>
+            <div className={`stat-change ${s.up === true ? 'stat-up' : s.up === false ? 'stat-down' : ''}`} style={s.up === null ? { color: '#9a9a9a' } : {}}>
               {s.up === true ? '↑' : s.up === false ? '↓' : '•'} {s.change}
             </div>
           </div>
         ))}
       </div>
+      <p style={{ color: '#9a9a9a', fontSize: '0.76rem', lineHeight: 1.6, marginTop: -12, marginBottom: 24 }}>
+        💰 <strong style={{ color: '#d4d4d4' }}>Cobrado</strong>: lo que aprobaste este mes, sea para el día que sea
+        (reservas, la cancha que te pagan los torneos de clientes y las inscripciones de tus torneos).
+        {' '}📅 <strong style={{ color: '#d4d4d4' }}>De lo jugado</strong>: las reservas que se juegan este mes, se hayan pagado cuando sea.
+      </p>
 
 
       {/* ══ ESTADÍSTICAS DE GESTIÓN ══ */}
@@ -334,7 +342,8 @@ export default function DashboardAdmin() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {[
                 ['Total Reservas', String(EST.totalReservas)],
-                ['Ingresos', 'Bs. ' + montoBs(EST.ingresoMes)],
+                ['Cobrado este mes', 'Bs. ' + montoBs(EST.cobradoMes)],
+                ['Canchas publicadas', canchas.length + ' (' + canchas.filter(c => c.disponible).length + ' disponibles)'],
                 ['Torneos Activos', String(torneos.filter(torneoActivo).length)],
                 ['Entrenadores', String(entrenadoresDeEmpresa(EMPRESA_ID).length)],
               ].map(([k, v]) => (

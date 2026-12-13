@@ -420,6 +420,8 @@ async function traerYLlenar() {
       fecha: fechaReserva(r.fecha), fechaISO: r.fecha,
       horaInicio: hora(r.hora_inicio), horaFin: hora(r.hora_fin),
       monto: Number(r.monto_total), estado: r.estado, creadoEl: r.created_at,
+      // Cuándo la aprobó el complejo: es cuando se cobró («Cobrado este mes»)
+      confirmadaEl: r.fecha_confirmacion || r.created_at,
       // Hasta cuando dura el apartado, con la hora del servidor (migraciones/038)
       apartaHasta: r.aparta_hasta || null,
       // Antes aqui iba un true/false, y por eso el complejo solo podia saber
@@ -495,8 +497,11 @@ async function traerYLlenar() {
     // la cancha al complejo con su comprobante (migraciones/050). Se marcan
     // para que en Reservas tengan monto y comprobante, y sumen en los
     // ingresos. Las de un torneo del propio complejo siguen sin cobrarse.
+    // (Los torneos del complejo también tienen su pedido, aprobado solo y con
+    // un costo de referencia: esos no se cobran a nadie.)
+    const deCliente = new Set((torneos.data || []).filter(t => t.creador_tipo === 'cliente').map(t => t.id))
     for (const r of D.RESERVAS_EMPRESA) {
-      const s = r.torneo_id && solicitudPorTorneo.get(r.torneo_id)
+      const s = r.torneo_id && deCliente.has(r.torneo_id) && solicitudPorTorneo.get(r.torneo_id)
       if (!s || !(Number(s.costo_total) > 0)) continue
       r.pagaElCliente = true
       r.pagoDelTorneo = Number(s.costo_total)   // un solo pago por todas sus horas
@@ -580,6 +585,7 @@ async function traerYLlenar() {
               horaInicio: hora(solicitudPorTorneo.get(t.id).hora_inicio),
               horaFin: hora(solicitudPorTorneo.get(t.id).hora_fin),
               costoTotal: solicitudPorTorneo.get(t.id).costo_total,
+              resueltaEl: solicitudPorTorneo.get(t.id).resuelta_at || null,
               // La foto del pago de la cancha (migraciones/050)
               comprobante: solicitudPorTorneo.get(t.id).comprobante_url || null }
           : aprobadas.has(t.id) ? { estado: 'aprobada' } : null,
@@ -599,6 +605,8 @@ async function traerYLlenar() {
           // inscripcion si la cubrio con puntos
           escudo: e.escudo_url || null,
           codigoCanje: e.codigo_canje || null,
+          // Cuándo se aprobó (migraciones/073); los de antes, la inscripción
+          aprobadoEl: e.estado === 'aprobado' ? (e.aprobado_at || e.created_at) : null,
           jugadores: (jugadoresPorEquipo[e.id] || []).map(j => ({
             id: j.id, dorsal: j.dorsal, nombre: j.nombre,
             posicion: j.posicion, habilitado: j.habilitado,
@@ -783,7 +791,34 @@ function calcularEstadisticas() {
     const canchasActivas = D.canchasDeEmpresa(e.id).filter(c => c.disponible).length
     const capacidad = canchasActivas * horasAbierto * diasDelMes
 
+    // ── Cobrado este mes: lo que el complejo aprobó en el mes, para el día
+    // que sea. «Ingresos del mes» cuenta por el día en que se juega; esto
+    // por el día en que entró la plata (pedido de Fernando, 13/12/2026).
+    const enEsteMes = (iso) => iso && fechaDeBolivia(iso).startsWith(mes)
+    const cobradoReservas = D.RESERVAS_EMPRESA
+      .filter(r => r.empresa_id === e.id && r.origen !== 'torneo' && r.estado === 'confirmada' && enEsteMes(r.confirmadaEl))
+      .reduce((a, r) => a + (Number(r.monto) || 0), 0)
+    let cobradoTorneos = 0, cobrosDeTorneo = 0
+    for (const t of D.TORNEOS.filter(t => t.empresa_id === e.id)) {
+      // La cancha que pagó el organizador de un torneo de cliente
+      const s = t.creador_tipo === 'cliente' ? t.solicitud : null
+      if (s?.estado === 'aprobada' && Number(s.costoTotal) > 0 && enEsteMes(s.resueltaEl)) {
+        cobradoTorneos += Number(s.costoTotal); cobrosDeTorneo++
+      }
+      // La inscripción de los equipos en un torneo del propio complejo (la
+      // de un torneo de cliente se la paga al organizador, no al complejo)
+      if (t.creador_tipo !== 'cliente' && Number(t.precio) > 0) {
+        for (const q of t.equipos || []) {
+          if (q.estado === 'aprobado' && !q.codigoCanje && enEsteMes(q.aprobadoEl)) {
+            cobradoTorneos += Number(t.precio); cobrosDeTorneo++
+          }
+        }
+      }
+    }
+
     D.ESTADISTICAS[e.id] = {
+      cobradoReservas, cobradoTorneos, cobrosDeTorneo,
+      cobradoMes: cobradoReservas + cobradoTorneos,
       periodo: 'Reservas confirmadas de ' + NOMBRE_MES[numeroMes - 1],
       totalReservas: confirmadas.length,
       horasVendidas,
