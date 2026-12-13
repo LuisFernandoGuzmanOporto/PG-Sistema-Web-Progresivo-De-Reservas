@@ -40,6 +40,10 @@ export default function TorneoDetalle() {
   // Rechazar un equipo y sortear no se deshacen: antes iban con un solo toque
   // (prueba del torneo de cliente, 13/12/2026). Se pregunta antes.
   const [porRechazar, setPorRechazar] = useState(null)
+  // Un torneo que cobra inscripción: aprobar a un equipo que no subió su
+  // comprobante es posible (pagó en efectivo), pero se pregunta antes
+  const [sinPago, setSinPago] = useState(null)
+  const faltaPago = (eq) => Number(torneoData.precio) > 0 && !eq.comprobante && !eq.codigoCanje
   const [confirmSorteo, setConfirmSorteo] = useState(false)
 
   if (!torneoData) {
@@ -793,6 +797,9 @@ export default function TorneoDetalle() {
                               🧾 Comprobante
                             </button>
                           )}
+                          {eq.estado === 'pendiente' && faltaPago(eq) && (
+                            <span style={{ fontSize: '0.74rem', color: '#f59e0b', alignSelf: 'center' }}>⏳ Aún no subió el comprobante</span>
+                          )}
                           {eq.estado === 'pendiente' && (
                             <>
                               {/* Con los aprobados ya completos la base no deja aprobar
@@ -801,7 +808,7 @@ export default function TorneoDetalle() {
                               {equiposAprobados.length >= Number(torneoData.maxEquipos || Infinity) ? (
                                 <span style={{ fontSize: '0.74rem', color: '#f59e0b' }}>Cupos completos: recházalo y devuelve la cuota</span>
                               ) : (
-                              <button onClick={() => aprobarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 8, color: '#22c55e', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✓ Aprobar</button>
+                              <button onClick={() => faltaPago(eq) ? setSinPago(eq) : aprobarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 8, color: '#22c55e', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✓ Aprobar</button>
                               )}
                               <button onClick={() => setPorRechazar(eq)} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✗ Rechazar</button>
                             </>
@@ -997,6 +1004,24 @@ export default function TorneoDetalle() {
               <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setPorRechazar(null)}>Cancelar</button>
               <button className="btn" style={{ flex: 1, justifyContent: 'center', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#ef4444' }}
                 onClick={() => { rechazarEquipo(porRechazar.id); setPorRechazar(null) }}>✗ Sí, rechazar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ MODAL: ¿Aprobar sin comprobante? ══ */}
+      {sinPago && (
+        <div className="modal-overlay" onClick={() => setSinPago(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
+            <h2 className="modal-title" style={{ marginBottom: 10 }}>¿Aprobar a «{sinPago.nombre}» sin comprobante?</h2>
+            <p style={{ color: '#b0b0b0', fontSize: '0.86rem', lineHeight: 1.6 }}>
+              La inscripción cuesta Bs. {montoBs(torneoData.precio)} y el equipo todavía no subió la foto del pago.
+              Apruébalo solo si ya te pagó por otro medio (por ejemplo, en efectivo en el complejo).
+            </p>
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setSinPago(null)}>Esperar el comprobante</button>
+              <button className="btn" style={{ flex: 1, justifyContent: 'center', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', color: '#22c55e' }}
+                onClick={() => { aprobarEquipo(sinPago.id); setSinPago(null) }}>✓ Ya me pagó, aprobar</button>
             </div>
           </div>
         </div>

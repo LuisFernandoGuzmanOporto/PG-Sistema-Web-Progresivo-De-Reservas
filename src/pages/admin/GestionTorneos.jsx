@@ -19,7 +19,7 @@ import { horasSugeridasPorPartido } from '../../lib/calendario'
 import CampoFecha from '../../components/CampoFecha'
 import { hoyBolivia, fechaCorta, nombreDia, diasLegibles, noAntesDe } from '../../lib/fecha'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN, urlPublica } from '../../lib/archivos'
-import { DEPORTE_CONFIG, jugadoresDeLaCancha } from '../../lib/deportes'
+import { DEPORTE_CONFIG, jugadoresDeLaCancha, reglasParaLaCancha } from '../../lib/deportes'
 import { notaDeSets } from '../../lib/torneo'
 import { montoBs } from '../../lib/dinero'
 
@@ -71,6 +71,7 @@ export default function GestionTorneos() {
         puntosPorSet:  String(c?.puntosPorSet  ?? ''),
         setsParaGanar: String(c?.setsParaGanar ?? ''),
         cancha,
+        reglas: reglasParaLaCancha([...(c?.reglasBase || [])], dep, j.titulares),
       }
     })
   }
@@ -143,6 +144,10 @@ export default function GestionTorneos() {
     setsParaGanar: String(cfgPrimero?.setsParaGanar ?? ''),
     precio: '', descripcion: '',
     premio1: '', premio2: '', premio3: '',
+    // Las reglas, como en el torneo de un cliente: antes el complejo no podía
+    // escribirlas y su torneo decía «el organizador no cargó reglas» (13/12/2026)
+    reglas: reglasParaLaCancha([...(cfgPrimero?.reglasBase || [])], primerDeporte, jugPrimero.titulares),
+    nuevaRegla: '',
     // Calendario por rondas (src/lib/calendario.js): qué días de la semana,
     // a qué hora empiezan y cuánto dura cada partido. Las fechas de cada
     // etapa y la de fin salen del calendario.
@@ -167,6 +172,7 @@ export default function GestionTorneos() {
       const j = jugadoresDeLaCancha(form.deporte, canchas.find(c => c.nombre === valor))
       setForm(f => ({ ...f, cancha: valor, jugadores: String(j.titulares),
         jugadoresMin: String(j.titulares), jugadoresMax: String(j.titulares + j.suplentes),
+        reglas: reglasParaLaCancha(f.reglas || [], f.deporte, j.titulares),
         horasPorPartido: horasSugeridasPorPartido(f.deporte, j.titulares) }))
       setErrores(er => ({ ...er, cancha: null }))
       return
@@ -273,7 +279,7 @@ export default function GestionTorneos() {
       puntosPorSet: form.puntosPorSet, setsParaGanar: form.setsParaGanar,
       suplentes: 2, precio: form.precio,
       premios: { primero: form.premio1.trim(), segundo: form.premio2.trim(), tercero: form.premio3.trim() },
-      reglas: [],
+      reglas: form.reglas,
       dias: form.dias, horaInicio: form.horaInicio,
       precioHora: cancha?.precio,
       calendario, horasPorPartido: form.horasPorPartido, tercerPuesto: form.tercerPuesto,
@@ -322,7 +328,7 @@ export default function GestionTorneos() {
       setsParaGanar: Number(form.setsParaGanar) || null,
       tieneAmarillas: form.deporte === 'Fútbol', tieneRojas: form.deporte === 'Fútbol',
       tieneGoles: form.deporte === 'Fútbol',
-      reglas: [], calendario: [],
+      reglas: form.reglas, calendario: [],
       horarios: g.torneo?.horarios || '',
       // Lo organiza el complejo, asi que no hay a quien pedirle la cancha:
       // la solicitud nace aprobada y las jornadas ya quedan ocupadas
@@ -813,6 +819,28 @@ export default function GestionTorneos() {
                 <textarea className="input" rows={3} style={{ resize: 'none' }}
                   placeholder="Para quién es el torneo, nivel, condiciones..."
                   value={form.descripcion} onChange={set('descripcion')} />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Reglas del torneo ({form.reglas.length})</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
+                  {form.reglas.map((r, i) => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                      padding: '8px 12px', background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: 8 }}>
+                      <span style={{ fontSize: '0.82rem', color: '#bbb', flex: 1 }}>• {r}</span>
+                      <button type="button" aria-label="Quitar esta regla"
+                        onClick={() => setForm(f => ({ ...f, reglas: f.reglas.filter((_, k) => k !== i) }))}
+                        style={{ background: 'none', border: 'none', color: '#777', cursor: 'pointer', marginLeft: 8 }}>✕</button>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" placeholder="Agregar una regla..." value={form.nuevaRegla}
+                    onChange={set('nuevaRegla')} style={{ flex: 1 }}
+                    onKeyDown={e => { if (e.key === 'Enter' && form.nuevaRegla.trim()) { e.preventDefault(); setForm(f => ({ ...f, reglas: [...f.reglas, f.nuevaRegla.trim()], nuevaRegla: '' })) } }} />
+                  <button type="button" className="btn btn-outline" style={{ flexShrink: 0 }}
+                    onClick={() => form.nuevaRegla.trim() && setForm(f => ({ ...f, reglas: [...f.reglas, f.nuevaRegla.trim()], nuevaRegla: '' }))}>+ Agregar</button>
+                </div>
               </div>
 
                             <div className="form-group">
