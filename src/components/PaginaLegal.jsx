@@ -22,7 +22,7 @@ const estilos = {
   pagina: { minHeight: '100vh', background: '#0f0f0f', color: '#c8c8c8', fontFamily: 'Outfit, sans-serif' },
   cabecera: {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-    padding: '16px 20px', borderBottom: '1px solid #1a1a1a', background: '#0a0a0a',
+    padding: '16px 20px', paddingTop: 'calc(16px + env(safe-area-inset-top))', borderBottom: '1px solid #1a1a1a', background: '#0a0a0a',
   },
   cuerpo: { maxWidth: 760, margin: '0 auto', padding: '32px 20px 56px', lineHeight: 1.7, fontSize: '0.95rem' },
   titulo: { fontFamily: 'Bebas Neue', fontSize: '2.4rem', color: '#f5f5f5', letterSpacing: 1, lineHeight: 1.1 },

@@ -91,6 +91,7 @@ export default function RecuperarClave() {
   const caja = {
     minHeight: '100vh', background: '#0f0f0f', display: 'flex',
     alignItems: 'center', justifyContent: 'center', padding: 20,
+    paddingTop: 'max(20px, calc(env(safe-area-inset-top) + 12px))',
     fontFamily: 'Outfit, sans-serif',
   }
   const tarjeta = {

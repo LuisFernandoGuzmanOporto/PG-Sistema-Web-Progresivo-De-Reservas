@@ -161,6 +161,7 @@ export default function LoginPage() {
       alignItems: 'center',
       justifyContent: 'center',
       padding: 24,
+      paddingTop: 'max(24px, calc(env(safe-area-inset-top) + 12px))',
       fontFamily: 'Outfit, sans-serif'
     }}>
       {/* Background effects */}

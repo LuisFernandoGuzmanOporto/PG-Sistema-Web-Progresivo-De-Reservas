@@ -189,7 +189,10 @@ export default function RegistroEmpresa() {
       )}
 
       {/* Navbar simple */}
-      <nav style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 32px', borderBottom: '1px solid #1a1a1a', background: 'rgba(15,15,15,0.9)', backdropFilter: 'blur(16px)', position: 'sticky', top: 0, zIndex: 100 }}>
+      {/* En el iPhone instalado la barra de estado (hora, batería) va encima
+          de la página: el alto de esa barra, env(safe-area-inset-top), se deja
+          libre para que el logo y «Ya tengo cuenta» no queden tapados */}
+      <nav style={{ height: 'calc(64px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'max(20px, env(safe-area-inset-left))', paddingRight: 'max(20px, env(safe-area-inset-right))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #1a1a1a', background: 'rgba(15,15,15,0.9)', backdropFilter: 'blur(16px)', position: 'sticky', top: 0, zIndex: 100 }}>
         <div
           onClick={() => navigate('/')}
           style={{ fontFamily: 'Bebas Neue', fontSize: '1.6rem', letterSpacing: 3, color: '#f5f5f5', cursor: 'pointer' }}
@@ -198,7 +201,7 @@ export default function RegistroEmpresa() {
         </div>
         <button
           onClick={() => navigate('/login')}
-          style={{ padding: '8px 18px', background: 'transparent', border: '1px solid #333', borderRadius: 8, color: '#888', fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}
+          style={{ padding: '8px 18px', background: 'transparent', border: '1px solid #444', borderRadius: 8, color: '#d4d4d4', fontSize: '0.85rem', cursor: 'pointer', fontFamily: 'Outfit' }}
         >
           Ya tengo cuenta
         </button>
