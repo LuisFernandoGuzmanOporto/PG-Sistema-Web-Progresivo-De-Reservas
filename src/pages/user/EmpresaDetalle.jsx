@@ -7,7 +7,7 @@ import { empresasActivas, USUARIO_ACTUAL, torneosDeEmpresa, partidosDeEmpresa,
          conteoEquipos, ESTADO_TORNEO, CANCHAS_POR_EMPRESA,
          ENTRENAMIENTOS_POR_EMPRESA, recompensasVisibles, quedanDe, yaCanjeo, comoUsarCanje,
          CALIFICACIONES_POR_EMPRESA, promedioEstrellas,
-         aceptaInscripciones, reservasDeEmpresa, reservaEnFranja, mismo,
+         aceptaInscripciones, cupoLleno, reservasDeEmpresa, reservaEnFranja, mismo,
          registrarReserva, registrarCanje, PARTIDOS_ESPONTANEOS, RESERVAS_EMPRESA,
          hiloDeComentarios, SESION, ocupaLaCancha, pts, deportesConCancha,
          mantenimientoDe, mantenimientosPorVenir } from '../../lib/datos'
@@ -92,7 +92,9 @@ export default function EmpresaDetalle() {
   // Coordenada 0,0 es «sin marcar»: cae en el oceano frente a África
   const tieneUbicacion     = Boolean(empresa?.lat) && Boolean(empresa?.lng)
   const torneos            = torneosDeEmpresa(id)
-  const torneosAbiertos    = torneos.filter(aceptaInscripciones)
+  // Abiertos = todavía se puede inscribir un equipo: con los cupos llenos no
+  // (decía «40 torneos abiertos» con todos 8/8)
+  const torneosAbiertos    = torneos.filter(t => aceptaInscripciones(t) && !cupoLleno(t))
   // Solo las activas: la base rechaza el canje de una desactivada
   const recompensas        = recompensasVisibles(id)
   const entrenamientosBase = ENTRENAMIENTOS_POR_EMPRESA[id] || []
