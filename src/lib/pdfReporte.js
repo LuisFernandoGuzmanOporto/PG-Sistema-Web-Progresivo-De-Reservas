@@ -252,9 +252,9 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
     }
     if (rep.jornadasDeTorneo.length) {
       subtitulo('Horas ocupadas por torneos')
-      tabla(['Fecha', 'Hora', 'Cancha', 'Torneo', 'Estado'],
+      tabla(['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado'],
         rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
-          x.torneo || 'Torneo', ETIQUETA_ESTADO[x.estado] || x.estado]))
+          x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado].map(String)))
     }
   }
 
@@ -280,25 +280,34 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
   if (secciones.actividades) {
     titulo('Torneos, entrenamientos y partidos')
     subtitulo('Torneos en el período')
-    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado', 'Ingreso'],
+    tabla(['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso'],
       rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-        t.cancha || '—', t.creador || '—', t.estado || '—', t.ingreso ? bs(t.ingreso) : '—']))
+        t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
+        t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
+        t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'].map(String)), { styles: { fontSize: 6.8, cellPadding: 1.1 } })
     subtitulo('Entrenamientos fijos')
-    tabla(['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio'],
+    tabla(['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Cupo', 'Precio'],
       rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
-        t.horaInicio + '-' + t.horaFin, t.precio == null ? 'Gratis' : bs(t.precio)]))
+        t.horaInicio + '-' + t.horaFin, t.cupo == null ? 'Sin límite' : t.cupo, t.precio == null ? 'Gratis' : bs(t.precio)].map(String)))
     subtitulo('Partidos abiertos')
-    tabla(['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores'],
+    tabla(['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores', 'Se unieron'],
       rep.partidos.map(p => [fechaConDia(p.fechaISO), p.hora, p.deporte, p.cancha || '—', p.creador,
-        (p.jugadoresUnidos || []).length + ' de ' + p.maxJugadores]).map(f => f.map(String)))
+        (p.jugadoresUnidos || []).length + ' de ' + p.maxJugadores, (p.jugadoresUnidos || []).join(', ') || 'Nadie todavía']).map(f => f.map(String)),
+      { columnStyles: { 6: { cellWidth: 60 } } })
   }
 
   // ── Reseñas y premios ──
   if (secciones.opiniones) {
     titulo('Reseñas y premios canjeados')
     subtitulo('Reseñas del período' + (r.calificacionPeriodo == null ? '' : ' · promedio ' + num(r.calificacionPeriodo) + ' de 5'))
-    tabla(['Fecha', 'Cliente', 'Estrellas'], rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, String(c.estrellas)]),
-      { tableWidth: 110 })
+    tabla(['Fecha', 'Cliente', 'Estrellas', 'Lo que escribió', 'Respuestas'],
+      rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, c.estrellas + ' de 5',
+        c.comentario || 'Solo dejó las estrellas', c.respuestas || '—'].map(String)),
+      { columnStyles: { 3: { cellWidth: 70 }, 4: { cellWidth: 60 } } })
+    subtitulo('Comentarios del período')
+    tabla(['Fecha', 'Hora', 'Quién', 'Qué escribió', 'Dónde'],
+      rep.comentarios.map(c => [fechaNumerica(c.fechaISO), c.hora, c.autor, c.texto + (c.editado ? ' (editado)' : ''), c.sobre].map(String)),
+      { columnStyles: { 3: { cellWidth: 80 } } })
     subtitulo('Premios canjeados')
     tabla(['Fecha', 'Cliente', 'Premio', 'Puntos', 'Código', 'Estado', 'Entregó'],
       rep.canjes.map(c => [fechaNumerica(c.fechaISO), c.cliente, c.recompensa, c.puntos, c.codigo, c.estado,

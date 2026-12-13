@@ -95,7 +95,8 @@ export function fechasDePeriodo(periodo, { hoy = hoyBolivia(), reservas = [] } =
  */
 export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
   const { empresa, canchas = [], reservas = [], empleados = [], bitacora = [], torneos = [],
-          entrenamientos = [], partidos = [], calificaciones = [], canjes = [], usuarios = [] } = datos
+          entrenamientos = [], partidos = [], calificaciones = [], canjes = [], usuarios = [],
+          comentarios = [] } = datos
 
   const deLaCancha = (nombre) => !cancha || nombre === cancha
   const canchasVistas = canchas.filter(c => deLaCancha(c.nombre))
@@ -224,7 +225,8 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
   const torneosPeriodo = torneos.filter(t => {
     const ini = t.fechaInicioISO, fin = t.fechaFinISO || t.fechaInicioISO
     return ini && ini <= hasta && fin >= desde
-  }).map(t => ({ ...t, ingresoCancha: canchaPagada(t), ingresoInscripciones: inscripcionesDe(t) }))
+  }).map(t => ({ ...t, ingresoCancha: canchaPagada(t), ingresoInscripciones: inscripcionesDe(t),
+                 equiposAprobados: (t.equipos || []).filter(q => q.estado === 'aprobado').length }))
     .map(t => ({ ...t, ingreso: t.ingresoCancha + t.ingresoInscripciones }))
   const cobroCanchaTorneos = suma(torneosPeriodo, t => t.ingresoCancha)
   const cobroInscripciones = suma(torneosPeriodo, t => t.ingresoInscripciones)
@@ -233,7 +235,29 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
     .filter(p => dentro(p.fechaISO, desde, hasta) && (!cancha || p.cancha === cancha))
     .sort((a, b) => (a.fechaISO + a.hora).localeCompare(b.fechaISO + b.hora))
   const entrenamientosVistos = entrenamientos.filter(t => !cancha || t.cancha === cancha)
-  const calificacionesPeriodo = calificaciones.filter(c => dentro(c.fechaISO, desde, hasta))
+  // Lo que escribió cada uno (13/12/2026): el texto de la reseña es el primer
+  // comentario de su autor colgado de ella; lo demás del hilo, las respuestas
+  const comentariosConFecha = comentarios.map(c => ({ ...c, fechaISO: fechaDeBolivia(c.creado), hora: horaDeBolivia(c.creado) }))
+  const autorDe = new Map(comentarios.map(c => [String(c.id), c.autor]))
+  const calificacionesPeriodo = calificaciones.filter(c => dentro(c.fechaISO, desde, hasta)).map(c => {
+    const hilo = comentariosConFecha.filter(x => D.mismo(x.calificacion_id, c.id))
+      .sort((a, b) => String(a.creado).localeCompare(String(b.creado)))
+    const propio = hilo.find(x => !x.responde_a && D.mismo(x.autor_id, c.cliente_id)) || hilo.find(x => !x.responde_a)
+    return {
+      ...c, comentario: propio?.texto || '',
+      respuestas: hilo.filter(x => x !== propio).map(x => x.autor + ': ' + x.texto).join(' / '),
+    }
+  })
+  // Todos los comentarios del período, sueltos o de una reseña
+  const estrellasDe = new Map(calificaciones.map(c => [String(c.id), c]))
+  const comentariosPeriodo = comentariosConFecha.filter(c => dentro(c.fechaISO, desde, hasta))
+    .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))
+    .map(c => {
+      const resena = c.calificacion_id && estrellasDe.get(String(c.calificacion_id))
+      const sobre = c.responde_a ? 'Responde a ' + (autorDe.get(String(c.responde_a)) || 'otro comentario')
+        : resena ? 'Reseña de ' + resena.usuario + ' (' + resena.estrellas + '★)' : 'Comentario sobre el complejo'
+      return { fechaISO: c.fechaISO, hora: c.hora, autor: c.autor, texto: c.texto, sobre, editado: c.editado }
+    })
   const canjesPeriodo = canjes
     .map(c => ({ ...c, fechaISO: c.creadoEl ? fechaDeBolivia(c.creadoEl) : '' }))
     .filter(c => dentro(c.fechaISO, desde, hasta))
@@ -284,7 +308,14 @@ export function calcularReporte(datos, { desde, hasta, cancha = '' }) {
     empresa, desde, hasta, cancha, resumen,
     porCancha: ranking, mejorCancha, masUsada, menosUsada,
     porDia, porHora: porHora.filter(h => h.reservas > 0), porFecha,
-    reservas: lista, jornadasDeTorneo: deTorneo,
+    reservas: lista,
+    // Cada hora de torneo con quién lo organiza y si pagó la cancha (13/12/2026)
+    jornadasDeTorneo: deTorneo.map(r => {
+      const t = torneos.find(x => D.mismo(x.id, r.torneo_id))
+      return { ...r, organiza: t ? (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ' (el complejo)') : '—',
+               pago: r.pagaElCliente ? r.monto : null }
+    }),
+    comentarios: comentariosPeriodo,
     clientes, personal, atendidasPorAdmin, bitacora: bitacoraPeriodo,
     torneos: torneosPeriodo, entrenamientos: entrenamientosVistos, partidos: partidosPeriodo,
     calificaciones: calificacionesPeriodo, canjes: canjesPeriodo,
@@ -305,6 +336,7 @@ export function reporteDeComplejo(empresaId, filtro) {
     partidos: D.PARTIDOS_ESPONTANEOS.filter(p => D.mismo(p.empresa_id, id)),
     calificaciones: D.calificacionesDeEmpresa(id),
     canjes: (D.CANJES || []).filter(c => D.mismo(c.empresa_id, id)),
+    comentarios: D.comentariosDeEmpresa(id),
     usuarios: D.USUARIOS || [],
   }, filtro)
 }

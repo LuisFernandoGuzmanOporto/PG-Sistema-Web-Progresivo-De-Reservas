@@ -315,9 +315,9 @@ function Hoja({ rep, ver }) {
           {rep.jornadasDeTorneo.length > 0 && (
             <>
               <h3>Horas ocupadas por torneos</h3>
-              <Tabla head={['Fecha', 'Hora', 'Cancha', 'Torneo', 'Estado']}
+              <Tabla head={['Fecha', 'Hora', 'Cancha', 'Torneo', 'Organiza', 'Pagó', 'Estado']}
                 filas={rep.jornadasDeTorneo.map(x => [fechaConDia(x.fechaISO), x.horaInicio + '-' + (x.horaFin || ''), x.cancha,
-                  x.torneo || 'Torneo', ETIQUETA_ESTADO[x.estado] || x.estado])} />
+                  x.torneo || 'Torneo', x.organiza, x.pago == null ? 'No se cobra' : bs(x.pago), ETIQUETA_ESTADO[x.estado] || x.estado])} />
             </>
           )}
         </>
@@ -348,17 +348,19 @@ function Hoja({ rep, ver }) {
         <>
           <h2>Torneos, entrenamientos y partidos</h2>
           <h3>Torneos en el período</h3>
-          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Estado', 'Ingreso']}
+          <Tabla head={['Torneo', 'Deporte', 'Desde', 'Hasta', 'Cancha', 'Organiza', 'Equipos', 'Inscripción', 'Estado', 'Ingreso']}
             filas={rep.torneos.map(t => [t.nombre, t.deporte, fechaNumerica(t.fechaInicioISO), fechaNumerica(t.fechaFinISO),
-              t.cancha || '—', t.creador || '—', t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'])} />
+              t.cancha || '—', (t.creador || '—') + (t.creador_tipo === 'cliente' ? ' (cliente)' : ''),
+              t.equiposAprobados + ' de ' + (t.maxEquipos || '—'), t.precio ? bs(t.precio) : 'Gratis',
+              t.estado || '—', t.ingreso ? bs(t.ingreso) : '—'])} />
           <h3>Entrenamientos fijos</h3>
-          <Tabla head={['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Precio']}
+          <Tabla head={['Entrenamiento', 'Deporte', 'Entrenador', 'Cancha', 'Días', 'Horario', 'Cupo', 'Precio']}
             filas={rep.entrenamientos.map(t => [t.nombre, t.deporte, t.entrenador, t.cancha || '—', diasLegibles(t.dias),
-              t.horaInicio + '-' + t.horaFin, t.precio == null ? 'Gratis' : bs(t.precio)])} />
+              t.horaInicio + '-' + t.horaFin, t.cupo == null ? 'Sin límite' : t.cupo, t.precio == null ? 'Gratis' : bs(t.precio)])} />
           <h3>Partidos abiertos</h3>
-          <Tabla head={['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores']}
+          <Tabla head={['Fecha', 'Hora', 'Deporte', 'Cancha', 'Organizó', 'Jugadores', 'Se unieron']}
             filas={rep.partidos.map(p => [fechaConDia(p.fechaISO), p.hora, p.deporte, p.cancha || '—', p.creador,
-              (p.jugadoresUnidos || []).length + ' de ' + p.maxJugadores])} />
+              (p.jugadoresUnidos || []).length + ' de ' + p.maxJugadores, (p.jugadoresUnidos || []).join(', ') || 'Nadie todavía'])} />
         </>
       )}
 
@@ -366,8 +368,12 @@ function Hoja({ rep, ver }) {
         <>
           <h2>Reseñas y premios canjeados</h2>
           <h3>Reseñas del período{r.calificacionPeriodo == null ? '' : ' · promedio ' + num(r.calificacionPeriodo) + ' de 5'}</h3>
-          <Tabla head={['Fecha', 'Cliente', 'Estrellas']}
-            filas={rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, c.estrellas])} ancho={420} />
+          <Tabla head={['Fecha', 'Cliente', 'Estrellas', 'Lo que escribió', 'Respuestas']}
+            filas={rep.calificaciones.map(c => [fechaNumerica(c.fechaISO), c.usuario, '★'.repeat(c.estrellas) + ' (' + c.estrellas + ')',
+              c.comentario || 'Solo dejó las estrellas', c.respuestas || '—'])} />
+          <h3>Comentarios del período</h3>
+          <Tabla head={['Fecha', 'Hora', 'Quién', 'Qué escribió', 'Dónde']}
+            filas={rep.comentarios.map(c => [fechaNumerica(c.fechaISO), c.hora, c.autor, c.texto + (c.editado ? ' (editado)' : ''), c.sobre])} />
           <h3>Premios canjeados</h3>
           <Tabla head={['Fecha', 'Cliente', 'Premio', 'Puntos', 'Código', 'Estado', 'Entregó']}
             filas={rep.canjes.map(c => [fechaNumerica(c.fechaISO), c.cliente, c.recompensa, c.puntos, c.codigo, c.estado, c.entregadoPor || '—'])} />
