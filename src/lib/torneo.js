@@ -674,11 +674,13 @@ export function rankingJugadores(partidos) {
     if (!acumulado[ev.jugador_id]) {
       acumulado[ev.jugador_id] = {
         jugador_id: ev.jugador_id, jugador: ev.jugador, dorsal: ev.dorsal,
-        equipo: ev.equipo, goles: 0, amarillas: 0, rojas: 0,
+        equipo: ev.equipo, goles: 0, amarillas: 0, rojas: 0, faltas: 0,
       }
     }
     const r = acumulado[ev.jugador_id]
-    if (ev.tipo === 'gol') r.goles++
+    // Una canasta de básquet vale 1, 2 o 3 (migraciones/080)
+    if (ev.tipo === 'gol') r.goles += ev.valor || 1
+    else if (ev.tipo === 'falta') r.faltas++
     else if (ev.tipo === 'amarilla') r.amarillas++
     else if (ev.tipo === 'roja') r.rojas++
   }))
@@ -959,6 +961,12 @@ export function etiquetaMinuto(deporte, minuto) {
   return minuto + "'"
 }
 
+/** El nombre de una canasta de básquet según lo que vale. */
+export const nombreCanasta = (valor) => ({ 1: 'Tiro libre', 2: 'Doble', 3: 'Triple' }[valor] || 'Canasta')
+
+/** Faltas personales con las que un jugador sale del partido (FIBA). */
+export const FALTAS_PARA_SALIR = 5
+
 /** El minuto en que empieza el tramo siguiente (para «Fin del cuarto»). */
 export function inicioDelTramoSiguiente(minuto) {
   const t = tramoDelBasquet(minuto)
@@ -977,7 +985,7 @@ export function parcialesPorCuarto(eventos = [], equipo1Id) {
     const t = tramoDelBasquet(ev.minuto)
     const k = nombreTramo(t)
     const fila = tramos.get(k) || { nombre: k, orden: t.cuarto || CUARTOS + t.prorroga, a: 0, b: 0 }
-    if (String(ev.equipo_id) === String(equipo1Id)) fila.a++; else fila.b++
+    if (String(ev.equipo_id) === String(equipo1Id)) fila.a += ev.valor || 1; else fila.b += ev.valor || 1
     tramos.set(k, fila)
   }
   return [...tramos.values()].sort((x, y) => x.orden - y.orden)

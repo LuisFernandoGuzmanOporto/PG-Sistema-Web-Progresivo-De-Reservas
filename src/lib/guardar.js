@@ -818,10 +818,12 @@ export async function avisarFinDeTorneo(torneoId, campeon) {
 }
 
 /** Un gol, una amarilla o una roja, con el jugador que la hizo. */
-export async function guardarEventoPartido({ partidoId, equipoId, jugadorEquipoId, tipo, minuto }) {
+export async function guardarEventoPartido({ partidoId, equipoId, jugadorEquipoId, tipo, minuto, valor = 1 }) {
   const { data, error } = await supabase.from('eventos_partido').insert({
     partido_id: partidoId, equipo_id: equipoId,
     jugador_equipo_id: jugadorEquipoId, tipo, minuto: minuto ?? null,
+    // Básquet: una canasta de 1, 2 o 3 puntos es un solo evento (migraciones/080)
+    valor: valor || 1,
   }).select().single()
   return error ? fallo(error) : { evento: data }
 }

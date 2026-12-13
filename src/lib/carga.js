@@ -645,7 +645,7 @@ async function traerYLlenar() {
             const j = jugadorPorId.get(ev.jugador_equipo_id)
             return {
               id: ev.id,
-              tipo: ev.tipo, minuto: ev.minuto,
+              tipo: ev.tipo, minuto: ev.minuto, valor: ev.valor || 1,
               jugador_id: ev.jugador_equipo_id, jugador: j?.nombre || '—', dorsal: j?.dorsal,
               equipo_id: ev.equipo_id, equipo: nombreEquipo.get(ev.equipo_id) || '',
             }
@@ -894,7 +894,7 @@ export async function recargarPartidosDeTorneo(torneoId) {
       const j = jugadorPorId.get(ev.jugador_equipo_id)
       return {
         id: ev.id,
-        tipo: ev.tipo, minuto: ev.minuto,
+        tipo: ev.tipo, minuto: ev.minuto, valor: ev.valor || 1,
         jugador_id: ev.jugador_equipo_id, jugador: j?.nombre || '—', dorsal: j?.dorsal,
         equipo_id: ev.equipo_id, equipo: nombreEquipo.get(ev.equipo_id) || '',
       }

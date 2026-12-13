@@ -1,4 +1,4 @@
-import { iconoEvento, presentacionDeporte, marcadorPorSets, parcialesPorCuarto, etiquetaMinuto } from '../../../lib/torneo'
+import { iconoEvento, presentacionDeporte, marcadorPorSets, parcialesPorCuarto, etiquetaMinuto, nombreCanasta, FALTAS_PARA_SALIR } from '../../../lib/torneo'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Quien anoto y quien vio tarjeta en un partido, para el que lo sigue.
@@ -63,20 +63,24 @@ export default function EventosPartido({ partido, deporte, sets, compacto = fals
   // como en la planilla de un partido (13/12/2026).
   if (pres.porCuartos) {
     const parciales = parcialesPorCuarto(eventos, partido.equipo1_id)
+    // Puntos (sumando el valor de cada canasta) y faltas de cada jugador
     const porJugador = (equipoId) => {
       const cuenta = new Map()
       for (const ev of eventos) {
-        if (ev.tipo !== 'gol' || String(ev.equipo_id) !== String(equipoId)) continue
+        if (String(ev.equipo_id) !== String(equipoId) || (ev.tipo !== 'gol' && ev.tipo !== 'falta')) continue
         const k = ev.jugador + (ev.dorsal != null ? ' (' + ev.dorsal + ')' : '')
-        cuenta.set(k, (cuenta.get(k) || 0) + 1)
+        const c = cuenta.get(k) || { pts: 0, faltas: 0 }
+        if (ev.tipo === 'gol') c.pts += ev.valor || 1; else c.faltas++
+        cuenta.set(k, c)
       }
-      return [...cuenta.entries()].sort((a, b) => b[1] - a[1])
+      return [...cuenta.entries()].sort((a, b) => b[1].pts - a[1].pts)
     }
     const col = (equipoId, alinear) => (
       <div style={{ textAlign: alinear, display: 'flex', flexDirection: 'column', gap: 3 }}>
-        {porJugador(equipoId).map(([j, n]) => (
+        {porJugador(equipoId).map(([j, c]) => (
           <span key={j} style={{ fontSize: compacto ? '0.72rem' : '0.78rem', color: '#bbb' }}>
-            {j} · <strong style={{ color: '#f5f5f5' }}>{n}</strong> pt{n > 1 ? 's' : ''}
+            {j} · <strong style={{ color: '#f5f5f5' }}>{c.pts}</strong> pt{c.pts === 1 ? '' : 's'}
+            {c.faltas > 0 && <span style={{ color: c.faltas >= FALTAS_PARA_SALIR ? '#ef4444' : '#f59e0b' }}> · {c.faltas} falta{c.faltas > 1 ? 's' : ''}{c.faltas >= FALTAS_PARA_SALIR ? ' (fuera)' : ''}</span>}
           </span>
         ))}
       </div>
@@ -91,7 +95,7 @@ export default function EventosPartido({ partido, deporte, sets, compacto = fals
         )}
         {ultimo && !compacto && (
           <p style={{ textAlign: 'center', fontSize: '0.72rem', color: '#666', marginBottom: 8 }}>
-            Última canasta: {ultimo.jugador} · {etiquetaMinuto(deporte, ultimo.minuto)}
+            Última canasta: {nombreCanasta(ultimo.valor || 1)} de {ultimo.jugador} · {etiquetaMinuto(deporte, ultimo.minuto)}
           </p>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>

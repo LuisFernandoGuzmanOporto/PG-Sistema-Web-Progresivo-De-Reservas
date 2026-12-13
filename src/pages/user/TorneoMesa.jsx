@@ -10,7 +10,7 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
          FORMATOS, generarCuadroDirecto, puntajePorDeporte,
          tiempoExtraDelDeporte, etiquetaTiempoExtra, minutoDelPartido, relojCorriendo,
          instanteBolivia, etiquetaMinuto, tramoDelBasquet, nombreTramo, inicioDelTramoSiguiente,
-         MINUTOS_CUARTO, MINUTOS_PRORROGA, CUARTOS } from '../../lib/torneo'
+         MINUTOS_CUARTO, MINUTOS_PRORROGA, CUARTOS, nombreCanasta, FALTAS_PARA_SALIR } from '../../lib/torneo'
 import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
@@ -31,7 +31,8 @@ const Dorsal = ({ n, color = '#8B0000' }) => (
 const DEPORTE_CONFIG = {
   'Futbol':     { metricaLabel: 'Goles',  metricaIcon: 'GOL', tieneMinuto: true,  tieneAmarillas: true,  tieneRojas: true  },
   // Por tiempo, en cuartos de 10 (FIBA), y canastas de 1, 2 o 3 puntos
-  'Basquetbol': { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: true, porCuartos: true, valores: [1, 2, 3], tieneAmarillas: false, tieneRojas: false },
+  // Sin tarjetas: en básquet hay faltas personales (con 5 sale del partido)
+  'Basquetbol': { metricaLabel: 'Puntos', metricaIcon: 'PTS', tieneMinuto: true, porCuartos: true, valores: [1, 2, 3], tieneFaltas: true, tieneAmarillas: false, tieneRojas: false },
   // Cada «+» es un punto: los sets se cuentan solos a partir de los puntos
   // (antes decía «Sets» y en la mesa parecía que se cargaba el set entero).
   // Sin tarjetas: en vóley la amarilla es solo una advertencia dentro del
@@ -347,8 +348,14 @@ export default function TorneoMesa() {
     const delPartido = (partido?.eventos || []).filter(ev => ev.jugador_id != null)
     const expulsion = {}
     const amarillasHoy = {}
+    const faltasHoy = {}
     for (const ev of delPartido) {
       const k = String(ev.jugador_id)
+      // Básquet: con 5 faltas personales sale del partido (FIBA)
+      if (ev.tipo === 'falta') {
+        faltasHoy[k] = (faltasHoy[k] || 0) + 1
+        if (faltasHoy[k] >= FALTAS_PARA_SALIR && !expulsion[k]) expulsion[k] = FALTAS_PARA_SALIR + ' faltas' + (ev.minuto != null ? ' (la última en ' + etiquetaMinuto(TORNEO?.deporte, ev.minuto) + ')' : '')
+      }
       if (ev.tipo === 'roja' && !expulsion[k]) expulsion[k] = 'Roja' + (ev.minuto != null ? ' a los ' + ev.minuto + "'" : '')
       if (ev.tipo === 'amarilla') {
         amarillasHoy[k] = (amarillasHoy[k] || 0) + 1
@@ -363,6 +370,8 @@ export default function TorneoMesa() {
       .map(j => ({ ...j, motivo: expulsion[String(j.id)] }))
     // Con una amarilla en este partido, otra lo expulsa: se avisa antes
     const conUnaAmarillaHoy = jugadores.filter(j => amarillasHoy[String(j.id)] === 1)
+    // A una falta de salir
+    const aUnaFalta = jugadores.filter(j => faltasHoy[String(j.id)] === FALTAS_PARA_SALIR - 1)
 
     // Los que estan a una amarilla de perderse el proximo: al que lleva la
     // planilla le sirve saberlo ANTES de sacar la tarjeta
@@ -372,7 +381,7 @@ export default function TorneoMesa() {
       .filter(j => j.amarillas > 0 && (j.amarillas + 1) % AMARILLAS_PARA_SUSPENDER === 0)
 
     setModalJugador({
-      tipo, equipoId, campoMetrica, valor, jugadores, equipoNombre: eq.nombre, expulsados, conUnaAmarillaHoy,
+      tipo, equipoId, campoMetrica, valor, jugadores, equipoNombre: eq.nombre, expulsados, conUnaAmarillaHoy, aUnaFalta,
       suspendidos: eq.jugadores
         .filter(j => idsSuspendidos.includes(String(j.id)))
         .map(j => ({ ...j, motivo: motivoDe[String(j.id)] })),
@@ -383,8 +392,8 @@ export default function TorneoMesa() {
   const confirmarJugador = async (jugador) => {
     if (!modalJugador || !partido) return
     const { tipo, equipoId, campoMetrica } = modalJugador
-    // Una canasta de 2 o de 3 son 2 o 3 puntos: un evento por punto, así la
-    // tabla de anotadores y los parciales por cuarto suman bien
+    // Una canasta de básquet es UN evento que vale 1, 2 o 3 (migraciones/080):
+    // en la lista se lee «Triple», no tres renglones de «Punto»
     const n = tipo === 'gol' ? Math.max(1, Number(modalJugador.valor) || 1) : 1
     const p = partido
     const esEq1 = equipoId === p.equipo1_id
@@ -398,12 +407,13 @@ export default function TorneoMesa() {
       equipo_id: equipoId,
       equipo: esEq1 ? x.equipo1 : x.equipo2,
       minuto,
+      valor: n,
     })
 
     actualizarPartido(p.id, x => ({
             ...x,
-            [campoMetrica]: Math.max(0, (x[campoMetrica] || 0) + n),
-            eventos: [...(x.eventos || []), ...Array.from({ length: n }, () => nuevo(x))],
+            ...(campoMetrica ? { [campoMetrica]: Math.max(0, (x[campoMetrica] || 0) + n) } : {}),
+            eventos: [...(x.eventos || []), nuevo(x)],
     }))
 
     // Vale igual para grupos que para la llave: si es de la llave y todavia no
@@ -414,11 +424,10 @@ export default function TorneoMesa() {
       // Se guarda el id que devuelve la base: es lo que permite deshacer el
       // gol despues. Sin el, corregir el marcador dejaba el gol anotado y el
       // jugador quedaba con un gol fantasma en la tabla de goleadores.
-      for (let k = 0; k < n; k++) {
-        const res = await guardarEventoPartido({
-          partidoId: filaId, equipoId, jugadorEquipoId: jugador.id, tipo, minuto,
-        })
-        if (!res.evento) continue
+      const res = await guardarEventoPartido({
+        partidoId: filaId, equipoId, jugadorEquipoId: jugador.id, tipo, minuto, valor: n,
+      })
+      if (res.evento) {
         // Le pone el id al primero de los suyos que todavía no lo tiene
         actualizarPartido(p.id, x => {
           let puesto = false
@@ -442,16 +451,19 @@ export default function TorneoMesa() {
       // pasaba en los partidos de la llave— cada gol volvia a escribir el
       // mismo valor. Ahora se lee la fila y se acomoda la pantalla al
       // resultado, no al reves.
-      const r = await sumarAlMarcador(filaId, campoMetrica, +n)
-      if (r.error) registrarAccion('No se guardó el marcador. ' + r.error)
-      else actualizarPartido(p.id, x => ({ ...x, [campoMetrica]: r.valor }))
+      // La falta no cambia el marcador
+      if (campoMetrica) {
+        const r = await sumarAlMarcador(filaId, campoMetrica, +n)
+        if (r.error) registrarAccion('No se guardó el marcador. ' + r.error)
+        else actualizarPartido(p.id, x => ({ ...x, [campoMetrica]: r.valor }))
+      }
     }
 
     // En singular: «Gol 10'», «Punto», «Juego» (decía «Goles 10'»). Sin reloj
     // no hay minuto que mostrar.
-    const tipoLabel = tipo === 'gol' ? ({ Goles: 'Gol', Juegos: 'Juego' }[config.metricaLabel] || 'Punto')
-      : tipo === 'amarilla' ? 'Amarilla' : 'Roja'
-    registrarAccion(etiquetaJugador(jugador) + ' - ' + (n > 1 ? '+' + n + ' ' : '') + tipoLabel
+    const tipoLabel = tipo === 'gol' ? (config.valores ? nombreCanasta(n) + ' (+' + n + ')' : ({ Goles: 'Gol', Juegos: 'Juego' }[config.metricaLabel] || 'Punto'))
+      : tipo === 'falta' ? 'Falta' : tipo === 'amarilla' ? 'Amarilla' : 'Roja'
+    registrarAccion(etiquetaJugador(jugador) + ' - ' + tipoLabel
       + (config.tieneMinuto ? ' ' + etiquetaMinuto(TORNEO?.deporte, minuto) : ''))
     setModalJugador(null)
   }
@@ -484,14 +496,26 @@ export default function TorneoMesa() {
 
     const filaId = await filaEnLaBase(partido)
     if (filaId) {
-      const r = await sumarAlMarcador(filaId, campo, -1)
+      // Lo que valía la jugada que se deshace (un triple resta 3)
+      const r = await sumarAlMarcador(filaId, campo, -(ultimo?.valor || 1))
       if (r.error) registrarAccion('No se corrigió el marcador. ' + r.error)
       else actualizarPartido(partido.id, x => ({ ...x, [campo]: r.valor }))
     }
 
     registrarAccion(ultimo
-      ? 'Deshizo ' + (tipo === 'gol' ? 'un gol' : 'una ' + tipo) + ' de ' + (ultimo.jugador || '')
+      ? 'Deshizo ' + (tipo === 'gol' ? (config.valores ? 'un ' + nombreCanasta(ultimo.valor || 1).toLowerCase() : 'un gol') : 'una ' + tipo) + ' de ' + (ultimo.jugador || '')
       : 'Correccion realizada')
+  }
+
+  /** Básquet: deshacer la última falta de un equipo (la mesa se equivocó). */
+  const quitarFalta = async (equipoId) => {
+    if (!partido) return
+    const suyas = (partido.eventos || []).filter(ev => ev.tipo === 'falta' && String(ev.equipo_id) === String(equipoId))
+    const ultima = suyas[suyas.length - 1]
+    if (!ultima) return
+    if (ultima.id) await borrarEventoPartido(ultima.id)
+    actualizarPartido(partido.id, x => ({ ...x, eventos: (x.eventos || []).filter(ev => ev !== ultima) }))
+    registrarAccion('Deshizo una falta de ' + (ultima.jugador || ''))
   }
 
   // La bitácora del complejo: lo que hace su personal en la mesa queda con su
@@ -1027,12 +1051,12 @@ export default function TorneoMesa() {
                           {/* Básquet: tiro libre, doble o triple de un toque */}
                           {config.valores && (
                             <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 10 }}>
-                              {config.valores.filter(v => v > 1).map(v => (
+                              {config.valores.map(v => (
                                 <button key={v} onClick={() => abrirModalJugador('gol', equipoId, campo, v)}
                                   aria-label={'Sumar ' + v + ' puntos a ' + nombre}
                                   style={{ padding: '5px 12px', borderRadius: 20, border: '1px solid rgba(34,197,94,0.35)',
                                     background: 'rgba(34,197,94,0.1)', color: '#22c55e', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', fontFamily: 'Outfit' }}>
-                                  +{v}{v === 3 ? ' triple' : ''}
+                                  +{v} {nombreCanasta(v).toLowerCase()}
                                 </button>
                               ))}
                             </div>
@@ -1045,6 +1069,19 @@ export default function TorneoMesa() {
                               color: '#f59e0b', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'Outfit', marginBottom: 6,
                             }}>Amarilla</button>
                           )}
+                          {config.tieneFaltas && (() => {
+                            const faltas = (partido.eventos || []).filter(ev => ev.tipo === 'falta' && String(ev.equipo_id) === String(equipoId)).length
+                            return (
+                              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                <button onClick={() => quitarFalta(equipoId)} disabled={!faltas} aria-label={'Deshacer la última falta de ' + nombre}
+                                  style={{ width: 30, padding: '7px 0', borderRadius: 8, border: '1px solid #333', background: '#222', color: faltas ? '#aaa' : '#444', cursor: faltas ? 'pointer' : 'not-allowed', fontWeight: 700 }}>−</button>
+                                <button onClick={() => abrirModalJugador('falta', equipoId, null)} style={{
+                                  flex: 1, padding: '7px', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8,
+                                  color: '#f59e0b', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'Outfit',
+                                }}>Falta{faltas ? ' · ' + faltas : ''}</button>
+                              </div>
+                            )
+                          })()}
                           {config.tieneRojas && (
                             <button onClick={() => abrirModalJugador('roja', equipoId, rj)} style={{
                               width: '100%', padding: '7px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 8,
@@ -1062,7 +1099,7 @@ export default function TorneoMesa() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {partido.eventos.map((ev, i) => {
                           const col = ev.tipo === 'gol' ? '#22c55e'
-                                    : ev.tipo === 'amarilla' ? '#f59e0b' : '#ef4444'
+                                    : ev.tipo === 'amarilla' || ev.tipo === 'falta' ? '#f59e0b' : '#ef4444'
                           return (
                             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '6px 10px', background: '#1a1a1a', borderRadius: 8 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -1070,7 +1107,9 @@ export default function TorneoMesa() {
                                 <span style={{ fontSize: '0.8rem', color: '#bbb' }}>
                                   <strong style={{ color: '#f5f5f5' }}>{ev.jugador}</strong>{' — '}
                                   <span style={{ color: col, fontWeight: 700 }}>
-                                    {ev.tipo === 'gol' ? ({ Goles: 'GOL', Juegos: 'JUEGO' }[config.metricaLabel] || 'PUNTO') : ev.tipo === 'amarilla' ? 'AMARILLA' : 'ROJA'}
+                                    {ev.tipo === 'gol'
+                                      ? (config.valores ? nombreCanasta(ev.valor || 1).toUpperCase() + ' (+' + (ev.valor || 1) + ')' : ({ Goles: 'GOL', Juegos: 'JUEGO' }[config.metricaLabel] || 'PUNTO'))
+                                      : ev.tipo === 'falta' ? 'FALTA' : ev.tipo === 'amarilla' ? 'AMARILLA' : 'ROJA'}
                                   </span>
                                 </span>
                               </div>
@@ -1152,7 +1191,7 @@ export default function TorneoMesa() {
               <h2 className="modal-title">
                 {modalJugador.tipo === 'gol' ? (config.metricaLabel === 'Goles' ? '¿Quién marcó?' : config.metricaLabel === 'Juegos' ? '¿Quién ganó el juego?'
                   : config.valores ? (modalJugador.valor > 1 ? `¿Quién hizo el ${modalJugador.valor === 3 ? 'triple' : 'doble'} (+${modalJugador.valor})?` : '¿Quién anotó? (+1)')
-                  : '¿Quién anotó el punto?') : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
+                  : '¿Quién anotó el punto?') : modalJugador.tipo === 'falta' ? '¿Quién hizo la falta?' : modalJugador.tipo === 'amarilla' ? '¿A quién la amarilla?' : '¿A quién la roja?'}
               </h2>
               <button className="btn btn-ghost btn-sm" onClick={() => setModalJugador(null)}>X</button>
             </div>
@@ -1202,12 +1241,22 @@ export default function TorneoMesa() {
               {modalJugador.expulsados?.length > 0 && (
                 <div style={{ marginBottom: 10, padding: '8px 10px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 8 }}>
                   <p style={{ color: '#ef4444', fontSize: '0.74rem', fontWeight: 700, marginBottom: 4 }}>
-                    🟥 Expulsados en este partido
+                    🟥 Fuera de este partido
                   </p>
                   {modalJugador.expulsados.map(j => (
                     <p key={j.id} style={{ color: '#9a9a9a', fontSize: '0.73rem' }}>
                       #{j.dorsal} {j.nombre} — {j.motivo}
                     </p>
+                  ))}
+                </div>
+              )}
+              {modalJugador.tipo === 'falta' && modalJugador.aUnaFalta?.length > 0 && (
+                <div style={{ marginBottom: 10, padding: '8px 10px', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8 }}>
+                  <p style={{ color: '#f87171', fontSize: '0.74rem', fontWeight: 700, marginBottom: 4 }}>
+                    Con otra falta salen del partido ({FALTAS_PARA_SALIR} faltas)
+                  </p>
+                  {modalJugador.aUnaFalta.map(j => (
+                    <p key={j.id} style={{ color: '#9a9a9a', fontSize: '0.73rem' }}>#{j.dorsal} {j.nombre}</p>
                   ))}
                 </div>
               )}
