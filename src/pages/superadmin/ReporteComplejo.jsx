@@ -457,8 +457,8 @@ function Hoja({ rep, ver }) {
                 <Tabla head={['Concepto', 'Veces', 'Puntos']}
                   filas={rep.puntos.porConcepto.map(c => [c.concepto, c.veces, (c.puntos > 0 ? '+' : '') + c.puntos])} ancho={520} />
                 <h3>Por cliente</h3>
-                <Tabla head={['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios', 'Le quedan de aquí']}
-                  filas={rep.puntos.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados, k.netos - k.canjeados])} />
+                <Tabla head={['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios']}
+                  filas={rep.puntos.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados])} ancho={620} />
                 <p className="nota">
                   Son los puntos que dio este complejo en el período (reservas, partidos, torneos y reseñas) y los que se
                   gastaron en sus premios. Los de todo el complejo, aunque se elija una sola cancha.

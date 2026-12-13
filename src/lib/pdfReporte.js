@@ -349,8 +349,8 @@ export async function descargarReportePDF(rep, secciones, { generadoPor = 'Super
       tabla(['Concepto', 'Veces', 'Puntos'],
         P.porConcepto.map(c => [c.concepto, String(c.veces), (c.puntos > 0 ? '+' : '') + c.puntos]), { tableWidth: 130 })
       subtitulo('Por cliente')
-      tabla(['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios', 'Le quedan de aquí'],
-        P.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados, k.netos - k.canjeados].map(String)))
+      tabla(['Cliente', 'Ganó', 'Le quitaron', 'Gastó en premios'],
+        P.porCliente.map(k => [k.cliente, k.ganados, k.quitados, k.canjeados].map(String)), { tableWidth: 150 })
       nota('Son los puntos que dio este complejo en el período (reservas, partidos, torneos y reseñas) y los que se gastaron ' +
         'en sus premios. Los de todo el complejo, aunque se elija una sola cancha.')
     }
