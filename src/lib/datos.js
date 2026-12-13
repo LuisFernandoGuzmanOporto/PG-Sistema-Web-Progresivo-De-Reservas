@@ -623,6 +623,9 @@ const NO_SE_JUGO = { label: 'No se jugó', corto: 'No se jugó', color: '#888', 
 // inscribirse todavía.
 const ESPERA_CANCHA = { label: 'Esperando la cancha', corto: 'Esperando cancha', color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' }
 const CANCHA_RECHAZADA = { label: 'Cancha rechazada', corto: 'Rechazado', color: '#ef4444', bg: 'rgba(239,68,68,0.12)' }
+// Todos los lugares ocupados, aprobados o esperando aprobación (migraciones/070):
+// decía «Abierto» al lado del botón «Cupos llenos»
+const CUPOS_LLENOS = { label: 'Cupos llenos', corto: 'Cupos llenos', color: '#a855f7', bg: 'rgba(168,85,247,0.12)' }
 
 export const yaTermino = (t) => !!t.fechaFinISO && t.fechaFinISO < hoyLocal()
 
@@ -642,6 +645,7 @@ export const estadoDeTorneo = (t) => {
     if (s === 'pendiente') return ESPERA_CANCHA
     if (s === 'rechazada') return CANCHA_RECHAZADA
   }
+  if (t.estado === 'inscripciones' && !inscripcionVencida(t) && cupoLleno(t)) return CUPOS_LLENOS
   return inscripcionVencida(t) ? INSCRIPCIONES_CERRADAS : ESTADO_TORNEO[t.estado]
 }
 

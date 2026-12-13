@@ -21,7 +21,7 @@ import { sortearGrupos, gruposSugeridos, nombreRonda, generarFixture,
 import { TORNEOS, USUARIO_ACTUAL, estadoDeTorneo,
          SOLICITUD_BADGE, equiposPorGrupo, solicitudDe,
          ESTADO_SOLICITUD, mismo, empresaPorId,
-         miEquipoEn, puedeInscribirseEn, seJuegaAhora } from '../../lib/datos'
+         miEquipoEn, puedeInscribirseEn, seJuegaAhora, equiposPorAprobar } from '../../lib/datos'
 import { PagoPendiente } from '../../components/PagoCancha'
 import { montoBs } from '../../lib/dinero'
 
@@ -37,6 +37,10 @@ export default function TorneoDetalle() {
   const [numGrupos, setNumGrupos] = useState(null)
   const [partidoHabilitacion, setPartidoHabilitacion] = useState(null)
   const [modalComprobante, setModalComprobante] = useState(null)
+  // Rechazar un equipo y sortear no se deshacen: antes iban con un solo toque
+  // (prueba del torneo de cliente, 13/12/2026). Se pregunta antes.
+  const [porRechazar, setPorRechazar] = useState(null)
+  const [confirmSorteo, setConfirmSorteo] = useState(false)
 
   if (!torneoData) {
     return <NoEncontrado que="Este torneo" volverA="/app/torneos" textoVolver="Ver los torneos" />
@@ -405,6 +409,13 @@ export default function TorneoDetalle() {
                   <span style={{ fontFamily: 'Bebas Neue', fontSize: '1rem', color: '#f5f5f5' }}>{equiposAprobados.length}</span>
                   <span style={{ color: '#555' }}>/{torneoData.maxEquipos} equipos</span>
                 </p>
+                {/* Los que esperan aprobación ya ocupan su lugar (migraciones/070):
+                    decía «0/4 equipos» con los cuatro cupos tomados */}
+                {torneoData.estado === 'inscripciones' && equiposPorAprobar(torneoData).length > 0 && (
+                  <p style={{ fontSize: '0.72rem', color: '#f59e0b', marginTop: 2 }}>
+                    + {equiposPorAprobar(torneoData).length} por aprobar
+                  </p>
+                )}
               </div>
             </div>
             <p style={{ fontSize: '0.82rem', color: '#888', lineHeight: 1.6, marginBottom: 12 }}>{torneoData.desc}</p>
@@ -619,7 +630,7 @@ export default function TorneoDetalle() {
                     ))}
                   </div>}
 
-                  <button onClick={realizarSorteo} className="btn btn-primary"
+                  <button onClick={() => setConfirmSorteo(true)} className="btn btn-primary"
                     disabled={sorteando}
                     style={{ padding: '13px 30px', fontSize: '0.92rem', justifyContent: 'center',
                              opacity: sorteando ? 0.6 : 1, cursor: sorteando ? 'wait' : 'pointer' }}>
@@ -792,7 +803,7 @@ export default function TorneoDetalle() {
                               ) : (
                               <button onClick={() => aprobarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)', borderRadius: 8, color: '#22c55e', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✓ Aprobar</button>
                               )}
-                              <button onClick={() => rechazarEquipo(eq.id)} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✗ Rechazar</button>
+                              <button onClick={() => setPorRechazar(eq)} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#ef4444', fontSize: '0.78rem', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 600 }}>✗ Rechazar</button>
                             </>
                           )}
                         </div>
@@ -968,6 +979,52 @@ export default function TorneoDetalle() {
       )}
 
 
+      {/* ══ MODAL: ¿Rechazar este equipo? ══ */}
+      {porRechazar && (
+        <div className="modal-overlay" onClick={() => setPorRechazar(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
+            <h2 className="modal-title" style={{ marginBottom: 10 }}>¿Rechazar a «{porRechazar.nombre}»?</h2>
+            <p style={{ color: '#b0b0b0', fontSize: '0.86rem', lineHeight: 1.6, marginBottom: 6 }}>
+              Su lugar queda libre para otro equipo y a su capitán le llega un aviso. No se puede deshacer:
+              si fue un error, el equipo tendría que inscribirse de nuevo.
+            </p>
+            {Number(torneoData.precio) > 0 && porRechazar.comprobante && (
+              <p style={{ color: '#f59e0b', fontSize: '0.82rem', lineHeight: 1.6, marginBottom: 6 }}>
+                Ya subió su comprobante: la devolución de la inscripción la coordinas con el capitán.
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+              <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setPorRechazar(null)}>Cancelar</button>
+              <button className="btn" style={{ flex: 1, justifyContent: 'center', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: '#ef4444' }}
+                onClick={() => { rechazarEquipo(porRechazar.id); setPorRechazar(null) }}>✗ Sí, rechazar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ MODAL: ¿Sortear ahora? ══ */}
+      {confirmSorteo && (
+        <div className="modal-overlay" onClick={() => setConfirmSorteo(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 440 }}>
+            <h2 className="modal-title" style={{ marginBottom: 10 }}>
+              ¿Sortear {esLiga ? 'el fixture' : esDirecta ? 'el cuadro' : 'los grupos'} ahora?
+            </h2>
+            <p style={{ color: '#b0b0b0', fontSize: '0.86rem', lineHeight: 1.6 }}>
+              Se arma con los {equiposAprobados.length} equipos aprobados y cada partido queda con su día y hora.
+              Desde ese momento <strong style={{ color: '#f5f5f5' }}>ya no se aceptan más inscripciones</strong>
+              {equiposPorAprobar(torneoData).length > 0
+                ? ' y los ' + equiposPorAprobar(torneoData).length + ' equipos que esperan aprobación quedan afuera'
+                : ''}. No se puede deshacer.
+            </p>
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setConfirmSorteo(false)}>Cancelar</button>
+              <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => { setConfirmSorteo(false); realizarSorteo() }}>🎲 Sí, sortear</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ══ MODAL: Comprobante ══ */}
       {modalComprobante && (
         <div className="modal-overlay" onClick={() => setModalComprobante(null)}>
@@ -979,7 +1036,7 @@ export default function TorneoDetalle() {
             <p style={{ color: '#888', fontSize: '0.82rem', marginBottom: 14 }}>Equipo: <strong style={{ color: '#f5f5f5' }}>{modalComprobante.nombre}</strong></p>
             <VisorComprobante ruta={modalComprobante.comprobante} alto={220} />
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => { rechazarEquipo(modalComprobante.id); setModalComprobante(null) }}
+              <button onClick={() => { setPorRechazar(modalComprobante); setModalComprobante(null) }}
                 style={{ flex: 1, padding: '12px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, color: '#ef4444', cursor: 'pointer', fontFamily: 'Outfit', fontWeight: 700 }}>
                 ✗ Rechazar
               </button>

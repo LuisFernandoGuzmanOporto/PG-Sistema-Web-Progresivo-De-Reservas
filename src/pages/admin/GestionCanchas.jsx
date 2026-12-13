@@ -16,8 +16,9 @@ import { montoBs } from '../../lib/dinero'
 import { diaConFecha, hoyBolivia } from '../../lib/fecha'
 
 
+import IconoDeporte from '../../components/IconoDeporte'
 const EMOJI_DEPORTE = {
-  'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀',
+  'Fútbol': '⚽', 'Wally': '🏐', 'Básquetbol': '🏀',
   'Voleibol': '🏐', 'Pádel': '🏓', 'Tenis': '🎾',
 }
 
@@ -207,7 +208,7 @@ export function GestionCanchas() {
         {canchas.map(c => (
           <div key={c.id} className="card" style={{ padding: 20 }}>
             <div className="cancha-img" style={{ height: 120, marginBottom: 16, borderRadius: 10 }}>
-              <span style={{ fontSize: '2.5rem' }}>{EMOJI_DEPORTE[c.deporte] || '🏟️'}</span>
+              {EMOJI_DEPORTE[c.deporte] ? <IconoDeporte deporte={c.deporte} tamano={42} /> : <span style={{ fontSize: '2.5rem' }}>🏟️</span>}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f5f5f5' }}>{c.nombre}</h3>

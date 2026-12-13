@@ -806,6 +806,17 @@ export async function cerrarTorneo(torneoId) {
     .eq('id', torneoId).neq('estado', 'finalizado').select())
 }
 
+/**
+ * Avisa a los equipos (capitanes y jugadores con cuenta) y al organizador
+ * cliente que el torneo terminó y quién salió campeón (migraciones/077). La
+ * base revisa que esté finalizado, que lo pida quien lo lleva y que no se
+ * haya avisado antes.
+ */
+export async function avisarFinDeTorneo(torneoId, campeon) {
+  const { data, error } = await supabase.rpc('avisar_fin_de_torneo', { p_torneo: torneoId, p_campeon: campeon || null })
+  return error ? fallo(error) : { avisados: data || 0 }
+}
+
 /** Un gol, una amarilla o una roja, con el jugador que la hizo. */
 export async function guardarEventoPartido({ partidoId, equipoId, jugadorEquipoId, tipo, minuto }) {
   const { data, error } = await supabase.from('eventos_partido').insert({

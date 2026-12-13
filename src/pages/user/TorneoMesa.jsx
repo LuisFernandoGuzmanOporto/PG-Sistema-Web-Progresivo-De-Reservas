@@ -13,7 +13,7 @@ import { sinJugar, etiquetaJugador, calcularTabla, marcarClasificados, generarCu
 import { horarioDeLlave } from '../../lib/calendario'
 import { guardarPartidoTorneo, guardarEventoPartido, borrarEventoPartido,
          asegurarPartidoDeLlave, sumarAlMarcador,
-         cerrarTorneo, registrarEnBitacora } from '../../lib/guardar'
+         cerrarTorneo, registrarEnBitacora, avisarFinDeTorneo } from '../../lib/guardar'
 import { TORNEOS, torneoPorId, equiposPorGrupo, plantillasDe,
          USUARIO_ACTUAL, SESION, EMPLEADO_ACTUAL, puede, mismo } from '../../lib/datos'
 
@@ -610,6 +610,9 @@ export default function TorneoMesa() {
     TORNEO.estado = 'finalizado'
     setTorneoCerrado(true)
     registrarAccion(campeon ? 'Torneo finalizado. Campeón: ' + campeon : 'Torneo cerrado por el organizador')
+    // A los equipos les llega quién salió campeón (si falla, el torneo ya
+    // quedó cerrado igual: es solo el aviso)
+    avisarFinDeTorneo(TORNEO.id, campeon)
     return true
   }
 

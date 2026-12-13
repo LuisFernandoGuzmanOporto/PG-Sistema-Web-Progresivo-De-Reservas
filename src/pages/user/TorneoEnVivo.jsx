@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Layout from '../../components/layout/Layout'
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../lib/torneo'
 import { TORNEOS, torneoPorId, equiposPorGrupo, pts, seJuegaAhora } from '../../lib/datos'
 import { recargarPartidosDeTorneo } from '../../lib/carga'
+import { supabase } from '../../lib/supabase'
 import NoEncontrado from '../../components/NoEncontrado'
 import EventosPartido from './torneo/EventosPartido'
 import { MarcaEnJuego, AvisoProvisional } from './torneo/MarcaEnJuego'
@@ -215,6 +216,43 @@ export default function TorneoEnVivo() {
     return () => clearInterval(intervalo)
   }, [actualizar, terminado])
 
+  // ── Al instante (migraciones/076) ──
+  // «Por algo es en vivo» (Fernando, 13/12/2026): la base avisa cada vez que
+  // la mesa cambia un partido o anota un gol, una tarjeta o un punto, y aquí
+  // se vuelve a leer en ese momento. Los 15 segundos de arriba quedan de
+  // respaldo por si el aviso no llega (se cortó la conexión un rato).
+  const [alInstante, setAlInstante] = useState(false)
+  const idsDelTorneo = useRef(new Set())
+  useEffect(() => { idsDelTorneo.current = new Set(partidos.map(p => String(p.id))) }, [partidos])
+  useEffect(() => {
+    if (!TORNEO?.id || terminado) return
+    let espera = null
+    // Un gol trae varios cambios juntos (el evento y el marcador): una lectura
+    const pronto = () => { clearTimeout(espera); espera = setTimeout(actualizar, 300) }
+    const canal = supabase.channel('en-vivo-' + TORNEO.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'partidos_torneo', filter: 'torneo_id=eq.' + TORNEO.id }, pronto)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'eventos_partido' }, (cambio) => {
+        const partido = cambio.new?.partido_id || cambio.old?.partido_id
+        // Un evento borrado (se deshizo un gol) no dice de qué partido era
+        if (!partido || idsDelTorneo.current.has(String(partido))) pronto()
+      })
+      .subscribe(estado => setAlInstante(estado === 'SUBSCRIBED'))
+    return () => { clearTimeout(espera); supabase.removeChannel(canal); setAlInstante(false) }
+  }, [TORNEO?.id, terminado, actualizar])
+
+  // Al volver a la aplicación (el teléfono pausa todo al bloquearse) o cuando
+  // vuelve el internet, se pone al día en ese momento
+  useEffect(() => {
+    if (terminado) return
+    const alVolver = () => { if (document.visibilityState === 'visible') actualizar() }
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('online', actualizar)
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('online', actualizar)
+    }
+  }, [actualizar, terminado])
+
   useEffect(() => {
     if (terminado) return
     const tick = setInterval(() => setSegundosRestantes(s => s > 0 ? s - 1 : 15), 1000)
@@ -247,7 +285,9 @@ export default function TorneoEnVivo() {
     ...(usaEliminatoria && TORNEO.formato === FORMATOS.ELIMINACION
         ? [] : [{ key: 'posiciones', label: usaLiga ? '📊 Tabla General' : '📊 Posiciones' }]),
     ...(usaEliminatoria ? [{ key: 'llaves', label: '🏆 Eliminatoria' }] : []),
-    { key: 'goleadores', label: `🏅 ${pres.ranking} (${ranking.length})` },
+    // El ranking trae también a los que solo tienen tarjetas: «Goleadores (10)»
+    // con 7 goleadores confundía. Donde hay tarjetas, se dice.
+    { key: 'goleadores', label: `🏅 ${pres.ranking}${pres.tieneAmarillas ? ' y tarjetas' : ''} (${ranking.length})` },
     { key: 'fixture',    label: `📋 Fixture (${partidos.length})` },
   ]
 
@@ -278,7 +318,8 @@ export default function TorneoEnVivo() {
           }} onClick={actualizar}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'block', animation: 'pulse 1.5s infinite' }} />
             <span style={{ fontSize: '0.75rem', color: errorCarga ? '#ef4444' : '#888' }}>
-              {errorCarga ? 'Sin conexión — toca para reintentar' : 'Actualiza en ' + segundosRestantes + 's'}
+              {errorCarga ? 'Sin conexión — toca para reintentar'
+                : alInstante ? 'Al instante · toca para actualizar' : 'Actualiza en ' + segundosRestantes + 's'}
             </span>
           </div>
           <p style={{ fontSize: '0.68rem', color: '#444', marginTop: 4 }}>

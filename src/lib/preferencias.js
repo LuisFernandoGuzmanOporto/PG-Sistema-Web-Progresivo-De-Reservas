@@ -29,5 +29,5 @@ export function primeroMiDeporte(lista, favorito, deportesDe = (x) => x.deporte)
 }
 
 export const EMOJI_DEPORTE = {
-  'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓', 'Tenis': '🎾',
+  'Fútbol': '⚽', 'Wally': '🏐', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓', 'Tenis': '🎾',
 }

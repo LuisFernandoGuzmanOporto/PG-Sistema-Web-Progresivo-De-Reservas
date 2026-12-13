@@ -9,6 +9,7 @@ import { guardarTorneo, guardarQRTorneo } from '../../lib/guardar'
 import { subirPublico, revisarArchivo, TIPOS_IMAGEN } from '../../lib/archivos'
 import NoEncontrado from '../../components/NoEncontrado'
 import { DEPORTE_CONFIG, jugadoresDeLaCancha, reglasParaLaCancha } from '../../lib/deportes'
+import IconoDeporte from '../../components/IconoDeporte'
 import { notaDeSets } from '../../lib/torneo'
 import { horarioDeJuego } from '../../lib/jornadas'
 import { costoDelCalendario, horasSugeridasPorPartido } from '../../lib/calendario'
@@ -195,7 +196,7 @@ export default function CrearTorneo() {
   const ORDEN_PASO = ['deporte', 'cancha', 'nombre', 'formato', 'fechaInicio', 'inscripcionHasta',
     'calendario', 'titulares', 'jugadoresMin', 'jugadoresMax', 'reglas', 'precio', 'qr']
 
-  const EMOJI = { 'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓', 'Futsal': '⚽' }
+  const EMOJI = { 'Fútbol': '⚽', 'Wally': '🏐', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓', 'Futsal': '⚽' }
 
   const fechaLegible = (iso) => {
     if (!iso) return ''
@@ -476,7 +477,7 @@ export default function CrearTorneo() {
                         textAlign: 'center', transition: 'all 0.15s',
                       }}
                     >
-                      <div style={{ fontSize: '2rem', marginBottom: 6 }}>{c?.emoji}</div>
+                      <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'center' }}><IconoDeporte deporte={dep} tamano={34} /></div>
                       <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{dep}</div>
                       <div style={{ fontSize: '0.7rem', color: '#555', marginTop: 2 }}>
                         {c?.jugadoresTitulares}v{c?.jugadoresTitulares}

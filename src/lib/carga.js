@@ -36,7 +36,7 @@ const hora = (t) => (t ? String(t).slice(0, 5) : null)          // '07:00:00' �
 const iniciales = (n) => (n || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
 const EMOJI_DEPORTE = {
-  'Fútbol': '⚽', 'Wally': '🎾', 'Pádel': '🏓', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Tenis': '🎾',
+  'Fútbol': '⚽', 'Wally': '🏐', 'Pádel': '🏓', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Tenis': '🎾',
 }
 
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']

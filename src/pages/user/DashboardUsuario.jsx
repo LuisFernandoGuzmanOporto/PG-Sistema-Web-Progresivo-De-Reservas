@@ -83,7 +83,7 @@ export default function DashboardUsuario() {
       estado: ESTADO_TORNEO[t.estado].corto,
     }))
   const EMOJI_DEPORTE = {
-    'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀',
+    'Fútbol': '⚽', 'Wally': '🏐', 'Básquetbol': '🏀',
     'Voleibol': '🏐', 'Pádel': '🏓',
   }
 

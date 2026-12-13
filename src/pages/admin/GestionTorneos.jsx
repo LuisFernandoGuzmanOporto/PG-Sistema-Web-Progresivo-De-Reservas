@@ -123,7 +123,7 @@ export default function GestionTorneos() {
     String(b.creadoEl || '').localeCompare(String(a.creadoEl || '')))
 
   // ── Formulario de torneo propio del complejo ──────────────────────────
-  const EMOJI = { 'Fútbol': '⚽', 'Wally': '🎾', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓' }
+  const EMOJI = { 'Fútbol': '⚽', 'Wally': '🏐', 'Básquetbol': '🏀', 'Voleibol': '🏐', 'Pádel': '🏓' }
   // Se empieza por un deporte que tenga cancha, y con esa cancha elegida
   const primerDeporte = deportes.find(d => canchas.some(c => c.deporte === d)) || deportes[0] || 'Fútbol'
   const cfgPrimero    = DEPORTE_CONFIG[primerDeporte]

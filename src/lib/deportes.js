@@ -82,7 +82,7 @@ export const DEPORTE_CONFIG = {
     porSets: true,
     puntosPorSet: 15,
     setsParaGanar: 2,
-    emoji: '🎾',
+    emoji: '🏐',
     // Sugerencia, no regla: el wally se juega de a dos, de a cuatro y de a mas
     // segun el lugar. Quien organiza lo cambia al crear el torneo.
     jugadoresTitulares: 4,
