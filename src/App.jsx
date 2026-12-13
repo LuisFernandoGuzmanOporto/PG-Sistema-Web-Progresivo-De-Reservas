@@ -94,7 +94,8 @@ export default function App() {
           {/* Usuario/Jugador */}
           <Route path="/app/inicio" element={<RutaProtegida roles={['cliente']}><ListaEmpresas /></RutaProtegida>} />
           <Route path="/app/empresa/:id" element={<RutaProtegida roles={['cliente', 'admin_empresa', 'empleado']}><EmpresaDetalle /></RutaProtegida>} />
-          <Route path="/app/empresa/:id/crear-torneo" element={<RutaProtegida roles={['cliente', 'admin_empresa', 'empleado']}><CrearTorneo /></RutaProtegida>} />
+          {/* Sin empleados: no crean torneos (RESTRICCIONES_EMPLEADO, migraciones/071) */}
+          <Route path="/app/empresa/:id/crear-torneo" element={<RutaProtegida roles={['cliente', 'admin_empresa']}><CrearTorneo /></RutaProtegida>} />
           <Route path="/app/dashboard" element={<RutaProtegida roles={['cliente']}><DashboardUsuario /></RutaProtegida>} />
           <Route path="/app/partidos" element={<RutaProtegida roles={['cliente']}><Partidos /></RutaProtegida>} />
           {/* La reserva se hace en el calendario de cada complejo */}
