@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
-import { hayBase, clienteAnonimo, entrarComo, CUENTAS, SPORT_CENTER } from './conexion.js'
+import { hayBase, clienteAnonimo, entrarComo, CUENTAS, COMPLEJO } from './conexion.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PI-05 a PI-16 · Integración con la base de datos (Supabase)
@@ -83,7 +83,7 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
 
     // Act
     const { data } = await sb.rpc('revisar_codigo_canje',
-      { p_codigo: 'SPK-NOEXISTE', p_empresa: SPORT_CENTER })
+      { p_codigo: 'SPK-NOEXISTE', p_empresa: COMPLEJO })
 
     // Assert
     expect(data[0]).toMatchObject({ sirve: false, motivo: 'Ese codigo no existe.' })
@@ -92,9 +92,9 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
   it('PI-10 · no se puede crear una reserva con un código de canje falso', async () => {
     // Arrange
     const { sb, usuario } = cliente
-    const { data: [cancha] } = await sb.from('canchas').select('id').eq('empresa_id', SPORT_CENTER).limit(1)
+    const { data: [cancha] } = await sb.from('canchas').select('id').eq('empresa_id', COMPLEJO).limit(1)
     const reserva = {
-      cliente_id: usuario.id, empresa_id: SPORT_CENTER, cancha_id: cancha.id,
+      cliente_id: usuario.id, empresa_id: COMPLEJO, cancha_id: cancha.id,
       fecha: '2030-01-15', hora_inicio: '10:00', hora_fin: '11:00',
       monto_total: 0, estado: 'pendiente', origen: 'app', codigo_descuento: 'SPK-FALSO',
     }
@@ -110,7 +110,7 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
   it('PI-11 · no se puede publicar un comentario vacío', async () => {
     // Arrange
     const { sb, usuario } = cliente
-    const comentario = { empresa_id: SPORT_CENTER, autor_id: usuario.id, texto: '   ' }
+    const comentario = { empresa_id: COMPLEJO, autor_id: usuario.id, texto: '   ' }
 
     // Act
     const { data, error } = await sb.from('comentarios').insert(comentario).select('id')
@@ -123,7 +123,7 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
   it('PI-12 · un cliente no puede publicar un comentario a nombre de otro', async () => {
     // Arrange
     const { sb } = cliente
-    const suplantado = { empresa_id: SPORT_CENTER, autor_id: admin.usuario.id, texto: 'Soy el admin' }
+    const suplantado = { empresa_id: COMPLEJO, autor_id: admin.usuario.id, texto: 'Soy el admin' }
 
     // Act
     const { data, error } = await sb.from('comentarios').insert(suplantado).select('id')
@@ -143,7 +143,7 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
     // Assert
     expect(error).toBeNull()
     expect(data.length).toBeGreaterThan(0)
-    expect(data.every(r => r.empresa_id === SPORT_CENTER)).toBe(true)
+    expect(data.every(r => r.empresa_id === COMPLEJO)).toBe(true)
   })
 
   it('PI-14 · un cliente no puede borrar su propia reserva', async () => {
@@ -163,7 +163,7 @@ describe.skipIf(!hayBase)('Seguridad de los datos en la base', () => {
     // Arrange: se reescribe la asistencia con el mismo valor que ya tenía
     const { sb } = admin
     const { data: [reserva] } = await sb.from('reservas')
-      .select('id, asistencia').eq('empresa_id', SPORT_CENTER).limit(1)
+      .select('id, asistencia').eq('empresa_id', COMPLEJO).limit(1)
 
     // Act
     const { data, error } = await sb.from('reservas')

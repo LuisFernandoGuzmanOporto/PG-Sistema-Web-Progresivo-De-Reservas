@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
+import { NOMBRE_DE_JUAN } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-22 · Funcionamiento sin conexión de la Aplicación Web Progresiva
@@ -52,7 +53,7 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché con lo 
   const { data: torneos } = await sb.from('torneos').select('nombre')
   const reales = new Set((torneos || []).map(t => t.nombre))
   await page.goto('/app/dashboard')
-  await expect(page.getByText('Juan García').first()).toBeVisible()
+  await expect(page.getByText(NOMBRE_DE_JUAN).first()).toBeVisible()
   await expect(page.getByText(AVISO)).toHaveCount(0)
   // El Service Worker queda a cargo de la página cuando terminó de guardar la interfaz en la caché
   await page.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 30_000 })
@@ -82,7 +83,7 @@ test('PE-22 · Sin red, la aplicación se vuelve a abrir desde la caché con lo 
   await expect(app).toHaveTitle(/Sportika/i)
   // La barra de la aplicación aparece con los datos de la cuenta guardados en este navegador,
   // sin quedarse esperando a que el servidor conteste (antes tardaba 7 segundos en reintentos)
-  await expect(app.getByText('Juan García').first()).toBeVisible({ timeout: 30_000 })
+  await expect(app.getByText(NOMBRE_DE_JUAN).first()).toBeVisible({ timeout: 30_000 })
   expect(Date.now() - inicio).toBeLessThan(4_000)
   await expect(app).not.toHaveURL(/\/login/)
   // Y no muestra los datos de ejemplo del código como si fueran reales

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL, COMPLEJO, NOMBRE_PADEL, PRECIO_PADEL } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-19 y PE-20 · La hora se aparta mientras el cliente paga (migraciones/038)
@@ -13,8 +14,7 @@ import { entrarComo } from '../integracion/conexion.js'
 // que no es suya. Al final se borran los apartados de prueba.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
-const CANCHA = 'Cancha de Pádel'
+const CANCHA = NOMBRE_PADEL
 
 // Un dia a cinco semanas y un dia, para no chocar con la prueba PE-02
 const dia = new Date(); dia.setDate(dia.getDate() + 36)
@@ -23,7 +23,7 @@ const DIA_ISO = dia.getFullYear() + '-' + String(dia.getMonth() + 1).padStart(2,
 const mesesAdelante = (dia.getFullYear() - new Date().getFullYear()) * 12 + dia.getMonth() - new Date().getMonth()
 
 async function abrirAgenda(page) {
-  await page.goto('/app/empresa/' + SPORT_CENTER)
+  await page.goto('/app/empresa/' + COMPLEJO)
   await page.getByRole('button', { name: new RegExp(CANCHA) }).first().click()
   for (let i = 0; i < mesesAdelante; i++) await page.getByRole('button', { name: '▶' }).click()
   await page.getByRole('button', { name: new RegExp('^' + dia.getDate() + '$') }).first().click()
@@ -36,10 +36,11 @@ test.describe.configure({ mode: 'serial' })
 test.skip(!hayBase, 'Falta .env.pruebas.local con la clave de las cuentas de prueba')
 
 test.afterAll(async () => {
-  const { sb: admin } = await entrarComo('pedro@sportcenter.com')
+  const { sb: admin } = await entrarComo(PAPEL.admin)
   const { data: cancha } = await admin.from('canchas').select('id')
-    .eq('empresa_id', SPORT_CENTER).eq('nombre', CANCHA).single()
+    .eq('empresa_id', COMPLEJO).eq('nombre', CANCHA).single()
   await admin.from('reservas').delete().eq('fecha', DIA_ISO).eq('cancha_id', cancha.id)
+    .in('cliente_id', await Promise.all([PAPEL.juan, PAPEL.marco].map(async c => (await entrarComo(c)).usuario.id)))
 })
 
 test('PE-19 · Mientras Juan paga, Marco ve esa hora apartada y no puede elegirla', async ({ browser }) => {
@@ -51,7 +52,7 @@ test('PE-19 · Mientras Juan paga, Marco ve esa hora apartada y no puede elegirl
 
   // Act: Juan aparta la hora
   await libre.click()
-  await juan.page.getByRole('button', { name: /^Reservar 1 hora · Bs\. 90/ }).click()
+  await juan.page.getByRole('button', { name: new RegExp('^Reservar 1 hora · Bs\\. ' + PRECIO_PADEL) }).click()
   await juan.page.getByRole('button', { name: 'Apartar la hora y pagar' }).click()
 
   // Assert: Juan ve el QR con su tiempo para pagar…
@@ -89,15 +90,15 @@ test('PE-20 · Si Marco pulsa «Apartar» un instante después que Juan, recibe 
   const libre = marco.page.getByRole('button', { name: /Libre/ }).first()
   const hora = (await libre.textContent()).slice(0, 5)
   await libre.click()
-  await marco.page.getByRole('button', { name: /^Reservar 1 hora · Bs\. 90/ }).click()
+  await marco.page.getByRole('button', { name: new RegExp('^Reservar 1 hora · Bs\\. ' + PRECIO_PADEL) }).click()
   await expect(marco.page.getByRole('button', { name: 'Apartar la hora y pagar' })).toBeVisible()
 
   //          …y en ese momento Juan aparta la misma hora desde su teléfono
-  const { sb: juan, usuario } = await entrarComo('juan.garcia@sportika.bo')
+  const { sb: juan, usuario } = await entrarComo(PAPEL.juan)
   const { data: cancha } = await juan.from('canchas').select('id')
-    .eq('empresa_id', SPORT_CENTER).eq('nombre', CANCHA).single()
+    .eq('empresa_id', COMPLEJO).eq('nombre', CANCHA).single()
   const { error } = await juan.from('reservas').insert({
-    cliente_id: usuario.id, empresa_id: SPORT_CENTER, cancha_id: cancha.id, fecha: DIA_ISO,
+    cliente_id: usuario.id, empresa_id: COMPLEJO, cancha_id: cancha.id, fecha: DIA_ISO,
     hora_inicio: hora, hora_fin: String(parseInt(hora, 10) + 1).padStart(2, '0') + ':00',
     monto_total: 0, estado: 'apartada', origen: 'app',
   })

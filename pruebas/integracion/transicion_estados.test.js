@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, entrarComo, CUENTAS, SPORT_CENTER } from './conexion.js'
+import { hayBase, entrarComo, CUENTAS, COMPLEJO } from './conexion.js'
+import { CUENTAS as PAPEL, CANCHA_FUTBOL } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PT-01 a PT-06 y PT-08 a PT-14 · Transición de estados de una reserva
@@ -23,7 +24,7 @@ import { hayBase, entrarComo, CUENTAS, SPORT_CENTER } from './conexion.js'
 
 const FECHA = '2030-02-11'
 const HORA  = { hora_inicio: '10:00', hora_fin: '11:00' }
-const comprobante = (nombre) => `${SPORT_CENTER}/reservas/prueba-${nombre}.png`
+const comprobante = (nombre) => `${COMPLEJO}/reservas/prueba-${nombre}.png`
 
 describe.skipIf(!hayBase)('Estados de una reserva', () => {
   let cliente, otro, tercero, admin, cancha
@@ -31,7 +32,7 @@ describe.skipIf(!hayBase)('Estados de una reserva', () => {
 
   /** Lo que hace la pantalla al pulsar «Apartar la hora y pagar»: sin comprobante. */
   const apartar = (quien, hora = HORA) => quien.sb.from('reservas').insert({
-    cliente_id: quien.usuario.id, empresa_id: SPORT_CENTER, cancha_id: cancha.id,
+    cliente_id: quien.usuario.id, empresa_id: COMPLEJO, cancha_id: cancha.id,
     fecha: FECHA, ...hora, monto_total: 0, estado: 'apartada', origen: 'app',
   }).select('id, estado, monto_total, aparta_hasta, created_at').single()
 
@@ -51,10 +52,10 @@ describe.skipIf(!hayBase)('Estados de una reserva', () => {
   beforeAll(async () => {
     cliente = await entrarComo(CUENTAS.cliente)
     otro    = await entrarComo(CUENTAS.otroCliente)
-    tercero = await entrarComo('diego@email.com')
+    tercero = await entrarComo(PAPEL.diego)
     admin   = await entrarComo(CUENTAS.admin)
     const { data } = await admin.sb.from('canchas')
-      .select('id, precio_hora').eq('empresa_id', SPORT_CENTER).eq('activa', true).limit(1)
+      .select('id, precio_hora').eq('id', CANCHA_FUTBOL)
     cancha = data[0]
     // si quedó algo de una corrida anterior, se limpia
     await limpiar()
@@ -65,7 +66,7 @@ describe.skipIf(!hayBase)('Estados de una reserva', () => {
   async function limpiar() {
     await admin.sb.from('reservas').delete().eq('fecha', FECHA).eq('cancha_id', cancha.id)
     const personas = [CUENTAS.cliente, CUENTAS.otroCliente, CUENTAS.admin,
-                      CUENTAS.empleado, 'willy.a@sportika.bo', 'diego@email.com']
+                      CUENTAS.empleado, PAPEL.willy, PAPEL.diego]
     for (const correo of personas) {
       const { sb } = await entrarComo(correo)
       // El aviso dice la fecha como «el mar 11/02 a las 10:00» (migraciones/046)
@@ -264,7 +265,7 @@ describe.skipIf(!hayBase)('Estados de una reserva', () => {
 describe.skipIf(!hayBase)('Estados de un código de canje', () => {
   it('PT-07 · un código ya utilizado no vuelve a servir', async () => {
     // Arrange: el canje de Diego que ya se usó en una reserva
-    const diego = await entrarComo('diego@email.com')
+    const diego = await entrarComo(PAPEL.diego)
     const { data: [canje] } = await diego.sb.from('canjes')
       .select('codigo, empresa_id').eq('estado', 'utilizado').limit(1)
 

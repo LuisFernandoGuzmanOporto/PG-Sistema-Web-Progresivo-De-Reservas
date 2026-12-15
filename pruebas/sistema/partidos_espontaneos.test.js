@@ -4,7 +4,7 @@ vi.mock('../../src/lib/supabase.js', async () =>
   ({ supabase: (await import('./apoyo.js')).supabaseDelActor }))
 
 import { hayBase, como, entrar, puntosDe, dejarComoEstaba,
-         SPORT_CENTER, CANCHA_PADEL, mananaALas10 } from './apoyo.js'
+         COMPLEJO, CANCHA_PADEL, ABRE, CIERRA, mananaALas10 } from './apoyo.js'
 import { clienteAnonimo } from '../integracion/conexion.js'
 import { guardarPartidoEspontaneo, unirseAPartido,
          salirDePartido } from '../../src/lib/guardar.js'
@@ -52,7 +52,7 @@ describe.skipIf(!hayBase)('Partidos espontáneos', () => {
     await como('diego')
 
     // Act
-    const r = await guardarPartidoEspontaneo({ empresaId: SPORT_CENTER, canchaId: CANCHA_PADEL,
+    const r = await guardarPartidoEspontaneo({ empresaId: COMPLEJO, canchaId: CANCHA_PADEL,
       deporte: 'Pádel', fechaHora: new Date(mananaALas10()).toISOString(),
       maxJugadores: 4, apuesta: 'Prueba del sistema' })
 
@@ -69,15 +69,15 @@ describe.skipIf(!hayBase)('Partidos espontáneos', () => {
     const deMadrugada = new Date(mananaALas10() - 7 * 3600 * 1000).toISOString()
 
     // Act
-    const nuevo = await guardarPartidoEspontaneo({ empresaId: SPORT_CENTER, canchaId: CANCHA_PADEL,
+    const nuevo = await guardarPartidoEspontaneo({ empresaId: COMPLEJO, canchaId: CANCHA_PADEL,
       deporte: 'Pádel', fechaHora: deMadrugada, maxJugadores: 4, apuesta: 'Prueba del sistema' })
     const movido = await diego.sb.from('partidos_espontaneos')
       .update({ fecha_hora: deMadrugada }).eq('id', partido.id).select()
 
     // Assert
     expect(nuevo.partido).toBeUndefined()
-    expect(nuevo.error).toMatch(/atiende de 06:00 a 22:00/)
-    expect(movido.error?.message).toMatch(/atiende de 06:00 a 22:00/)
+    expect(nuevo.error).toMatch(new RegExp(`atiende de ${ABRE} a ${CIERRA}`))
+    expect(movido.error?.message).toMatch(new RegExp(`atiende de ${ABRE} a ${CIERRA}`))
   })
 
   it('PS-30 · Sandra, Juan Torres y Carlos se suman hasta completar los 4 lugares', async () => {

@@ -1,9 +1,10 @@
 import WebSocket from 'ws'
 globalThis.WebSocket ??= WebSocket
 import { entrarComo, clienteAnonimo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL } from '../cuentas.js'
 
 const a = clienteAnonimo()
-const j = await entrarComo('juan.garcia@sportika.bo')
+const j = await entrarComo(PAPEL.juan)
 const { data: emp } = await j.sb.from('empresas').select('id, nombre, estado, admin_id').ilike('nombre', '%de prueba%')
 console.log('Complejos «Auditoria» visibles para Juan:', emp)
 const { data: empA } = await a.from('empresas').select('id').ilike('nombre', '%de prueba%')

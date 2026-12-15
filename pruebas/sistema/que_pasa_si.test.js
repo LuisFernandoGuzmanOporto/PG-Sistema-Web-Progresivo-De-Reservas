@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 import fs from 'node:fs'
-import { hayBase, entrar, dejarComoEstaba, SPORT_CENTER, CANCHA_FUTBOL } from './apoyo.js'
+import { hayBase, entrar, dejarComoEstaba, COMPLEJO, CANCHA_FUTBOL } from './apoyo.js'
 import { entrarComo } from '../integracion/conexion.js'
 import { traducirError } from '../../src/lib/errores.js'
+import { CUENTAS as PAPEL, OTRO_COMPLEJO, OTRA_CANCHA, ABRE, CIERRA } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PS-49 a PS-57 · ¿Qué pasa si…?
@@ -17,31 +18,36 @@ import { traducirError } from '../../src/lib/errores.js'
 // Un minuto antes: el reloj de esta computadora puede ir un segundo adelante
 // del de Supabase, y un aviso creado al empezar quedaba sin borrar
 const inicio = new Date(Date.now() - 60_000).toISOString()
-const OTRA_CANCHA = 'c0000000-0000-4000-8000-000000000002'          // es de Gimnasio Central
-const CANCHA_DE_BAJA = 'c0000000-0000-4000-8000-000000000003'       // Zona Deportiva Sur, desactivada
-const ZONA_SUR = 'b0000000-0000-4000-8000-000000000003'
+let canchaDeBaja                            // del otro complejo, desactivada: se crea y se borra aquí
 const comentarios = []
 
 const reservar = (s, fila) => s.sb.from('reservas').insert({
-  cliente_id: s.id, empresa_id: SPORT_CENTER, cancha_id: CANCHA_FUTBOL, fecha: '2031-10-06',
+  cliente_id: s.id, empresa_id: COMPLEJO, cancha_id: CANCHA_FUTBOL, fecha: '2031-10-06',
   hora_inicio: '10:00', hora_fin: '11:00', monto_total: 0, estado: 'pendiente', origen: 'app', ...fila,
 }).select().single()
 
 describe.skipIf(!hayBase)('¿Qué pasa si…?', () => {
   let juan
 
-  beforeAll(async () => { juan = await entrar('juan'); await entrar('superadmin') })
+  beforeAll(async () => {
+    juan = await entrar('juan'); await entrar('superadmin')
+    const otro = await entrarComo(PAPEL.otroAdmin)
+    const { data } = await otro.sb.from('canchas').insert({ empresa_id: OTRO_COMPLEJO, nombre: 'Cancha de baja (prueba)',
+      deporte: 'Fútbol', precio_hora: 50, activa: false }).select('id').single()
+    canchaDeBaja = data.id
+  })
 
   afterAll(async () => {
     const admin = await entrar('admin')
-    const zonaSur = await entrarComo('sandra@zdsur.com')
+    const otroComplejo = await entrarComo(PAPEL.otroAdmin)
     await dejarComoEstaba({ inicio, puntosAntes: {}, borrar: [
       // Por si alguna llego a guardarse
       async () => admin.sb.from('reservas').delete().eq('cliente_id', juan.id).in('fecha', ['2031-10-06', '2025-01-06']),
-      async () => zonaSur.sb.from('reservas').delete().eq('cliente_id', juan.id).eq('fecha', '2031-10-06'),
+      async () => otroComplejo.sb.from('reservas').delete().eq('cliente_id', juan.id).eq('fecha', '2031-10-06'),
+      async () => otroComplejo.sb.from('canchas').delete().eq('empresa_id', OTRO_COMPLEJO).eq('nombre', 'Cancha de baja (prueba)'),
       async () => comentarios.length && juan.sb.from('comentarios').delete().in('id', comentarios),
     ] })
-    for (const c of [zonaSur, await entrarComo('rosa.v@sportika.bo'), await entrarComo('willy.a@sportika.bo')])
+    for (const c of [otroComplejo, await entrarComo(PAPEL.otroEmpleado), await entrarComo(PAPEL.rosa), await entrarComo(PAPEL.willy)])
       await c.sb.from('notificaciones').delete().eq('usuario_id', c.usuario.id).gte('created_at', inicio)
   })
 
@@ -60,12 +66,12 @@ describe.skipIf(!hayBase)('¿Qué pasa si…?', () => {
 
     // Assert
     expect(r.data).toBeNull()
-    expect(traducirError(r.error)).toBe('El complejo atiende de 06:00 a 22:00. Elige un horario dentro de ese rango.')
+    expect(traducirError(r.error)).toBe(`El complejo atiende de ${ABRE} a ${CIERRA}. Elige un horario dentro de ese rango.`)
   })
 
   it('PS-51 · ¿Y si reserva una cancha que el complejo dio de baja?', async () => {
     // Arrange / Act
-    const r = await reservar(juan, { empresa_id: ZONA_SUR, cancha_id: CANCHA_DE_BAJA })
+    const r = await reservar(juan, { empresa_id: OTRO_COMPLEJO, cancha_id: canchaDeBaja })
 
     // Assert
     expect(r.data).toBeNull()
@@ -96,7 +102,7 @@ describe.skipIf(!hayBase)('¿Qué pasa si…?', () => {
 
     // Act
     const { data, error } = await juan.sb.from('comentarios')
-      .insert({ empresa_id: SPORT_CENTER, autor_id: juan.id, texto }).select().single()
+      .insert({ empresa_id: COMPLEJO, autor_id: juan.id, texto }).select().single()
     if (data) comentarios.push(data.id)
     const tabla = await juan.sb.from('reservas').select('id').limit(1)
 
@@ -109,7 +115,7 @@ describe.skipIf(!hayBase)('¿Qué pasa si…?', () => {
   it('PS-55 · ¿Y si manda un comentario de 5000 caracteres saltándose la pantalla?', async () => {
     // Arrange / Act
     const { data, error } = await juan.sb.from('comentarios')
-      .insert({ empresa_id: SPORT_CENTER, autor_id: juan.id, texto: 'a'.repeat(5000) }).select().single()
+      .insert({ empresa_id: COMPLEJO, autor_id: juan.id, texto: 'a'.repeat(5000) }).select().single()
     if (data) comentarios.push(data.id)
 
     // Assert

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, entrarComo, CUENTAS, SPORT_CENTER } from './conexion.js'
+import { hayBase, entrarComo, CUENTAS, COMPLEJO } from './conexion.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PI-33 · La fecha límite de inscripción se respeta (migraciones/043)
@@ -22,7 +22,7 @@ describe.skipIf(!hayBase)('Fecha límite de inscripción', () => {
     pedro = await entrarComo(CUENTAS.admin)
     marco = await entrarComo(CUENTAS.otroCliente)
     const { data } = await pedro.sb.from('torneos').insert({
-      empresa_id: SPORT_CENTER, creador_id: pedro.usuario.id, creador_tipo: 'complejo',
+      empresa_id: COMPLEJO, creador_id: pedro.usuario.id, creador_tipo: 'complejo',
       nombre: 'Torneo de prueba PI-33', deporte: 'Fútbol', max_equipos: 4,
       fecha_inicio: dia(10), fecha_fin: dia(20), inscripcion_hasta: dia(-2), estado: 'inscripciones',
     }).select().single()
@@ -33,7 +33,7 @@ describe.skipIf(!hayBase)('Fecha límite de inscripción', () => {
     if (torneo) await pedro.sb.from('torneos').delete().eq('id', torneo.id)
     // Al anotar el equipo, la base le avisa al complejo «Un equipo se
     // inscribió». Sin borrarlo, cada corrida le dejaba al administrador de
-    // Sport Center un aviso de un torneo que ya no existe.
+    // complejo un aviso de un torneo que ya no existe.
     await pedro.sb.from('notificaciones').delete().like('detalle', '%Torneo de prueba PI-33%')
   })
 

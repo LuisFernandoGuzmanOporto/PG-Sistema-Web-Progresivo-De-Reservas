@@ -1,4 +1,5 @@
 import * as D from '../../src/lib/datos.js'
+import { CUENTAS, COMPLEJO } from '../cuentas.js'
 import { hoyBolivia } from '../../src/lib/fecha.js'
 import { entrarComo, hayBase } from '../integracion/conexion.js'
 
@@ -16,25 +17,8 @@ import { entrarComo, hayBase } from '../integracion/conexion.js'
 
 export { hayBase }
 
-export const CUENTAS = {
-  superadmin: 'admin@sportika.bo',
-  admin:      'pedro@sportcenter.com',
-  rosa:       'rosa.v@sportika.bo',        // empleada de Sport Center
-  willy:      'willy.a@sportika.bo',       // empleado de Sport Center
-  juan:       'juan.garcia@sportika.bo',
-  marco:      'marco@email.com',
-  luisa:      'luisa@email.com',
-  ana:        'ana.lopez@email.com',
-  juanr:      'juanr@email.com',
-  diego:      'diego@email.com',
-  sandra:     'sandra.v@email.com',
-  juant:      'juant@email.com',
-  carlos:     'carlosm@email.com',
-}
-
-export const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
-export const CANCHA_FUTBOL = 'c0000000-0000-4000-8000-000000000001'   // Bs. 120 la hora
-export const CANCHA_PADEL  = 'c0000000-0000-4000-8000-000000000007'   // Bs. 90 la hora
+export { CUENTAS }
+export { COMPLEJO, CANCHA_FUTBOL, CANCHA_PADEL, PRECIO_FUTBOL, PRECIO_PADEL, ABRE, CIERRA, NOMBRE_DE_JUAN } from '../cuentas.js'
 
 const sesiones = {}
 let actual = null
@@ -68,14 +52,14 @@ export async function como(quien) {
   const s = await entrar(quien)
   actual = s
   D.SESION.usuarioId = s.id
-  D.SESION.empresaId = ['admin', 'rosa', 'willy'].includes(quien) ? SPORT_CENTER : null
+  D.SESION.empresaId = ['admin', 'rosa', 'willy'].includes(quien) ? COMPLEJO : null
   D.USUARIO_ACTUAL.id = s.id
   D.USUARIO_ACTUAL.nombre = s.nombre
   return s
 }
 
 /**
- * Mañana a las 10:00 de Bolivia: una hora en que Sport Center (06:00 a 22:00)
+ * Mañana a las 10:00 de Bolivia: una hora en que el complejo
  * atiende. Un partido fuera de ese horario lo rechaza la base (migraciones/082),
  * y así la prueba corre igual de día que de noche.
  */

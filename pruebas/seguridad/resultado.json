@@ -69,7 +69,7 @@
     "id": "B8",
     "que": "canjear_recompensa sin sesión",
     "estado": "BLOQUEADO",
-    "detalle": "Tenes que iniciar sesion para canjear"
+    "detalle": "permission denied for function canjear_recompensa"
   },
   {
     "id": "B9",
@@ -234,12 +234,6 @@
     "detalle": "0 filas"
   },
   {
-    "id": "D-solicitudes_empresa",
-    "que": "Visitante lee «solicitudes_empresa»",
-    "estado": "BLOQUEADO",
-    "detalle": "0 filas"
-  },
-  {
     "id": "D-calificaciones",
     "que": "Visitante lee «calificaciones»",
     "estado": "REVISAR",
@@ -248,8 +242,8 @@
   {
     "id": "D-equipo_jugadores",
     "que": "Visitante lee «equipo_jugadores»",
-    "estado": "BLOQUEADO",
-    "detalle": "permission denied for table equipo_jugadores"
+    "estado": "REVISAR",
+    "detalle": "5 filas"
   },
   {
     "id": "D-perfiles",

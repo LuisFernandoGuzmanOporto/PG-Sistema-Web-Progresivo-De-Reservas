@@ -6,8 +6,9 @@
 import WebSocket from 'ws'
 globalThis.WebSocket ??= WebSocket
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL } from '../cuentas.js'
 
-const sa = await entrarComo('admin@sportika.bo')
+const sa = await entrarComo(PAPEL.superadmin)
 const { data: empleados, error } = await sa.sb.from('empleados')
   .select('id, usuario, empresa_id, activo, created_at').order('created_at', { ascending: false }).limit(5)
 if (error) { console.log('No se pudo leer:', error.message); process.exit(1) }

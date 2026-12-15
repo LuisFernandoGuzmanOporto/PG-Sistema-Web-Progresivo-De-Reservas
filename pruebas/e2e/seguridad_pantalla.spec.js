@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL, COMPLEJO } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-10 y PE-11 · Seguridad de lo que se muestra en pantalla
@@ -11,7 +12,6 @@ import { entrarComo } from '../integracion/conexion.js'
 // PE-11: un cliente escribe a mano la direccion de una pantalla de otro rol.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
 const ATAQUE = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>Hola'
 
 test.describe.configure({ mode: 'serial' })
@@ -20,15 +20,15 @@ test.skip(!hayBase, 'Falta .env.pruebas.local con la clave de las cuentas de pru
 let comentario, juan
 
 test.beforeAll(async () => {
-  juan = await entrarComo('juan.garcia@sportika.bo')
+  juan = await entrarComo(PAPEL.juan)
   const { data } = await juan.sb.from('comentarios')
-    .insert({ empresa_id: SPORT_CENTER, autor_id: juan.usuario.id, texto: ATAQUE }).select().single()
+    .insert({ empresa_id: COMPLEJO, autor_id: juan.usuario.id, texto: ATAQUE }).select().single()
   comentario = data
 })
 
 test.afterAll(async () => {
   if (comentario) await juan.sb.from('comentarios').delete().eq('id', comentario.id)
-  for (const correo of ['pedro@sportcenter.com', 'rosa.v@sportika.bo', 'willy.a@sportika.bo', 'marco@email.com']) {
+  for (const correo of [PAPEL.admin, PAPEL.rosa, PAPEL.willy, PAPEL.marco]) {
     const { sb, usuario } = await entrarComo(correo)
     // Por el contenido del ataque y no por la hora: la del servidor y la de esta
     // computadora no coinciden del todo, y los avisos quedaban sin borrar
@@ -43,7 +43,7 @@ test('PE-10 · Un comentario con código malicioso se muestra como texto y no se
   page.on('dialog', d => { alerta = true; d.dismiss() })
 
   // Act
-  await page.goto('/app/empresa/' + SPORT_CENTER)
+  await page.goto('/app/empresa/' + COMPLEJO)
   await page.getByRole('button', { name: /★/ }).first().click()
 
   // Assert

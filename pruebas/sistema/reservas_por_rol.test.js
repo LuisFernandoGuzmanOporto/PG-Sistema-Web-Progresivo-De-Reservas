@@ -6,7 +6,7 @@ vi.mock('../../src/lib/supabase.js', async () =>
   ({ supabase: (await import('./apoyo.js')).supabaseDelActor }))
 
 import { hayBase, como, entrar, puntosDe, dejarComoEstaba,
-         SPORT_CENTER, CANCHA_FUTBOL } from './apoyo.js'
+         COMPLEJO, CANCHA_FUTBOL, PRECIO_FUTBOL, NOMBRE_DE_JUAN } from './apoyo.js'
 import { guardarReserva, guardarReservaPresencial, resolverReserva,
          marcarAsistencia, cambiarEstadoUsuario } from '../../src/lib/guardar.js'
 import { cargarDatos } from '../../src/lib/carga.js'
@@ -15,7 +15,7 @@ import { franjaDeCancha } from '../../src/lib/agenda.js'
 // ─────────────────────────────────────────────────────────────────────────────
 // PS-01 a PS-10 · Reserva de canchas con varios clientes y el personal
 //
-// Un lunes en la cancha de futbol de Sport Center (Bs. 120 la hora):
+// Un lunes en la cancha de futbol del complejo (Bs. 130 la hora):
 //   Juan reserva de 10 a 12, Marco mira el calendario y llega tarde, la
 //   empleada Rosa confirma, el administrador rechaza, el empleado Willy
 //   marca la asistencia y el superadministrador suspende una cuenta.
@@ -29,7 +29,7 @@ const creadas = []
 const puntosAntes = {}
 
 const reservar = (horaInicio, horaFin) => guardarReserva({
-  empresaId: SPORT_CENTER, canchaId: CANCHA_FUTBOL, fecha: DIA,
+  empresaId: COMPLEJO, canchaId: CANCHA_FUTBOL, fecha: DIA,
   horaInicio, horaFin, monto: 0, comprobante: 'prueba/comprobante.png',
 })
 
@@ -69,7 +69,7 @@ describe.skipIf(!hayBase)('Reserva de canchas por rol', () => {
     creadas.push(r.reserva.id)
     deJuan = r.reserva
     expect(deJuan.estado).toBe('pendiente')
-    expect(Number(deJuan.monto_total)).toBe(240)
+    expect(Number(deJuan.monto_total)).toBe(2 * PRECIO_FUTBOL)
   })
 
   it('PS-02 · Marco abre el calendario y ve esas horas ocupadas, sin el nombre de Juan', async () => {
@@ -78,15 +78,15 @@ describe.skipIf(!hayBase)('Reserva de canchas por rol', () => {
 
     // Act: la misma carga y el mismo calculo que hace su pantalla
     await cargarDatos({ forzar: true })
-    const diez = franjaDeCancha(SPORT_CENTER, CANCHA_FUTBOL, DIA, '10:00')
-    const once = franjaDeCancha(SPORT_CENTER, CANCHA_FUTBOL, DIA, '11:00')
-    const doce = franjaDeCancha(SPORT_CENTER, CANCHA_FUTBOL, DIA, '12:00')
+    const diez = franjaDeCancha(COMPLEJO, CANCHA_FUTBOL, DIA, '10:00')
+    const once = franjaDeCancha(COMPLEJO, CANCHA_FUTBOL, DIA, '11:00')
+    const doce = franjaDeCancha(COMPLEJO, CANCHA_FUTBOL, DIA, '12:00')
 
     // Assert
     expect(diez.estado).toBe('pendiente')
     expect(once.estado).toBe('pendiente')
     expect(doce.estado).toBe('libre')
-    expect(JSON.stringify(diez)).not.toContain('Juan')
+    expect(JSON.stringify(diez)).not.toContain(NOMBRE_DE_JUAN)
   })
 
   it('PS-03 · Marco intenta reservar 11 a 12 igual: la base lo rechaza con un mensaje claro', async () => {
@@ -121,7 +121,7 @@ describe.skipIf(!hayBase)('Reserva de canchas por rol', () => {
 
     // Act
     const { data, error } = await luisa.sb.from('reservas').insert({
-      cliente_id: luisa.id, empresa_id: SPORT_CENTER, cancha_id: CANCHA_FUTBOL,
+      cliente_id: luisa.id, empresa_id: COMPLEJO, cancha_id: CANCHA_FUTBOL,
       fecha: DIA, hora_inicio: '16:00', hora_fin: '17:00',
       monto_total: 0, estado: 'confirmada', origen: 'presencial',
     }).select().single()
@@ -132,7 +132,7 @@ describe.skipIf(!hayBase)('Reserva de canchas por rol', () => {
     expect(error).toBeNull()
     expect(data.estado).toBe('apartada')
     expect(data.origen).toBe('app')
-    expect(Number(data.monto_total)).toBe(120)
+    expect(Number(data.monto_total)).toBe(PRECIO_FUTBOL)
   })
 
   it('PS-06 · La empleada Rosa confirma la reserva de Juan y a Juan le llegan 5 puntos y el aviso', async () => {
@@ -187,8 +187,8 @@ describe.skipIf(!hayBase)('Reserva de canchas por rol', () => {
     // Arrange
     await como('rosa')
     const mostrador = await guardarReservaPresencial({
-      empresaId: SPORT_CENTER, canchaId: CANCHA_FUTBOL, nombre: 'Cliente de mostrador',
-      telefono: '70000000', fecha: DIA, horaInicio: '14:00', horaFin: '15:00', monto: 120,
+      empresaId: COMPLEJO, canchaId: CANCHA_FUTBOL, nombre: 'Cliente de mostrador',
+      telefono: '70000000', fecha: DIA, horaInicio: '14:00', horaFin: '15:00', monto: PRECIO_FUTBOL,
     })
     creadas.push(mostrador.reserva.id)
 

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL, COMPLEJO, NOMBRE_PADEL, PRECIO_PADEL, NOMBRE_DE_JUAN } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-01 a PE-06 · La aplicacion de punta a punta, en el navegador
@@ -11,8 +12,7 @@ import { entrarComo } from '../integracion/conexion.js'
 // confirmada en su perfil. Al final se borra la reserva.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
-const CANCHA = 'Cancha de Pádel'
+const CANCHA = NOMBRE_PADEL
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
 // Un dia a cinco semanas, para no chocar con reservas reales de estos dias
@@ -26,7 +26,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /** Abre la ficha del complejo en la cancha y el dia de la prueba. */
 async function abrirAgenda(page) {
-  await page.goto('/app/empresa/' + SPORT_CENTER)
+  await page.goto('/app/empresa/' + COMPLEJO)
   await page.getByRole('button', { name: new RegExp(CANCHA) }).first().click()
   for (let i = 0; i < mesesAdelante; i++) await page.getByRole('button', { name: '▶' }).click()
   await page.getByRole('button', { name: new RegExp('^' + dia.getDate() + '$') }).first().click()
@@ -44,12 +44,12 @@ let hora, reserva
 
 test.afterAll(async () => {
   if (!reserva) return
-  const { sb: admin } = await entrarComo('pedro@sportcenter.com')
+  const { sb: admin } = await entrarComo(PAPEL.admin)
   await admin.from('reservas').delete().eq('id', reserva.id)
-  const { sb: superadmin } = await entrarComo('admin@sportika.bo')
+  const { sb: superadmin } = await entrarComo(PAPEL.superadmin)
   if (reserva.comprobante_url) await superadmin.storage.from('comprobantes').remove([reserva.comprobante_url])
   // Los avisos que genero la reserva, en la cuenta de cada uno
-  for (const correo of ['juan.garcia@sportika.bo', 'pedro@sportcenter.com', 'rosa.v@sportika.bo', 'willy.a@sportika.bo']) {
+  for (const correo of [PAPEL.juan, PAPEL.admin, PAPEL.rosa, PAPEL.willy]) {
     const { sb, usuario } = await entrarComo(correo)
     await sb.from('notificaciones').delete().eq('usuario_id', usuario.id).gte('created_at', reserva.created_at)
   }
@@ -81,7 +81,7 @@ test('PE-02 · Juan reserva una hora libre y sube el comprobante desde la pantal
 
   // Act
   await libre.click()
-  await page.getByRole('button', { name: /^Reservar 1 hora · Bs\. 90/ }).click()
+  await page.getByRole('button', { name: new RegExp('^Reservar 1 hora · Bs\\. ' + PRECIO_PADEL) }).click()
   await page.getByRole('button', { name: 'Apartar la hora y pagar' }).click()
   await expect(page.getByText('La hora está apartada a tu nombre')).toBeVisible()
   await page.locator('input[type=file]').setInputFiles({ name: 'comprobante.png', mimeType: 'image/png', buffer: PNG })
@@ -95,7 +95,7 @@ test('PE-02 · Juan reserva una hora libre y sube el comprobante desde la pantal
     .eq('fecha', DIA_ISO).eq('hora_inicio', hora + ':00').eq('estado', 'pendiente')
   expect(data).toHaveLength(1)
   reserva = data[0]
-  expect(Number(reserva.monto_total)).toBe(90)
+  expect(Number(reserva.monto_total)).toBe(PRECIO_PADEL)
   expect(reserva.comprobante_url).toBeTruthy()
   await context.close()
 })
@@ -110,7 +110,7 @@ test('PE-03 · Marco abre el mismo día: esa hora ya no figura libre', async ({ 
   // Assert
   await expect(franja(page, hora)).toContainText('Reserva por confirmar')
   await expect(franja(page, hora)).toBeDisabled()
-  await expect(franja(page, hora)).not.toContainText('Juan')
+  await expect(franja(page, hora)).not.toContainText(NOMBRE_DE_JUAN)
   await franja(page, hora).scrollIntoViewIfNeeded()
   await foto(page, '2_marco_ve_la_hora_tomada')
   await context.close()
@@ -121,7 +121,7 @@ test('PE-04 · La empleada Rosa ve el comprobante y confirma la reserva en su pa
   const { page, context } = await ventanaDe(browser, 'rosa')
   await page.goto('/empleado/panel')
   const fila = page.getByRole('row').filter({ hasText: reserva.nro })
-  await expect(fila).toContainText('Juan García')
+  await expect(fila).toContainText(NOMBRE_DE_JUAN)
   await expect(fila.getByRole('button', { name: '📎 Ver' })).toBeVisible()
 
   // Act

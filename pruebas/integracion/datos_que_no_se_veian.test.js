@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, entrarComo, clienteAnonimo, CUENTAS, SPORT_CENTER } from './conexion.js'
+import { hayBase, entrarComo, clienteAnonimo, CUENTAS, COMPLEJO } from './conexion.js'
+import { ABRE, CIERRA } from '../cuentas.js'
+import { hoyBolivia, horaDeBolivia } from '../../src/lib/fecha.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PI-30 a PI-32 · Lo que la base guardaba y nadie veía (migraciones/040)
@@ -54,35 +56,36 @@ describe.skipIf(!hayBase)('Lo que la base guardaba y nadie veía', () => {
 
   it('PI-31 · un partido guarda su fecha y hora real: no se crea para una hora que ya pasó, y nadie se suma cuando ya se jugó', async () => {
     // Arrange
-    //          (en un complejo sin horario cargado, para que la prueba corra también
-    //          de noche: con el complejo cerrado la base no deja jugar, migraciones/082)
-    const { data: sinHorario } = await juan.sb.from('empresas').select('id')
-      .is('horario_inicio', null).eq('estado', 'activo').limit(1)
-    const partido = { empresa_id: sinHorario?.[0]?.id || SPORT_CENTER, creador_id: juan.usuario.id, deporte: 'Pádel',
+    //          (con el complejo cerrado la base no deja jugar «ahora mismo»,
+    //          migraciones/082: de noche se usa uno para mañana a las 10:00)
+    const hora = horaDeBolivia(new Date())
+    const abierto = hora >= ABRE && hora < CIERRA
+    const partido = { empresa_id: COMPLEJO, creador_id: juan.usuario.id, deporte: 'Pádel',
                       max_jugadores: 4, apuesta: 'Prueba de integración' }
 
     // Act: uno para hace tres horas, y uno «ahora mismo» (la hora la pone la base)
     const pasado = await juan.sb.from('partidos_espontaneos')
       .insert({ ...partido, fecha_hora: new Date(Date.now() - 3 * HORAS).toISOString() }).select().single()
-    const ahora = await juan.sb.from('partidos_espontaneos').insert(partido).select().single()
+    const ahora = await juan.sb.from('partidos_espontaneos').insert(abierto ? partido
+      : { ...partido, fecha_hora: new Date(new Date(hoyBolivia() + 'T10:00:00-04:00').getTime() + 24 * HORAS).toISOString() }).select().single()
     for (const r of [pasado, ahora]) if (r.data) partidos.push(r.data.id)
-    //      el segundo empezó hace dos horas, y Marco intenta sumarse
+    //      el segundo se jugó ayer a las 10:00, y Marco intenta sumarse
     await juan.sb.from('partidos_espontaneos')
-      .update({ fecha_hora: new Date(Date.now() - 2 * HORAS).toISOString() }).eq('id', ahora.data.id)
+      .update({ fecha_hora: new Date(new Date(hoyBolivia() + 'T10:00:00-04:00').getTime() - 24 * HORAS).toISOString() }).eq('id', ahora.data.id)
     const tarde = await marco.sb.from('partido_jugadores')
       .insert({ partido_id: ahora.data.id, jugador_id: marco.usuario.id, nombre: 'Marco' })
 
     // Assert
     expect(pasado.error?.message).toMatch(/Esa hora ya pasó/)
     expect(ahora.error).toBeNull()
-    expect(Math.abs(new Date(ahora.data.fecha_hora).getTime() - Date.now())).toBeLessThan(5 * MINUTOS)
+    if (abierto) expect(Math.abs(new Date(ahora.data.fecha_hora).getTime() - Date.now())).toBeLessThan(5 * MINUTOS)
     expect(tarde.error?.message).toMatch(/ya se jugó/)
   })
 
   it('PI-32 · al entregar un premio, la base anota quién lo entregó y a qué hora, aunque el pedido diga otra cosa', async () => {
     // Arrange: un canje por entregar del complejo de Rosa
     const { data: [canje] } = await rosa.sb.from('canjes').select('id')
-      .eq('empresa_id', SPORT_CENTER).eq('estado', 'disponible').limit(1)
+      .eq('empresa_id', COMPLEJO).eq('estado', 'disponible').limit(1)
     expect(canje).toBeTruthy()
 
     try {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, clienteAnonimo, entrarComo, CUENTAS, SPORT_CENTER } from '../integracion/conexion.js'
+import { hayBase, clienteAnonimo, entrarComo, CUENTAS, COMPLEJO } from '../integracion/conexion.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SEG-01 a SEG-07 · Hallazgos de la auditoría de seguridad

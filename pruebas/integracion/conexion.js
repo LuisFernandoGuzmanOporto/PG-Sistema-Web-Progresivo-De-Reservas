@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createClient } from '@supabase/supabase-js'
+import { CUENTAS as PAPEL, COMPLEJO, esDeMuestra } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Conexion a la base real para las pruebas de integracion.
@@ -23,8 +24,10 @@ function leerEnv(archivo) {
 
 const env   = { ...leerEnv('.env'), ...leerEnv('.env.pruebas.local') }
 const CLAVE = process.env.SPORTIKA_CLAVE_PRUEBA || env.SPORTIKA_CLAVE_PRUEBA
+// Las cuentas de muestra tienen su propia clave: la del superadministrador no se comparte
+const CLAVE_MUESTRA = process.env.SPORTIKA_CLAVE_MUESTRA || env.SPORTIKA_CLAVE_MUESTRA
 
-export const hayBase = Boolean(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY && CLAVE)
+export const hayBase = Boolean(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY && CLAVE && CLAVE_MUESTRA)
 
 /** Un cliente de Supabase nuevo, sin sesion, como un visitante. */
 export const clienteAnonimo = () =>
@@ -57,17 +60,17 @@ export async function entrarComo(correo) {
     const { data, error } = await sb.auth.setSession(guardada)
     if (!error && data.user) return { sb, usuario: data.user }
   }
-  const { data, error } = await sb.auth.signInWithPassword({ email: correo, password: CLAVE })
+  const { data, error } = await sb.auth.signInWithPassword({ email: correo, password: esDeMuestra(correo) ? CLAVE_MUESTRA : CLAVE })
   if (error) throw new Error('No se pudo entrar como ' + correo + ': ' + error.message)
   guardarSesion(correo, data.session)
   return { sb, usuario: data.user }
 }
 
 export const CUENTAS = {
-  cliente:      'juan.garcia@sportika.bo',
-  otroCliente:  'marco@email.com',
-  admin:        'pedro@sportcenter.com',
-  empleado:     'rosa.v@sportika.bo',
+  cliente:      PAPEL.juan,
+  otroCliente:  PAPEL.marco,
+  admin:        PAPEL.admin,
+  empleado:     PAPEL.rosa,
 }
 
-export const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
+export { PAPEL, COMPLEJO }

@@ -3,6 +3,7 @@ globalThis.WebSocket ??= WebSocket
 
 import fs from 'node:fs'
 import { entrarComo, hayBase } from '../integracion/conexion.js'
+import { CUENTAS } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sesiones para las pruebas E2E.
@@ -20,11 +21,7 @@ const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
 
 const CLAVE_ALMACEN = 'sb-' + new URL(env.VITE_SUPABASE_URL).hostname.split('.')[0] + '-auth-token'
 
-export const CUENTAS = {
-  juan: 'juan.garcia@sportika.bo', marco: 'marco@email.com',
-  admin: 'pedro@sportcenter.com', rosa: 'rosa.v@sportika.bo',
-  superadmin: 'admin@sportika.bo',
-}
+export { CUENTAS }
 
 /** Abre una ventana nueva del navegador con la sesion de esa cuenta. */
 export async function ventanaDe(browser, quien) {

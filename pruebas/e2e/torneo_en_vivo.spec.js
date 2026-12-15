@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
 import { sortearGrupos, generarFixture, calcularTabla, generarCuadro } from '../../src/lib/torneo.js'
+import { CUENTAS as PAPEL, COMPLEJO } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-07 a PE-09 · Otro cliente sigue un torneo desde su celular
@@ -12,9 +13,8 @@ import { sortearGrupos, generarFixture, calcularTabla, generarCuadro } from '../
 // terminar, al campeon. Al final se borra el torneo.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
 const NOMBRE = 'Copa En Vivo (prueba del sistema)'
-const CAPITANES = ['juan.garcia@sportika.bo', 'luisa@email.com', 'ana.lopez@email.com', 'diego@email.com']
+const CAPITANES = [PAPEL.juan, PAPEL.luisa, PAPEL.ana, PAPEL.diego]
 const foto = (page, nombre) => page.screenshot({ path: `pruebas/e2e/capturas/${nombre}.png` })
 
 test.describe.configure({ mode: 'serial' })
@@ -26,9 +26,9 @@ test.beforeAll(async () => {
   // Un minuto antes: el reloj de esta computadora puede ir un segundo adelante
   // del de Supabase, y un aviso creado al empezar quedaba sin borrar
   inicio = new Date(Date.now() - 60_000).toISOString()
-  admin = await entrarComo('pedro@sportcenter.com')
-  rosa = await entrarComo('rosa.v@sportika.bo')
-  const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: SPORT_CENTER, creador_id: admin.usuario.id,
+  admin = await entrarComo(PAPEL.admin)
+  rosa = await entrarComo(PAPEL.rosa)
+  const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: COMPLEJO, creador_id: admin.usuario.id,
     creador_tipo: 'complejo', nombre: NOMBRE, emoji: '⚽', deporte: 'Fútbol', formato: 'Grupos + Eliminacion',
     max_equipos: 4, estado: 'inscripciones' }).select().single()
   torneo = t
@@ -50,7 +50,7 @@ test.afterAll(async () => {
   if (torneo) await admin.sb.from('torneos').delete().eq('id', torneo.id)
   // Los puntos de inscripcion se descuentan solos al borrar los equipos (033).
   // Las notificaciones que genero el torneo, en la cuenta de cada uno:
-  for (const correo of [...CAPITANES, 'pedro@sportcenter.com', 'rosa.v@sportika.bo', 'willy.a@sportika.bo']) {
+  for (const correo of [...CAPITANES, PAPEL.admin, PAPEL.rosa, PAPEL.willy]) {
     const { sb, usuario } = await entrarComo(correo)
     await sb.from('notificaciones').delete().eq('usuario_id', usuario.id).gte('created_at', inicio)
   }

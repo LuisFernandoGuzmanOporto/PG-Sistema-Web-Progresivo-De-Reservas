@@ -17,11 +17,15 @@ const subir = (sb, ruta) => sb.storage.from('publico').upload(ruta, PNG, { conte
 
 describe.skipIf(!hayBase)('Foto de perfil, deporte favorito y escudos', () => {
   let juan, marco, torneoAbierto
-  const subidos = []
+  const subidos = [], antes = new Map()
 
   beforeAll(async () => {
     juan  = await entrarComo(CUENTAS.cliente)
     marco = await entrarComo(CUENTAS.otroCliente)
+    for (const q of [juan, marco]) {
+      const { data } = await q.sb.from('profiles').select('avatar_url, deporte_fav').eq('id', q.usuario.id).single()
+      antes.set(q, data)
+    }
     // Un torneo del complejo: ni Juan ni Marco lo organizan (el organizador sí puede quitar escudos)
     const { data } = await juan.sb.from('torneos').select('id')
       .eq('estado', 'inscripciones').eq('creador_tipo', 'complejo').limit(1)
@@ -31,7 +35,7 @@ describe.skipIf(!hayBase)('Foto de perfil, deporte favorito y escudos', () => {
   afterAll(async () => {
     if (!juan) return
     for (const q of [juan, marco]) {
-      await q.sb.from('profiles').update({ avatar_url: null, deporte_fav: null }).eq('id', q.usuario.id)
+      await q.sb.from('profiles').update(antes.get(q)).eq('id', q.usuario.id)
     }
     if (subidos.length) await juan.sb.storage.from('publico').remove(subidos)
   })

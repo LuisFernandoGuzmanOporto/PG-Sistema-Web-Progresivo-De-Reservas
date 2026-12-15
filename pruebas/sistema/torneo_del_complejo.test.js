@@ -4,7 +4,7 @@ vi.mock('../../src/lib/supabase.js', async () =>
   ({ supabase: (await import('./apoyo.js')).supabaseDelActor }))
 
 import { hayBase, como, entrar, puntosDe, dejarComoEstaba,
-         SPORT_CENTER, CANCHA_FUTBOL } from './apoyo.js'
+         COMPLEJO, CANCHA_FUTBOL, PRECIO_FUTBOL } from './apoyo.js'
 import { clienteAnonimo } from '../integracion/conexion.js'
 import { guardarTorneo, guardarEquipo, resolverEquipo, guardarSorteo,
          guardarPartidoTorneo, guardarEventoPartido, asegurarPartidoDeLlave,
@@ -17,7 +17,7 @@ import { jornadasDelTorneo } from '../../src/lib/jornadas.js'
 // ─────────────────────────────────────────────────────────────────────────────
 // PS-11 a PS-22 · Un torneo del complejo, de la inscripcion al campeon
 //
-// El administrador de Sport Center organiza la «Copa de Prueba» para ocho
+// El administrador de Arena Kantuta organiza la «Copa de Prueba» para ocho
 // equipos. Ocho clientes distintos inscriben un equipo cada uno, el
 // administrador los aprueba y sortea los grupos, la empleada Rosa y el
 // empleado Willy llevan la mesa tecnica hasta la final, y cualquier visitante
@@ -31,13 +31,13 @@ const inicio = new Date(Date.now() - 60_000).toISOString()
 const puntosAntes = {}
 
 const TORNEO = {
-  empresaId: SPORT_CENTER, canchaId: CANCHA_FUTBOL, creadorTipo: 'complejo',
+  empresaId: COMPLEJO, canchaId: CANCHA_FUTBOL, creadorTipo: 'complejo',
   nombre: 'Copa de Prueba del Sistema', emoji: '🏆', deporte: 'Fútbol',
   formato: 'Grupos + Eliminacion', maxEquipos: 8, jugadoresPorEquipo: 5,
   jugadoresMin: 5, jugadoresMax: 7, precio: 0,
   premios: { primero: 'Trofeo', segundo: 'Medallas', tercero: null },
   fechaInicio: '2031-04-05', fechaFin: '2031-04-27', inscripcionHasta: '2031-04-01',
-  dias: ['Sab', 'Dom'], horaInicio: '14:00', horaFin: '18:00', precioHora: 120,
+  dias: ['Sab', 'Dom'], horaInicio: '14:00', horaFin: '18:00', precioHora: PRECIO_FUTBOL,
 }
 
 const plantel = (n) => Array.from({ length: 5 }, (_, i) =>

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, entrar, puntosDe, dejarComoEstaba, SPORT_CENTER, CANCHA_FUTBOL, CANCHA_PADEL, mananaALas10 } from './apoyo.js'
+import { hayBase, entrar, puntosDe, dejarComoEstaba, COMPLEJO, CANCHA_FUTBOL, CANCHA_PADEL, mananaALas10 } from './apoyo.js'
 import { entrarComo } from '../integracion/conexion.js'
 import { traducirError } from '../../src/lib/errores.js'
+import { CUENTAS as PAPEL } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PS-43 a PS-48 · Todo al mismo tiempo
@@ -22,7 +23,7 @@ const OCUPADO = 'Otra persona acaba de reservar ese horario. Elige otro horario 
 
 /** La misma fila que manda guardarReserva, con la sesion de cada uno. */
 const reservar = (s, cancha, desde, hasta) => s.sb.from('reservas').insert({
-  cliente_id: s.id, empresa_id: SPORT_CENTER, cancha_id: cancha, fecha: DIA,
+  cliente_id: s.id, empresa_id: COMPLEJO, cancha_id: cancha, fecha: DIA,
   hora_inicio: desde, hora_fin: hasta, monto_total: 0, estado: 'pendiente', origen: 'app',
   comprobante_url: 'prueba/comprobante.png',
 }).select().single()
@@ -117,7 +118,7 @@ describe.skipIf(!hayBase)('Concurrencia: varias personas al mismo tiempo', () =>
   it('PS-47 · Cinco clientes van por el último lugar de un partido al mismo tiempo: entra uno solo', async () => {
     // Arrange: partido de 2, con su creador ya anotado
     const diego = await entrar('diego')
-    const { data } = await diego.sb.from('partidos_espontaneos').insert({ empresa_id: SPORT_CENTER,
+    const { data } = await diego.sb.from('partidos_espontaneos').insert({ empresa_id: COMPLEJO,
       cancha_id: CANCHA_PADEL, creador_id: diego.id, deporte: 'Pádel',
       fecha_hora: new Date(mananaALas10()).toISOString(),
       apuesta: 'Concurrencia (prueba del sistema)', max_jugadores: 2 }).select().single()
@@ -139,13 +140,13 @@ describe.skipIf(!hayBase)('Concurrencia: varias personas al mismo tiempo', () =>
   it('PS-48 · Seis capitanes se inscriben a la vez en un torneo de cuatro: solo cuatro apartan su cupo y el administrador los aprueba desde dos dispositivos', async () => {
     // Arrange
     const admin = await entrar('admin')
-    const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: SPORT_CENTER, creador_id: admin.id,
+    const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: COMPLEJO, creador_id: admin.id,
       creador_tipo: 'complejo', nombre: 'Cupo concurrente (prueba del sistema)', deporte: 'Fútbol',
       max_equipos: 4, estado: 'inscripciones' }).select().single()
     torneo = t
     const capitanes = await Promise.all(['juan', 'marco', 'luisa', 'ana', 'juanr', 'diego'].map(entrar))
     // El mismo administrador con dos sesiones: la compu y el celular
-    const celular = await entrarComo('pedro@sportcenter.com')
+    const celular = await entrarComo(PAPEL.admin)
 
     // Act: las seis inscripciones en el mismo instante (migraciones/070: la
     // inscripción aparta el cupo); después, las aprobaciones desde los dos equipos

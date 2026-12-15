@@ -4,7 +4,7 @@ vi.mock('../../src/lib/supabase.js', async () =>
   ({ supabase: (await import('./apoyo.js')).supabaseDelActor }))
 
 import { hayBase, como, entrar, puntosDe, dejarComoEstaba,
-         SPORT_CENTER, CANCHA_FUTBOL } from './apoyo.js'
+         COMPLEJO, CANCHA_FUTBOL, PRECIO_FUTBOL } from './apoyo.js'
 import { guardarTorneo, guardarEquipo, resolverEquipo, resolverSolicitudCancha,
          guardarReserva } from '../../src/lib/guardar.js'
 import { jornadasDelTorneo } from '../../src/lib/jornadas.js'
@@ -12,7 +12,7 @@ import { jornadasDelTorneo } from '../../src/lib/jornadas.js'
 // ─────────────────────────────────────────────────────────────────────────────
 // PS-23 a PS-28 · Un torneo que organiza un CLIENTE
 //
-// Juan organiza un torneo de domingo en Sport Center. Hasta que el complejo
+// Juan organiza un torneo de domingo en Arena Kantuta. Hasta que el complejo
 // no apruebe la cancha, nadie puede inscribirse y esas horas ya aparecen
 // pedidas. Cuando el administrador aprueba, Marco inscribe su equipo y Juan,
 // como organizador, lo aprueba.
@@ -24,12 +24,12 @@ const inicio = new Date(Date.now() - 60_000).toISOString()
 const puntosAntes = {}
 
 const TORNEO = {
-  empresaId: SPORT_CENTER, canchaId: CANCHA_FUTBOL, creadorTipo: 'cliente',
+  empresaId: COMPLEJO, canchaId: CANCHA_FUTBOL, creadorTipo: 'cliente',
   nombre: 'Torneo de Juan (prueba del sistema)', emoji: '⚽', deporte: 'Fútbol',
   formato: 'Grupos + Eliminacion', maxEquipos: 4, jugadoresPorEquipo: 5,
   jugadoresMin: 5, jugadoresMax: 7, precio: 50,
   fechaInicio: '2031-05-04', fechaFin: '2031-05-25', inscripcionHasta: '2031-05-01',
-  dias: ['Dom'], horaInicio: '08:00', horaFin: '10:00', precioHora: 120,
+  dias: ['Dom'], horaInicio: '08:00', horaFin: '10:00', precioHora: PRECIO_FUTBOL,
 }
 
 const plantel = Array.from({ length: 5 }, (_, i) => ({ nombre: `Jugador ${i + 1}`, dorsal: i + 1 }))
@@ -94,7 +94,7 @@ describe.skipIf(!hayBase)('Torneo organizado por un cliente', () => {
     await como('luisa')
 
     // Act
-    const r = await guardarReserva({ empresaId: SPORT_CENTER, canchaId: CANCHA_FUTBOL,
+    const r = await guardarReserva({ empresaId: COMPLEJO, canchaId: CANCHA_FUTBOL,
       fecha: '2031-05-04', horaInicio: '09:00', horaFin: '10:00', monto: 0 })
 
     // Assert

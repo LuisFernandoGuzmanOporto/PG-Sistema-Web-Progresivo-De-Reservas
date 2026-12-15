@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-21 · Foto de perfil y deporte favorito (migraciones/039)
@@ -15,10 +16,21 @@ const foto = (page, nombre) => page.screenshot({ path: `pruebas/e2e/capturas/${n
 
 test.skip(!hayBase, 'Falta .env.pruebas.local con la clave de las cuentas de prueba')
 
-test.afterAll(async () => {
-  const { sb, usuario } = await entrarComo('juan.garcia@sportika.bo')
+// Lo que la cuenta tenía antes: se parte de un perfil vacío y al final se devuelve
+let antes, archivosAntes
+
+test.beforeAll(async () => {
+  const { sb, usuario } = await entrarComo(PAPEL.juan)
+  antes = (await sb.from('profiles').select('avatar_url, deporte_fav').eq('id', usuario.id).single()).data
+  archivosAntes = ((await sb.storage.from('publico').list('avatares/' + usuario.id)).data || []).map(f => f.name)
   await sb.from('profiles').update({ avatar_url: null, deporte_fav: null }).eq('id', usuario.id)
-  const { data } = await sb.storage.from('publico').list('avatares/' + usuario.id)
+})
+
+test.afterAll(async () => {
+  const { sb, usuario } = await entrarComo(PAPEL.juan)
+  if (antes) await sb.from('profiles').update(antes).eq('id', usuario.id)
+  const { data: todos } = await sb.storage.from('publico').list('avatares/' + usuario.id)
+  const data = archivosAntes && (todos || []).filter(f => !archivosAntes.includes(f.name))
   if (data?.length) await sb.storage.from('publico').remove(data.map(f => 'avatares/' + usuario.id + '/' + f.name))
 })
 

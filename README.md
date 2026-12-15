@@ -131,4 +131,4 @@ npm run dev
 | `npm run test:e2e` | Pruebas de extremo a extremo con Playwright |
 | `npm run test:carga` | Pruebas de carga y rendimiento |
 
-Las pruebas que usan la base necesitan `.env.pruebas.local` con `SPORTIKA_CLAVE_PRUEBA`, la contraseña de las cuentas de demostración.
+Las pruebas que usan la base necesitan `.env.pruebas.local` con `SPORTIKA_CLAVE_PRUEBA` (la del superadministrador) y `SPORTIKA_CLAVE_MUESTRA` (la de las cuentas de muestra). Qué cuentas, complejo y canchas usan está en un solo archivo: `pruebas/cuentas.js`.

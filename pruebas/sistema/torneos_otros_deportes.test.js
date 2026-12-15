@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 vi.mock('../../src/lib/supabase.js', async () =>
   ({ supabase: (await import('./apoyo.js')).supabaseDelActor }))
 
-import { hayBase, como, entrar, puntosDe, dejarComoEstaba, SPORT_CENTER } from './apoyo.js'
+import { hayBase, como, entrar, puntosDe, dejarComoEstaba, COMPLEJO, CANCHA_PADEL, PRECIO_PADEL } from './apoyo.js'
 import { guardarTorneo, guardarEquipo, resolverEquipo, guardarSorteo, guardarPartidoTorneo,
          asegurarPartidoDeLlave, cerrarTorneo } from '../../src/lib/guardar.js'
 import { cargarDatos } from '../../src/lib/carga.js'
@@ -28,12 +28,12 @@ const puntosAntes = {}
 const creados = []
 
 const ESCENARIOS = [
-  { deporte: 'Wally', desde: 35, cancha: 'c0000000-0000-4000-8000-000000000004', precioHora: 60,
+  { deporte: 'Wally', desde: 35, cancha: null, precioHora: 60,        // la crea beforeAll
     capitanes: ['luisa', 'ana', 'juanr', 'diego'], fechas: ['2031-06-07', '2031-06-28'],
     dias: ['Sab'], puntosPorSet: 21, setsParaGanar: 2,
     // [sets ganados por A, por B]: el equipo inscrito antes gana siempre
     marcador: (ganaA) => ganaA ? [2, 1] : [1, 2] },
-  { deporte: 'Pádel', desde: 39, cancha: 'c0000000-0000-4000-8000-000000000007', precioHora: 90,
+  { deporte: 'Pádel', desde: 39, cancha: CANCHA_PADEL, precioHora: PRECIO_PADEL,
     capitanes: ['sandra', 'juant', 'carlos', 'juan'], fechas: ['2031-07-06', '2031-07-27'],
     dias: ['Dom'], puntosPorSet: null, setsParaGanar: null,
     marcador: (ganaA) => ganaA ? [6, 4] : [4, 6] },
@@ -55,6 +55,11 @@ describe.skipIf(!hayBase)('Torneos de Wally y Pádel seguidos por otro cliente',
     for (const q of ['luisa', 'ana', 'juanr', 'diego', 'sandra', 'juant', 'carlos', 'juan', 'marco'])
       puntosAntes[q] = await puntosDe(q)
     await Promise.all(['admin', 'rosa', 'willy', 'superadmin'].map(entrar))
+    // El complejo no tiene cancha de wally: se agrega una para la prueba y se borra al final
+    const admin = await entrar('admin')
+    const { data } = await admin.sb.from('canchas').insert({ empresa_id: COMPLEJO, nombre: 'Cancha de Wally (prueba)',
+      deporte: 'Wally', precio_hora: 60 }).select('id').single()
+    ESCENARIOS[0].cancha = data.id
   })
 
   afterAll(async () => {
@@ -64,6 +69,7 @@ describe.skipIf(!hayBase)('Torneos de Wally y Pádel seguidos por otro cliente',
       borrar: [
         async () => creados.length && admin.sb.from('torneos').delete().in('id', creados),
         async () => admin.sb.from('torneos').delete().ilike('nombre', '%(prueba del sistema)%'),
+        async () => admin.sb.from('canchas').delete().eq('empresa_id', COMPLEJO).eq('nombre', 'Cancha de Wally (prueba)'),
       ],
     })
   })
@@ -76,7 +82,7 @@ describe.skipIf(!hayBase)('Torneos de Wally y Pádel seguidos por otro cliente',
       // Arrange
       await como('admin')
       const r = await guardarTorneo({
-        empresaId: SPORT_CENTER, canchaId: E.cancha, creadorTipo: 'complejo',
+        empresaId: COMPLEJO, canchaId: E.cancha, creadorTipo: 'complejo',
         nombre: `Copa de ${E.deporte} (prueba del sistema)`, deporte: E.deporte,
         formato: 'Grupos + Eliminacion', maxEquipos: 4, jugadoresPorEquipo: 2, jugadoresMin: 2, jugadoresMax: 3,
         puntosPorSet: E.puntosPorSet, setsParaGanar: E.setsParaGanar, precio: 0,

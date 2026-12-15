@@ -22,6 +22,7 @@ globalThis.WebSocket ??= WebSocket
 import fs from 'node:fs'
 import { Agent, fetch as fetchPool } from 'undici'
 import { entrarComo, hayBase } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL, COMPLEJO, CANCHA_FUTBOL, CANCHA_FUTBOL_5, CANCHA_PADEL } from '../cuentas.js'
 
 // Todos los usuarios virtuales salen de UNA computadora y por UNA conexion a
 // internet. Si cada uno abriera sus propias conexiones cifradas, el cuello de
@@ -38,8 +39,7 @@ const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
 const URL_API = env.VITE_SUPABASE_URL + '/rest/v1/'
 const CABECERAS = { apikey: env.VITE_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + env.VITE_SUPABASE_ANON_KEY }
 const pedir = (ruta) => fetchPool(URL_API + ruta, { headers: CABECERAS, dispatcher: POOL })
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
-const DIA = '2031-09-01'
+const DIA = '2031-09-07'          // domingo: sin entrenamientos
 const resultados = []
 
 const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p / 100 * s.length))] }
@@ -180,10 +180,8 @@ async function sesionesReales(id, usuarios, segundos) {
   resultados.push(fila); console.log(fila)
 }
 
-const CUENTAS = ['juan.garcia@sportika.bo', 'marco@email.com', 'luisa@email.com', 'ana.lopez@email.com',
-  'juanr@email.com', 'diego@email.com', 'sandra.v@email.com', 'juant@email.com', 'carlosm@email.com']
-const CANCHAS = ['c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000004',
-  'c0000000-0000-4000-8000-000000000007']
+const CUENTAS = ['juan', 'marco', 'luisa', 'ana', 'juanr', 'diego', 'sandra', 'juant', 'carlos'].map(q => PAPEL[q])
+const CANCHAS = [CANCHA_FUTBOL, CANCHA_FUTBOL_5, CANCHA_PADEL]
 
 async function escrituras(sesiones) {
   // 9 clientes × 5 horas = 45 reservas, cada una en una hora o cancha distinta
@@ -191,7 +189,7 @@ async function escrituras(sesiones) {
   sesiones.forEach((s, i) => {
     for (let h = 0; h < 5; h++) {
       const n = i * 5 + h                               // 0..44
-      const cancha = CANCHAS[n % 3], hora = 6 + Math.floor(n / 3)     // 06:00 a 21:00
+      const cancha = CANCHAS[n % 3], hora = 7 + Math.floor(n / 3)     // 07:00 a 22:00
       pedidos.push({ s, cancha, desde: String(hora).padStart(2, '0') + ':00', hasta: String(hora + 1).padStart(2, '0') + ':00' })
     }
   })
@@ -199,7 +197,7 @@ async function escrituras(sesiones) {
   const t0 = performance.now()
   const r = await Promise.all(pedidos.map(async p => {
     const a = performance.now()
-    const x = await p.s.sb.from('reservas').insert({ cliente_id: p.s.usuario.id, empresa_id: SPORT_CENTER,
+    const x = await p.s.sb.from('reservas').insert({ cliente_id: p.s.usuario.id, empresa_id: COMPLEJO,
       cancha_id: p.cancha, fecha: DIA, hora_inicio: p.desde, hora_fin: p.hasta, monto_total: 0,
       estado: 'pendiente', origen: 'app',
       comprobante_url: 'prueba/comprobante.png' }).select('id').single()
@@ -217,11 +215,11 @@ async function escrituras(sesiones) {
 }
 
 async function contencion(sesiones) {
-  // 100 intentos (unos 11 por cliente) por las 21:00 de la cancha de futbol
+  // 100 intentos (unos 11 por cliente) por las 22:00 de la cancha de futbol
   const t0 = performance.now()
   const r = await Promise.all(Array.from({ length: 100 }, (_, i) => sesiones[i % sesiones.length])
-    .map(s => s.sb.from('reservas').insert({ cliente_id: s.usuario.id, empresa_id: SPORT_CENTER,
-      cancha_id: CANCHAS[0], fecha: DIA, hora_inicio: '21:00', hora_fin: '22:00', monto_total: 0,
+    .map(s => s.sb.from('reservas').insert({ cliente_id: s.usuario.id, empresa_id: COMPLEJO,
+      cancha_id: CANCHAS[0], fecha: DIA, hora_inicio: '22:00', hora_fin: '23:00', monto_total: 0,
       estado: 'pendiente', origen: 'app',
       comprobante_url: 'prueba/comprobante.png' }).select('id').single()))
   const ganadas = r.filter(x => !x.error).length
@@ -280,7 +278,7 @@ const sesiones = await Promise.all(CUENTAS.map(entrarComo))
   const { data } = await sesiones[0].sb.auth.getSession()
   CABECERAS.Authorization = 'Bearer ' + data.session.access_token
 }
-const admin = await entrarComo('pedro@sportcenter.com')
+const admin = await entrarComo(PAPEL.admin)
 try {
   // Si la base ya tiene datos_iniciales() (035), la aplicacion abre con una sola peticion
   const prueba = await abrirApp('rpc')[0]
@@ -323,7 +321,7 @@ try {
   for (const s of [...sesiones, admin]) {
     await s.sb.from('notificaciones').delete().eq('usuario_id', s.usuario.id).gte('created_at', inicio)
   }
-  for (const c of ['rosa.v@sportika.bo', 'willy.a@sportika.bo']) {
+  for (const c of [PAPEL.rosa, PAPEL.willy]) {
     const x = await entrarComo(c)
     await x.sb.from('notificaciones').delete().eq('usuario_id', x.usuario.id).gte('created_at', inicio)
   }

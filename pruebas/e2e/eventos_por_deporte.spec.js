@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { hayBase, ventanaDe } from './sesion.js'
 import { entrarComo } from '../integracion/conexion.js'
+import { CUENTAS as PAPEL, COMPLEJO } from '../cuentas.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PE-12 y PE-13 · Quién anotó y quién vio tarjeta, en cada deporte
@@ -11,7 +12,6 @@ import { entrarComo } from '../integracion/conexion.js'
 // jugador, sin minuto ni tarjetas (no existen en ese deporte).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SPORT_CENTER = 'b0000000-0000-4000-8000-000000000001'
 const foto = (page, nombre) => page.screenshot({ path: `pruebas/e2e/capturas/${nombre}.png` })
 
 test.describe.configure({ mode: 'serial' })
@@ -22,11 +22,11 @@ const torneos = {}
 
 /** Un torneo con dos equipos de dos jugadores y un partido en juego. */
 async function armar(deporte, eventos) {
-  const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: SPORT_CENTER, creador_id: admin.usuario.id,
+  const { data: t } = await admin.sb.from('torneos').insert({ empresa_id: COMPLEJO, creador_id: admin.usuario.id,
     creador_tipo: 'complejo', nombre: `${deporte} en vivo (prueba del sistema)`, deporte,
     formato: 'Grupos + Eliminacion', max_equipos: 4, estado: 'inscripciones' }).select().single()
   const equipos = []
-  for (const [i, correo] of ['juan.garcia@sportika.bo', 'luisa@email.com'].entries()) {
+  for (const [i, correo] of [PAPEL.juan, PAPEL.luisa].entries()) {
     const c = await entrarComo(correo)
     const { data: e } = await c.sb.from('equipos').insert({ torneo_id: t.id, nombre: ['Los Halcones', 'Deportivo Norte'][i],
       capitan_id: c.usuario.id, capitan_nombre: 'Capitán ' + (i + 1) }).select().single()
@@ -52,7 +52,7 @@ test.beforeAll(async () => {
   // Un minuto antes: el reloj de esta computadora puede ir un segundo adelante
   // del de Supabase, y un aviso creado al empezar quedaba sin borrar
   inicio = new Date(Date.now() - 60_000).toISOString()
-  admin = await entrarComo('pedro@sportcenter.com')
+  admin = await entrarComo(PAPEL.admin)
   // [equipo, jugador, tipo, minuto]
   await armar('Fútbol', [[0, 0, 'gol', 12], [1, 0, 'amarilla', 20], [0, 1, 'gol', 31], [1, 1, 'roja', 33]])
   await armar('Básquetbol', [[0, 0, 'gol', null], [0, 0, 'gol', null], [1, 0, 'gol', null], [0, 1, 'gol', null]])
@@ -60,8 +60,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   for (const t of Object.values(torneos)) await admin.sb.from('torneos').delete().eq('id', t.id)
-  for (const correo of ['juan.garcia@sportika.bo', 'luisa@email.com', 'pedro@sportcenter.com',
-                        'rosa.v@sportika.bo', 'willy.a@sportika.bo']) {
+  for (const correo of [PAPEL.juan, PAPEL.luisa, PAPEL.admin,
+                        PAPEL.rosa, PAPEL.willy]) {
     const { sb, usuario } = await entrarComo(correo)
     await sb.from('notificaciones').delete().eq('usuario_id', usuario.id).gte('created_at', inicio)
   }
@@ -97,9 +97,10 @@ test('PE-13 · En básquetbol, Marco ve los puntos de cada jugador, sin minuto n
 
   // Assert
   const tarjeta = page.locator('div').filter({ hasText: '🔴 EN VIVO' }).filter({ hasText: 'Compartir por WhatsApp' }).last()
-  await expect(tarjeta.getByText('Diego Vargas (10) 🏀')).toHaveCount(2)
-  await expect(tarjeta).toContainText('🏀 Pablo Rojas (10)')
-  await expect(tarjeta).not.toContainText("'")
+  // Desde el 13/12/2026 cada jugador sale una vez, con el total de sus puntos
+  await expect(tarjeta).toContainText(/Diego Vargas \(10\)\s*·\s*2\s*pts/)
+  await expect(tarjeta).toContainText(/Pablo Rojas \(10\)\s*·\s*1\s*pt/)
+  await expect(tarjeta).not.toContainText(/🟨|🟥/)
   await foto(page, '10_puntos_en_basquet')
   await page.getByRole('button', { name: /Anotadores/ }).click()
   await expect(page.locator('thead')).not.toContainText('🟨')
