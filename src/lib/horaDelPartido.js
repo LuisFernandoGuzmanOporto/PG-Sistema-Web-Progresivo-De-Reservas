@@ -67,6 +67,27 @@ export function fechaHoraElegida(opcion, { fecha, hora } = {}, ahora = new Date(
 }
 
 /**
+ * Las horas que se ofrecen para un partido de «Mañana» u «Otro día»: las del
+ * horario que registró el complejo (o el de la cancha, si es más corto). Van de
+ * hora en hora, como las reservas, y la última termina al cierre: si cierra a
+ * las 22:00, se puede empezar hasta las 21:00. Si el partido es hoy, las que
+ * ya pasaron no se ofrecen. Sin horario cargado se ofrece todo el día.
+ */
+export function horasParaJugar({ empresa, cancha, fecha = '', ahora = new Date() }) {
+  const horario = horarioDeJuego(empresa, cancha)
+  const desde = horario?.desde || '00:00'
+  const hasta = !horario || horario.hasta === '00:00' ? '24:00' : horario.hasta
+  const yaPaso = fecha && fecha === fechaDeBolivia(ahora) ? horaDeBolivia(ahora) : null
+  const horas = []
+  for (let h = 0; h < 24; h++) {
+    const inicio = String(h).padStart(2, '0') + ':00'
+    const fin = String(h + 1).padStart(2, '0') + ':00'
+    if (inicio >= desde && fin <= hasta && (!yaPaso || inicio > yaPaso)) horas.push(inicio)
+  }
+  return horas
+}
+
+/**
  * Qué impide armar un partido en esa cancha a esa hora, o null si se puede.
  *
  * Antes no se revisaba nada: se podía publicar un partido a las 3 de la

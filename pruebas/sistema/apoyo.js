@@ -1,4 +1,5 @@
 import * as D from '../../src/lib/datos.js'
+import { hoyBolivia } from '../../src/lib/fecha.js'
 import { entrarComo, hayBase } from '../integracion/conexion.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +73,14 @@ export async function como(quien) {
   D.USUARIO_ACTUAL.nombre = s.nombre
   return s
 }
+
+/**
+ * Mañana a las 10:00 de Bolivia: una hora en que Sport Center (06:00 a 22:00)
+ * atiende. Un partido fuera de ese horario lo rechaza la base (migraciones/082),
+ * y así la prueba corre igual de día que de noche.
+ */
+export const mananaALas10 = () =>
+  new Date(hoyBolivia() + 'T10:00:00-04:00').getTime() + 24 * 3600 * 1000
 
 /** Los puntos que tiene hoy una cuenta, leidos de la base. */
 export async function puntosDe(quien) {

@@ -54,7 +54,11 @@ describe.skipIf(!hayBase)('Lo que la base guardaba y nadie veía', () => {
 
   it('PI-31 · un partido guarda su fecha y hora real: no se crea para una hora que ya pasó, y nadie se suma cuando ya se jugó', async () => {
     // Arrange
-    const partido = { empresa_id: SPORT_CENTER, creador_id: juan.usuario.id, deporte: 'Pádel',
+    //          (en un complejo sin horario cargado, para que la prueba corra también
+    //          de noche: con el complejo cerrado la base no deja jugar, migraciones/082)
+    const { data: sinHorario } = await juan.sb.from('empresas').select('id')
+      .is('horario_inicio', null).eq('estado', 'activo').limit(1)
+    const partido = { empresa_id: sinHorario?.[0]?.id || SPORT_CENTER, creador_id: juan.usuario.id, deporte: 'Pádel',
                       max_jugadores: 4, apuesta: 'Prueba de integración' }
 
     // Act: uno para hace tres horas, y uno «ahora mismo» (la hora la pone la base)

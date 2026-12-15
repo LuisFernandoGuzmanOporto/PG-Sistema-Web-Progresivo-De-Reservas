@@ -19,9 +19,10 @@ import { apartarHora, enviarComprobanteReserva, soltarApartado,
 import Confirmar from '../../components/Confirmar'
 import CampoFecha from '../../components/CampoFecha'
 import { subirComprobante, urlPublica } from '../../lib/archivos'
+import { horarioDeJuego } from '../../lib/jornadas'
 import { recargarComentarios, recargarHorarios } from '../../lib/carga'
 import { useAuth } from '../../lib/auth'
-import { horaDelPartido, fechaHoraElegida, yaSeJugo, problemaConLaHora } from '../../lib/horaDelPartido'
+import { horaDelPartido, fechaHoraElegida, yaSeJugo, problemaConLaHora, horasParaJugar } from '../../lib/horaDelPartido'
 import TabTorneos from './empresa/TabTorneos'
 import TabRecompensas from './empresa/TabRecompensas'
 import TabCalificaciones from './empresa/TabCalificaciones'
@@ -523,6 +524,14 @@ export default function EmpresaDetalle() {
   }
 
   const slotsEmpresa = generarSlots(empresa.horario)
+
+  // Partido para «Mañana» u «Otro día»: solo las horas en que atiende el
+  // complejo. Si la hora elegida queda fuera al cambiar de cancha o de fecha,
+  // pasa a la primera disponible.
+  const canchaPartido  = canchasBase.find(c => c.nombre === formCancha)
+  const horasPartido   = horasParaJugar({ empresa, cancha: canchaPartido, fecha: formCuando === 'Otro día' ? formFechaPartido : '' })
+  const horaPartido    = horasPartido.includes(formHora) ? formHora : (horasPartido[0] || '')
+  const atiendePartido = horarioDeJuego(empresa, canchaPartido)
 
   // Si todavia no eligio ninguna, se muestra la primera del complejo
   const canchaVista = canchasBase.find(c => mismo(c.id, canchaVistaId)) || canchasBase[0] || null
@@ -1432,7 +1441,7 @@ export default function EmpresaDetalle() {
                 <label className="form-label">¿Cuándo?</label>
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
                   {['Ahora mismo','En 30 min','En 1 hora','Mañana','Otro día'].map(op => (
-                    <button key={op} type="button" onClick={() => setFormCuando(op)}
+                    <button key={op} type="button" onClick={() => { setFormCuando(op); setErrorPartido(null) }}
                       style={{ padding:'8px 14px', borderRadius:8, cursor:'pointer', fontFamily:'Outfit', fontSize:'0.82rem', background:formCuando===op?'rgba(0,188,212,0.15)':'#1a1a1a', border:'1px solid '+(formCuando===op?'#00BCD4':'#2a2a2a'), color:formCuando===op?'#00BCD4':'#555' }}>
                       {op}
                     </button>
@@ -1445,14 +1454,24 @@ export default function EmpresaDetalle() {
                     <div className="form-group" style={{ flex:1, margin:0 }}>
                       <label className="form-label">Fecha</label>
                       <CampoFecha value={formFechaPartido} min={hoyBolivia()} aviso="Elige el día"
-                        onChange={e => setFormFechaPartido(noAntesDe(e.target.value, hoyBolivia()))} />
+                        onChange={e => { setFormFechaPartido(noAntesDe(e.target.value, hoyBolivia())); setErrorPartido(null) }} />
                     </div>
                   )}
                   <div className="form-group" style={{ flex:1, margin:0 }}>
-                    <label className="form-label">Hora</label>
-                    <input className="input" type="time" value={formHora} onChange={e => setFormHora(e.target.value)} />
+                    <label className="form-label" htmlFor="hora-partido">Hora</label>
+                    <select id="hora-partido" className="input" value={horaPartido} disabled={!horasPartido.length}
+                      onChange={e => { setFormHora(e.target.value); setErrorPartido(null) }}>
+                      {!horasPartido.length && <option value="">Sin horas</option>}
+                      {horasPartido.map(h => <option key={h} value={h}>{h}</option>)}
+                    </select>
                   </div>
                 </div>
+              )}
+              {atiendePartido && (
+                <p style={{ color:'#888', fontSize:'0.78rem', marginTop:-4 }}>
+                  🕐 {atiendePartido.texto}
+                  {(formCuando==='Mañana'||formCuando==='Otro día') && !horasPartido.length && ' Ese día ya no quedan horas: elige otra fecha.'}
+                </p>
               )}
               <div className="form-group">
                 <label className="form-label">Jugadores necesarios</label>
@@ -1473,12 +1492,15 @@ export default function EmpresaDetalle() {
                   disabled={!formDeporte||!formCancha}
                   onClick={async () => {
                     // La fecha y hora real del partido: lo que se muestra se calcula al verlo
-                    const fechaHora = fechaHoraElegida(formCuando, { fecha: formFechaPartido, hora: formHora })
+                    const fechaHora = fechaHoraElegida(formCuando, { fecha: formFechaPartido, hora: horaPartido })
                     if (fechaHora === undefined) { setErrorPartido('Elige la fecha del partido.'); return }
+                    if ((formCuando==='Mañana'||formCuando==='Otro día') && !horaPartido) {
+                      setErrorPartido('Ese día ya no quedan horas. Elige otra fecha.'); return
+                    }
                     if (fechaHora && new Date(fechaHora) < new Date()) {
                       setErrorPartido('Esa hora ya pasó. Elige una hora que todavía no llegó.'); return
                     }
-                    const cancha = canchasBase.find(c => c.nombre === formCancha)
+                    const cancha = canchaPartido
                     const problema = problemaConLaHora({
                       fechaHora, empresa, cancha,
                       reservas: reservasComplejo.filter(ocupaLaCancha),

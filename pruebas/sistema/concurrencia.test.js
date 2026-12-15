@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { hayBase, entrar, puntosDe, dejarComoEstaba, SPORT_CENTER, CANCHA_FUTBOL, CANCHA_PADEL } from './apoyo.js'
+import { hayBase, entrar, puntosDe, dejarComoEstaba, SPORT_CENTER, CANCHA_FUTBOL, CANCHA_PADEL, mananaALas10 } from './apoyo.js'
 import { entrarComo } from '../integracion/conexion.js'
 import { traducirError } from '../../src/lib/errores.js'
 
@@ -119,6 +119,7 @@ describe.skipIf(!hayBase)('Concurrencia: varias personas al mismo tiempo', () =>
     const diego = await entrar('diego')
     const { data } = await diego.sb.from('partidos_espontaneos').insert({ empresa_id: SPORT_CENTER,
       cancha_id: CANCHA_PADEL, creador_id: diego.id, deporte: 'Pádel',
+      fecha_hora: new Date(mananaALas10()).toISOString(),
       apuesta: 'Concurrencia (prueba del sistema)', max_jugadores: 2 }).select().single()
     partido = data
     await diego.sb.from('partido_jugadores').insert({ partido_id: partido.id, jugador_id: diego.id, nombre: diego.nombre })
